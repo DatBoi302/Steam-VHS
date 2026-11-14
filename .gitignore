@@ -1,0 +1,13 @@
+# large or generated: kept on disk, not in git
+/Build/
+/Delivery/
+/Models/
+/Docs/Corpus/
+/Docs/Examples/
+/Docs/Images/
+/Docs/Reviews/
+/Docs/Proof-of-Concept/
+/.codegraph/
+__pycache__/
+*.pyc
+*.tmp

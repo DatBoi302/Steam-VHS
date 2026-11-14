@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""VHS cover sidecar: the engine as a one-shot / long-running process the Millennium Lua backend can start hidden (CreateProcessW + CREATE_NO_WINDOW).
+No network, no console window needed, no Python on the user's PC when frozen (see Docs/guides/INTEGRATION.md).
+
+  vhs_sidecar.exe --version
+  vhs_sidecar.exe --options [--result o.json]     -> JSON: families, profiles, labels, grounds, ..., `presets` (wear / busy / groups / families catalogue), `schema` (UI controls). --version / --presets also accept --result
+  vhs_sidecar.exe --job job.json [--result r.json]            -> one job; result JSON on stdout and, with --result, also written to r.json (what a Lua caller reads)
+  vhs_sidecar.exe --batch jobs.json --result r.json [--progress p.json] [--workers N]     (N processes; default auto = min(cpu-1, 6), 1 for <3 jobs; --workers 1 = serial)
+                                                  -> jobs.json = [job, ...]; results.json = [result, ...]; p.json is rewritten after every job ({"done":n,"total":N}) so a UI can poll
+  vhs_sidecar.exe --serve                         -> JSON-lines on stdin (one job per line), one result line per job on stdout, exits on EOF / {"cmd":"quit"}
+
+job   = {"id": "<free text echoed back>", "capsule": "C:/path/capsule.jpg",           (600x900-ish picture; any size is accepted)
+         "out": "C:/path/out.png",
+         "meta": {"title","subtitle","dev","publisher","year","tags":[..],"all_tags":[..],"badge","slogan","rating","score":"89|CRITIC SCORE","catno","runtime","emblem","appid"},
+         "seed": 123,                                                                   (default = meta.appid)
+         "assets": {"hero": ".../library_hero.jpg", "logo": ".../logo.png", "icon": ".../icon.png", "studio_avatar": ".../studio.jpg", "studio_logo": ".../studio.png", "depth": ".../depth.png"}
+                                                    depth = 8-bit grey depth map of the capsule (bigger = nearer; python Scipts/depth_fx.py makes it, dev-time): the `layered` family puts the subject in front of its stripes, crops centre on the subject, Style.depth_fx effects work  (both optional: collector family uses them; hero = key art WITHOUT the title)
+         "scan": {"title": [[x0,y0,x1,y1], ...]}   (optional; boxes of the baked title text on the capsule, normalised 0..1 of the capsule: crops keep them whole, stickers keep off them. Produce with Scipts/artscan.py --cache (RapidOCR, dev-time).
+                                                    Faces need no field: the engine finds them itself with YuNet (Models/face_detection_yunet_2023mar.onnx, 0.23 MB; silently skipped when the file is missing))
+         "pool": {"families":[..],"profiles":[..],"wear":[lo,hi],"band":"pristine|average|poor","busy":[lo,hi] or n,"labels":[..],"labels_max":n,"frames":[..],"lock":{...Style fields}}  (optional: steers the art director)
+         "variants": 12  (optional: render 12 covers, seeds seed..seed+11, outputs out_v1.png ...)
+         "style": "auto" | {"family","profile","wear","frame","spine","labels":[..],"band","board","wrap_mode","serif","spine_tone","ground","stripes","grid","accent":[r,g,b],"invert","tear","read_down","duo"}}
+         "style" may be partial: missing keys are filled by the art director (`auto`) so a user can pin just the family and keep everything else varied.
+result = {"id","ok":true,"out","ms","style":{...the style actually used...},"lint":[...what the layout lint found, [] = clean]}   or   {"id","ok":false,"error":"..."}"""
+import sys, os, json, time, traceback, multiprocessing
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+from dataclasses import asdict, fields, replace
+from PIL import Image
+import vhs_engine as v, logo_engine as LG, vhs_scan as VS, presets as PR
+VERSION = '2.0.3'
+
+def options():
+    return dict(version=VERSION, families=list(v.BUILDERS), profiles=list(v.PROFILES), labels=['rental', 'burst', 'new', 'rating', 'emblem', 'score', 'tape'], frames=['black', 'cream'],
+                spines=['auto', 'classic', 'mono', 'tint', 'bone', 'stripe'], bands=['auto', 'tape', 'bleed'], grounds=list(v.GROUNDS), stripes=list(v.STRIPES), wrap_modes=['overlay', 'extend'],
+                emblems=list(v.EMBLEMS), size=[v.W, v.H], focus=dict(faces=bool(VS.model_path()), title_boxes='job.scan.title'), spine_styles=['black', 'art', 'glass'], grades=list(v.GRADES), lockups=['plain', 'tagline', 'studio', 'plate'], motifs=['numeral', 'fan', 'ring'],
+                emblem_srcs=['auto', 'icon', 'subject', 'monogram'], layouts=['frame', 'full'], logo_modes=['auto', 'orig', 'mono', 'accent', 'duo'], art_sources=['hero', 'capsule'],
+                family_weights=v.FAMILY_WEIGHTS, schema=v.STYLE_SCHEMA, presets=PR.catalogue(list(v.BUILDERS)))
+
+def to_meta(d):
+    names = {f.name for f in fields(v.Meta)}; d = {k: val for k, val in (d or {}).items() if k in names}
+    for k in ('tags', 'all_tags'):
+        if k in d: d[k] = tuple(d[k])
+    if 'appid' in d: d['appid'] = int(d['appid'] or 0)
+    return v.Meta(**d)
+
+META_FIELDS = {'title': ['title'], 'subtitle': ['subtitle'], 'developer': ['dev'], 'publisher': ['publisher'], 'year': ['year'], 'tags': ['tags', 'all_tags'], 'rating': ['rating'],
+               'score': ['score'], 'badge': ['badge'], 'tagline': ['slogan'], 'runtime': ['runtime']}
+def apply_meta_use(meta, use):
+    """user switched some store data off: blank those fields so no family prints them (title can't be blanked: it falls back to the typeset name)"""
+    if use is None: return meta
+    off = [f for k, fs in META_FIELDS.items() if k not in use and k != 'title' for f in fs]
+    blank = dict(dev='Studio', publisher='', year='', tags=('VHS',), all_tags=(), rating='', score='', badge='', slogan='', runtime='120 MIN', subtitle='')
+    return replace(meta, **{f: blank[f] for f in off if f in blank})
+
+def to_style(auto, over):
+    if not isinstance(over, dict): return auto
+    names = {f.name for f in fields(v.Style)}; o = {k: val for k, val in over.items() if k in names}
+    if 'labels' in o: o['labels'] = tuple(o['labels'])
+    if 'accent' in o and o['accent'] is not None: o['accent'] = tuple(o['accent'])
+    return replace(auto, **o)
+
+def style_json(st):
+    d = asdict(st); d['labels'] = list(d['labels']); d['allowed'] = list(d.get('allowed') or ()); d['accent'] = list(d['accent']) if d.get('accent') else None; return d
+
+def run_job(job):
+    t0 = time.time(); jid = job.get('id')
+    try:
+        meta = apply_meta_use(to_meta(job.get('meta')), job.get('meta_use')); seed = int(job.get('seed', meta.appid or 1)); cap = Image.open(job['capsule']).convert('RGB')
+        if cap.size != (v.W, v.H): cap = cap.resize((v.W, v.H), Image.LANCZOS)
+        ap_ = job.get('assets') or {}; hero = Image.open(ap_['hero']).convert('RGB') if ap_.get('hero') else None; logo = LG.load_logo(ap_['logo']) if ap_.get('logo') else None
+        sav = Image.open(ap_['studio_avatar']).convert('RGB') if ap_.get('studio_avatar') else None; slg = LG.load_logo(ap_['studio_logo']) if ap_.get('studio_logo') else None; ic = Image.open(ap_['icon']).convert('RGB') if ap_.get('icon') else None; dpt = Image.open(ap_['depth']).convert('L') if ap_.get('depth') else None
+        assets = dict(hero=hero, logo=logo, studio_avatar=sav, studio_logo=slg, icon=ic, depth=dpt, scan=job.get('scan')); pool_ = dict(job.get('pool') or {}); sb_ = job['style'].get('busy') if isinstance(job.get('style'), dict) else None
+        if sb_ is not None: pool_['busy'] = sb_                                           # a pinned style.busy has to reach the draw that places the extras (the renderer itself never reads it)
+        st = to_style(v.art_direct(cap, meta, seed, assets, pool_ or None), job.get('style')); img = v.render(cap, meta, seed, st, assets)
+        lu_ = v.LAYOUT.get('logo_used') or []; fin_ = v.LAYOUT.get('family') or st.family; used = dict(given={k: bool(ap_.get(k)) for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo', 'depth')}, family=fin_, family_requested=st.family, family_swapped=fin_ != st.family,
+                    logo='not supplied' if logo is None else ('real' if lu_ else 'typeset'), logo_panels=sorted(set(lu_)), hero='not supplied' if hero is None else ('real' if v.LAYOUT.get('hero_used') else 'capsule'), emblem=v.LAYOUT.get('emblem_kind'))
+        out = job['out']; os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); img.save(out, compress_level=3)                  # same pixels / size as the default level 6, ~25% faster
+        return dict(id=jid, ok=True, out=out, ms=int((time.time() - t0) * 1000), style=style_json(st), used=used, lint=[dict(f) for f in v.LINT])
+    except Exception as e:
+        return dict(id=jid, ok=False, error=f'{type(e).__name__}: {e}', trace=traceback.format_exc(limit=4))
+
+def expand_variants(job):
+    """job.variants = N -> N jobs with seeds seed, seed+1 ... (outputs out_v1.png ...): what the plugin's gallery ('show me 12') uses"""
+    n = int(job.get('variants') or 0)
+    if n <= 1: return [job]
+    base = int(job.get('seed', (job.get('meta') or {}).get('appid') or 1)); root, ext = os.path.splitext(job['out']); out = []
+    for i in range(n):
+        j = dict(job); j['seed'] = base + i; j['out'] = f'{root}_v{i + 1}{ext}'; j['id'] = f"{job.get('id')}#{i + 1}"; j.pop('variants', None); out.append(j)
+    return out
+
+def auto_workers(n_jobs):
+    """processes for a batch: the engine is single-threaded numpy/cv2, so jobs scale ~linearly with cores; capped (RAM ~250 MB each) and never more than jobs"""
+    return 1 if n_jobs < 3 else max(1, min((os.cpu_count() or 2) - 1, 6, n_jobs))
+
+def _worker_init():
+    import cv2; cv2.setNumThreads(1)                                    # the pool is the parallelism; cv2's own threads would oversubscribe the cores
+
+def _worker_run(ij):
+    return ij[0], run_job(ij[1])
+
+def run_jobs(jobs, workers=None, on_done=None):
+    """results in job order. workers>1 -> process pool (processes, not threads: the engine keeps per-render state in module globals); on_done(done, total) after each finished job"""
+    workers = auto_workers(len(jobs)) if workers is None else max(1, min(int(workers), len(jobs) or 1)); res = [None] * len(jobs); done = 0
+    if workers <= 1:
+        for i, job in enumerate(jobs):
+            res[i] = run_job(job); done += 1
+            if on_done: on_done(done, len(jobs))
+        return res
+    with multiprocessing.get_context('spawn').Pool(workers, initializer=_worker_init) as pool:
+        for i, r in pool.imap_unordered(_worker_run, list(enumerate(jobs)), chunksize=1):
+            res[i] = r; done += 1
+            if on_done: on_done(done, len(jobs))
+    return res
+
+def main(argv):
+    arg = lambda k: argv[argv.index(k) + 1] if k in argv else None
+    def emit(text):                                                     # stdout always; with --result PATH also an (atomic) file - a Lua caller that cannot capture stdout reads the file
+        print(text)
+        if arg('--result'): tmp = arg('--result') + '.tmp'; open(tmp, 'w', encoding='utf8').write(text); os.replace(tmp, arg('--result'))
+    if '--version' in argv: emit(VERSION); return 0
+    if '--presets' in argv:
+        pp = os.path.join(v.RES_DIR, 'presets.json'); emit(open(pp, encoding='utf8').read() if os.path.exists(pp) else '{}'); return 0
+    if '--options' in argv: emit(json.dumps(options())); return 0
+    def dump(path, obj):
+        if path: tmp = path + '.tmp'; open(tmp, 'w', encoding='utf8').write(json.dumps(obj)); os.replace(tmp, path)          # atomic: a poller never reads half a file
+    if '--job' in argv:
+        job = json.load(open(arg('--job'), encoding='utf8')); r = run_job(job); dump(arg('--result'), r); print(json.dumps(r)); return 0 if r['ok'] else 1
+    if '--batch' in argv:
+        jobs = [j for jb in json.load(open(arg('--batch'), encoding='utf8')) for j in expand_variants(jb)]
+        res = run_jobs(jobs, int(arg('--workers')) if arg('--workers') else None, lambda d, t: dump(arg('--progress'), dict(done=d, total=t)))
+        dump(arg('--result'), res); print(json.dumps(dict(done=len(res), failed=sum(1 for r in res if not r['ok'])))); return 0
+    if '--serve' in argv:
+        print(json.dumps(dict(ready=True, version=VERSION)), flush=True)
+        for line in sys.stdin:
+            line = line.strip()
+            if not line: continue
+            try: job = json.loads(line)
+            except Exception as e: print(json.dumps(dict(ok=False, error=f'bad json: {e}')), flush=True); continue
+            if job.get('cmd') == 'quit': break
+            print(json.dumps(run_job(job)), flush=True)
+        return 0
+    print(__doc__); return 2
+
+if __name__ == '__main__': multiprocessing.freeze_support(); sys.exit(main(sys.argv[1:]))

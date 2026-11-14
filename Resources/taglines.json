@@ -1,0 +1,10 @@
+{
+  "_readme": "Curated REAL taglines, keyed by Steam appid. Priority: user override > this file > first short sentence of the store description > tag-based fallback. Only add lines you are sure are real; the value is printed upper-cased.",
+  "374320": "PREPARE TO DIE",
+  "782330": "GO BACK TO HELL",
+  "2280": "GO TO HELL",
+  "7670": "NO GODS OR KINGS, ONLY MAN",
+  "409710": "NO GODS OR KINGS, ONLY MAN",
+  "1245620": "RISE, TARNISHED",
+  "239140": "GOOD NIGHT, GOOD LUCK"
+}
