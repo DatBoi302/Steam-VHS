@@ -459,6 +459,29 @@ Results used above (kept): `Build/audit/applic.json`, `deps.json`, `asset_need.j
 
 ---
 
+## 15. *[v3 round 1, 2026-11-13]* What is done in source (engine 3.0.0, not yet frozen to an exe)
+
+No visual feature was removed. Parity baselines were rebuilt (v2 seeds no longer reproduce, owner-approved). Git repo started in this folder.
+
+| Item | What changed | Issues |
+|---|---|---|
+| Hero is an override, never a gate | `render()` drops a supplied hero unless `style.art_source = "hero"`. A hero that was downloaded but not chosen changes nothing, so seed + style give the same cover for everyone. `art_source` now works on all 22 hero-capable families | RC2, RC4, C-07, C-26 |
+| Collector: one front pipeline | Real logo, grade and print-around-the-logo work on the capsule (logo printed whenever the picture shows no title of its own: none baked, or painted out). `spine_hue` alone switches the spine to the artwork colour | C-01, C-02, C-06 |
+| Rental, Colour Spine, Noir, Paper Print | `front_art` gives the real logo on a title-free capsule; Rental's badge variant needs the logo only | C-01 |
+| Title | `logo_title = false` removes the logo on every family (v2: 8 ignored it). The 80 % logo / 20 % typeset draw moved from `render()` into the art director, so it is in the returned style | C-04, C-05 |
+| Picked families print as themselves | `cutposter` / `atari` / `noirpanel` chosen by the user: looser cut-out, else a die-cut picture window (noirpanel: whole picture inked). Auto draws are drawn again by weight instead of always becoming `layered`. `style.family` in a job now pins | RC3, C-23 |
+| Nothing silent | `used.fallbacks = [{what, asked, did, why}]`, `used.assets_present`, `used.hero = real / capsule / not chosen` | RC3, C-03, C-08 |
+| Availability per game | `--options --for-job job.json` -> `for_job.controls` (available + reason, per value), `for_job.families` (why a family does not suit this picture), `for_job.facts` | RC7, C-25, plugin ask D.1 |
+| Emblem | "Best available" = icon, else a picture crop (from the capsule: no hero needed); a chosen icon is honoured | C-08 |
+| Family bias | `FAMILY_WEIGHTS` square-rooted: most common family 11.8 % (about 20 % with the old fallbacks) -> 7 %, rarest 0.3 % -> 0.6 % (1,200 draws; even = 3 %) | owner 2026-11-13 |
+| Pin stability (Collector) | Every random draw is made even when the option is pinned, so pinning one option no longer changes the seed's other choices | RC5 |
+
+Plugin (Game Page Enhancer): sends `art_source: "hero"` when the user picks a hero source; shows a toast built from `used.fallbacks` after a run. It already fetched the logo and icon by default.
+
+**Not done yet** (next rounds): the merged control model (section 11: Spine, Picture size, labels + effect sentences, `preview_case`); pin stability in the other 32 builders; `layered` printing the logo on a title-free capsule; crop service and metric (section 8); weak families (Arcs, Grid80); Pixel Art; other formats; cut-out model (the banner-behind-character miss); freezing the 3.0.0 exe, Delivery refresh, and the plugin's settings panel reading `for_job`.
+
+---
+
 ## Some other comments...
 
 I would like to note that despite all of the complaints, when the outputs look good, the outputs LOOK GOOD! I love all of these!
