@@ -4,7 +4,7 @@
 Engine v3: fix the control logic the owner and the plugin agent complained about (`Docs/v3-ToDo.md`), without removing any visual feature. Anything visual that would be removed must be proposed to the owner first.
 
 ## State
-- Source = engine 3.0.0, rounds 1-4 (table: `Docs/v3-ToDo.md` section 15). Shipped exe is still 2.0.3; the owner does not want it rebuilt until the engine is right.
+- Source = engine 3.0.0, rounds 1-5 (table: `Docs/v3-ToDo.md` section 15). Shipped exe is still 2.0.3; the owner does not want it rebuilt until the engine is right.
 - Owner priorities (2026-11-14): (1) cut-out model, (2) depth + layering, (3) tape label in the notch, (4) Pixel Art family, (5) flags work and assets are fetched for every cover type. "Covers that suck" (Arcs, Grid80) matter less.
 - Owner decisions (2026-11-13): v2 seeds may break; git with commits after each verified step; plugin edits allowed where the engine needs them (they stay uncommitted in the plugin repo).
 - 34 families (new: `pixelart`). New optional model `Models/depth_anything_v2_small_q.onnx` (26 MB; `Models/` is git-ignored, the file must exist locally; candidates tried are in `Models/_candidates/`).
@@ -19,10 +19,16 @@ Engine v3: fix the control logic the owner and the plugin agent complained about
 - Optional slow cut-out: `Models/birefnet_lite_fp16.onnx` + `job.cutout_model = 'best'` (control `cutout_quality`, or env `VHS_CUTOUT=best`); `used.subject = 'hq'`. Not installed -> a note, standard path. About 13 s extra per cover on CPU, cached.
 - Cut-out figures are larger (cutposter .70-.88 of the height, atari .86-.98). Pixel Art: sizes fine / small / medium / large / huge (fine, huge only when picked), no dark plates on the spine, title pixels capped at 4 px.
 
+- Baked title: `logo_title_box` matches the logo asset's outline on the capsule and adds its box to the title boxes (Mad Max's whole title is now painted out of the cut-out). Accepted when the OCR boxes lie inside the match, or alone at score >= .5.
+- Atari: real logo as a title variant (half the seeds, `logo_title` pins it); wide figures fill 62-78 % of the height (cutposter 50-62 %). Stacked logos (aspect < 1.9) stay upright on the spine. Light grounds: logos are darkened by multiplying (`logo_engine.lift`), legibility bar .46.
+- Stickers (`place_extras`) now also print on inset-window families, two at most.
+
 ## Broken / not verified
+- Spine marks (`spine_platform` ~22 %, `spine_format` ~26 %) do not follow `busy` yet; Atari's spine is still title + one format stack. Owner wants every family's spine and face to carry marks, scaled by `busy`.
+- Inset families at Loaded: stickers land on the small picture (slot() works inside the picture box), crowded on Doom Eternal / arcs.
 - 3.0.0 is not frozen: nothing new is tested through the exe or in Steam. The exe build must include the depth model (`build_sidecar.ps1` copies it) and onnxruntime must load an int8 model in the frozen build (untested).
 - The slow model is not always better: on Hades it loses the legs under the baked title (title boxes are masked by the depth figure). Battlefield 1: no difference.
-- Mad Max: "MAD" stays on the cut-out (the OCR boxes miss part of the title). Slay the Spire: paint-out leaves junk. BioShock / Peak / Portal 2: the mask touches both side edges (floor / scenery), reported as "rough cut-out".
+- Slay the Spire: paint-out leaves junk. BioShock / Peak / Portal 2: the mask touches both side edges (floor / scenery), reported as "rough cut-out".
 - Pixel Art is a first look, not reviewed by the owner. Baked-title capsules with a pinned family can keep a ghost of the title (known v2 limit).
 - The plugin's settings panel does not read `for_job` yet; preview cards and Delivery are still v2 and have no `pixelart` card.
 

@@ -43,12 +43,45 @@ SUBJECT_ON = os.environ.get('VHS_SUBJECT', '1') != '0'   # U-2-Netp subject mass
 FOCUS_ON = os.environ.get('VHS_FOCUS', '1') != '0'      # 0 = lint only, no avoidance (A/B tests)
 FACE_W, TITLE_W = 1.5, 1.0
 
+_LTB = {}
+def logo_title_box(capsule, logo, tb):
+    """where the game's logo is printed on the capsule: its alpha outline matched against the capsule's edges at 22 widths (half size, ~40 ms, cached). -> a normalised box, or None.
+    Accepted when the text detector's boxes lie inside the match (score >= .28), or on its own at score >= .5 and at least 45 % of the width; nothing is added when the detector already covers it."""
+    key = (zlib.crc32(capsule.resize((32, 48)).tobytes()), logo.size)
+    if key in _LTB: return _LTB[key]
+    if len(_LTB) > 64: _LTB.clear()
+    _LTB[key] = None; cw, ch = capsule.size; W2, H2 = cw // 2, ch // 2
+    g = cv2.GaussianBlur(cv2.cvtColor(np.asarray(capsule.convert('RGB').resize((W2, H2), Image.BILINEAR)), cv2.COLOR_RGB2GRAY).astype(np.float32) / 255, (0, 0), .8); G_ = np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1))
+    a = np.asarray(logo.convert('RGBA'), np.float32)[..., 3] / 255; ys, xs = np.nonzero(a > .3)
+    if len(ys) < 50: return None
+    a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; best = (0., None)
+    for fw in np.linspace(.28, .99, 22):
+        tw = int(W2 * fw); th = int(round(a.shape[0] * tw / a.shape[1]))
+        if th < 8 or th > H2 * .6: continue
+        t = cv2.GaussianBlur(cv2.resize(a, (tw, th), interpolation=cv2.INTER_AREA), (0, 0), .8); E_ = np.hypot(cv2.Sobel(t, cv2.CV_32F, 1, 0), cv2.Sobel(t, cv2.CV_32F, 0, 1))
+        _, mx, _, loc = cv2.minMaxLoc(cv2.matchTemplate(G_, E_, cv2.TM_CCOEFF_NORMED))
+        if np.isfinite(mx) and best[0] < mx < .995: best = (float(mx), (loc[0] * 2, loc[1] * 2, (loc[0] + tw) * 2, (loc[1] + th) * 2))
+    sc, b = best
+    if b is None: return None
+    M = np.zeros((ch, cw), bool)
+    for nx0, ny0, nx1, ny1 in tb: M[int(ny0 * ch):int(ny1 * ch), int(nx0 * cw):int(nx1 * cw)] = True
+    inside = float(M[b[1]:b[3], b[0]:b[2]].sum()) / max(1., float(M.sum())) if M.any() else 0.; filled = float(M[b[1]:b[3], b[0]:b[2]].mean()) if M.any() else 0.
+    LAYOUT_DBG['logo_match'] = (round(sc, 2), round(inside, 2), round(filled, 2), b)
+    if filled < .9 and ((inside >= .6 and sc >= .28) or (sc >= .5 and (b[2] - b[0]) >= .45 * cw)): _LTB[key] = (b[0] / cw, b[1] / ch, b[2] / cw, b[3] / ch)
+    return _LTB[key]
+LAYOUT_DBG = {}
+
 def title_boxes_art(capsule, art, assets):
     """baked-title boxes in `art` pixels: from the job's scan.title (normalised 0..1 of the capsule), else found by the in-engine text detector (cached per capsule), else none"""
     a_ = assets or {}; tb = (a_.get('scan') or {}).get('title')
     if not tb and TITLE_DETECT:                  # an empty scan result is 'found nothing', not 'no title': ask the in-engine detector too (the capsule is the art even when a real logo exists: its baked title still counts)
         try: tb = VS.titles_norm(np.asarray(capsule.convert('RGB')))
         except Exception: tb = []
+    if a_.get('logo') is not None and TITLE_DETECT:                  # v3: the text detector misses stylised lettering (Mad Max: only 'MAX' was boxed). The game's own logo is the title's shape: find it on the capsule and add its box
+        try:
+            lb_ = logo_title_box(capsule, a_['logo'], tb or [])
+            if lb_: tb = list(tb or []) + [lb_]
+        except Exception: pass
     out = []; y0 = (unletterbox_box(capsule) or (0, 0))[0]; cw, ch = capsule.size
     for nx0, ny0, nx1, ny1 in (tb or []):
         b = (max(0., nx0 * cw), max(0., ny0 * ch - y0), min(float(art.width), nx1 * cw), min(float(art.height), ny1 * ch - y0))
@@ -1302,7 +1335,8 @@ def place_extras(ink, m, st, pal):
     try: import stickers as SK
     except Exception: return
     x0, y0, x1, y1 = LAYOUT['box']
-    if x1 - x0 < 440 or y1 - y0 < .8 * H: return                                    # an inlaid picture window (budget / bars / ribbon ...): extras would be squeezed onto the little picture - full-art covers only for now
+    if x1 - x0 < 440 or y1 - y0 < .8 * H: x0, y0, x1, y1 = CN.GEO.face_x0 + 6, 6, W - 6, H - 6; ex = ex[:2]                # v3 (owner: every family carries the stickers; `busy` decides how many): an inset-window family takes up to two - slot() keeps them off its type
+    if False: return                                    # an inlaid picture window (budget / bars / ribbon ...): extras would be squeezed onto the little picture - full-art covers only for now
     col_l = (244, 238, 222); film = PROFILES[st.profile].get('film', 0) > 0; ac = pal['raw_accent']; rr = random.Random(zlib.crc32(m.title.encode()) + 17)
     for k in ex:
         if not PRINT.once('extra ' + k): continue
@@ -2795,7 +2829,8 @@ def build_cutposter(art, m, st, pal, plan, n, seed):
     cols = [hsv_to_rgb((hue + o) % 360, .88, .96) for o in (-36, -18, 0, 18, 36)]; ncol = r.choice([3, 4, 5]); cols = cols[(5 - ncol) // 2:(5 - ncol) // 2 + ncol]; kind = r.choice(['diag', 'horiz']); wid = r.uniform(18, 30)
     sh = FW * np.sin(np.deg2rad(40)) + H * np.cos(np.deg2rad(40)); p0 = (r.uniform(.45, .62) * H if kind == 'horiz' else r.uniform(.30, .50) * sh); Cp, cov = stripe_layer(FW, H, kind, cols, wid, 40, p0)
     base = base * (1 - cov[..., None]) + Cp
-    scl = r.uniform(.70, .88) * H / sub.shape[0]; scl = min(scl, .98 * FW / sub.shape[1]); sw_, sh_ = max(8, int(sub.shape[1] * scl)), max(8, int(sub.shape[0] * scl))
+    scl = r.uniform(.70, .88) * H / sub.shape[0]; scl = min(scl, .98 * FW / sub.shape[1]); scl = max(scl, min(r.uniform(.5, .62) * H / sub.shape[0], 1.25 * FW / sub.shape[1]));
+    sw_, sh_ = max(8, int(sub.shape[1] * scl)), max(8, int(sub.shape[0] * scl))
     S_rgb = cv2.resize(sub, (sw_, sh_), interpolation=cv2.INTER_CUBIC); S_a = cv2.resize(al, (sw_, sh_), interpolation=cv2.INTER_LINEAR)
     ox = int(FW / 2 - sw_ / 2 + r.uniform(-.08, .08) * FW); oy = int(H - sh_ + r.uniform(0, .05) * H)                                         # bleeds slightly off the foot
     Ca = np.zeros((H, FW), np.float32); Cr = np.zeros((H, FW, 3), np.float32); x0_, y0_ = max(ox, 0), max(oy, 0); x1_, y1_ = min(ox + sw_, FW), min(oy + sh_, H)
@@ -2844,7 +2879,8 @@ def build_atari(art, m, st, pal, plan, n, seed):
     Lp = atari_loop(FW, H, cols, wd, gap, cx_, cy_, r_in)
     if flip: Lp = Lp[:, ::-1].copy()
     base = base * (1 - Lp[..., 3:4]) + (Lp[..., :3] * 1.0) * Lp[..., 3:4]
-    scl = r.uniform(.86, .98) * H / sub.shape[0]; scl = min(scl, 1.08 * FW / sub.shape[1]); sw_, sh_ = max(8, int(sub.shape[1] * scl)), max(8, int(sub.shape[0] * scl))
+    scl = r.uniform(.86, .98) * H / sub.shape[0]; scl = min(scl, 1.08 * FW / sub.shape[1]); scl = max(scl, min(r.uniform(.62, .78) * H / sub.shape[0], 1.45 * FW / sub.shape[1]));           # v3 (owner): a wide figure (Doom Eternal's pair) was held small by the width cap: it now fills 62-78 % of the height and may run off the sides
+    sw_, sh_ = max(8, int(sub.shape[1] * scl)), max(8, int(sub.shape[0] * scl))
     S_rgb = cv2.resize(sub, (sw_, sh_), interpolation=cv2.INTER_CUBIC); S_a = cv2.resize(al, (sw_, sh_), interpolation=cv2.INTER_LINEAR)
     ox = int((FW - sw_ - r.uniform(0, .05) * FW) if not flip else r.uniform(0, .05) * FW); ox = int(np.clip(ox, 0, max(FW - sw_, 0))); oy = int(H - sh_ + r.uniform(0, .05) * H)
     Ca = np.zeros((H, FW), np.float32); Cr = np.zeros((H, FW, 3), np.float32); x0_, y0_ = max(ox, 0), max(oy, 0); x1_, y1_ = min(ox + sw_, FW), min(oy + sh_, H)
@@ -2859,6 +2895,10 @@ def build_atari(art, m, st, pal, plan, n, seed):
     elif covr > covl + .03: flip_t = False
     else: flip_t = flip
     lx = (FX0 + 30) if not flip_t else (W - 30)
+    lg_a = ASSETS.get('logo') if _po(st.logo_title, random.Random(seed * 77 + 5).random() < .5) else None             # v3 (owner): the game's real logo is one of the Atari title variants (half the seeds when a logo exists; `logo_title` pins it either way)
+    if lg_a is not None:
+        lgf = LG.fit(trim_logo(lg_a), FW * .56, 150); cxl = lx + lgf.width / 2 if not flip_t else lx - lgf.width / 2; cyl = ly + lh * len(ls_) - lgf.height / 2
+        put_logo(ink, LG.prepare(lgf, LG.bg_luminance(ink, (int(cxl - lgf.width / 2), int(cyl - lgf.height / 2), int(cxl + lgf.width / 2), int(cyl + lgf.height / 2))), st.logo_mode or 'auto', cols[1]), cxl, cyl, shadow=.6, blur=3, off=(3, 4)); reg('logo', (cxl - lgf.width / 2, cyl - lgf.height / 2, cxl + lgf.width / 2, cyl + lgf.height / 2)); d = ImageDraw.Draw(ink); ls_ = []
     for i, l in enumerate(ls_):
         fl, _ = fit_font('mont9', l, FW * .52, 52, 22, 1); tw_ = max(tw_, int(swidth(l, fl, 1)))
         xl_ = lx if not flip_t else lx - swidth(l, fl, 1)                                                      # (spaced() knows only 'l' / 'm': right-align by hand)
@@ -3510,7 +3550,7 @@ def vhs_pass(ink, seed):
     for g in marks: stamp(ink, g.convert('RGB'), (int(cx - g.width / 2), y), 'spine glyph', g.split()[3], panel='spine'); y += g.height + 10
 
 def build_ink(art, m, st, pal, plan, n, seed):
-    LAYOUT.clear(); LAYOUT['family'] = st.family; LAYOUT['own_title'] = st.family in OWN_TITLE_FAMS; LAYOUT['fam'] = st.family; LAYOUT['sloppy'] = random.Random(seed * 131 + 7).random() < SLOP.get(st.profile, 0.); PRINT.reset(m, sloppy=LAYOUT['sloppy']); ink = BUILDERS[st.family](art, m, st, pal, plan, n, seed)
+    LAYOUT.clear(); LAYOUT['family'] = st.family; LAYOUT['own_title'] = st.family in OWN_TITLE_FAMS; LAYOUT['fam'] = st.family; LAYOUT['busy_n'] = len(st.labels or ()); LAYOUT['sloppy'] = random.Random(seed * 131 + 7).random() < SLOP.get(st.profile, 0.); PRINT.reset(m, sloppy=LAYOUT['sloppy']); ink = BUILDERS[st.family](art, m, st, pal, plan, n, seed)
     if st.cutout in ('face', 'spine'):                                                                  # the notch goes where it cuts no face / baked title / earlier print, and keeps ~30px clear of them (the owner: 'spawn a bit further away from the edge title'); spine arch: fixed spot; none if every try would
         n_try = 14 if st.cutout == 'face' else 1; rcs = [cutout_geom(st.cutout, seed + 97 * t, rect_only=True)[1] if st.cutout == 'face' else None for t in range(n_try)]                  # rank the spots by their rects (cheap); build only the winner's mask
         pens = [obstacle_pen((rc_[0] - 34, rc_[1] - 26, rc_[2] + 34, rc_[3] + 26)) if rc_ else 0. for rc_ in rcs]; k_ = int(np.argmin(pens)); tries = [None] * n_try; tries[k_] = cutout_geom(st.cutout, seed + 97 * k_)      # (14 spots: a big baked title - Balatro's - leaves few clear ones)

@@ -62,7 +62,7 @@ def prepare(logo, bg_lum, mode='auto', accent=(214, 176, 92), cream=(240, 232, 2
     if mode == 'duo':
         a = np.asarray(logo).copy(); t = np.linspace(0, 1, a.shape[0])[:, None, None]
         a[..., :3] = (np.array(cream) * (1 - t) + np.array(accent) * t).astype(np.uint8); return Image.fromarray(a, 'RGBA')
-    if legible(logo, bg_lum): return logo
+    if legible(logo, bg_lum, .34 if bg_lum < .6 else .46): return logo
     st = logo_stats(logo)
     if st['tone_sd'] > .16 or st['sat'] > .35:
         lifted = lift(logo, bg_lum)
@@ -72,6 +72,12 @@ def prepare(logo, bg_lum, mode='auto', accent=(214, 176, 92), cream=(240, 232, 2
 def lift(logo, bg_lum, need=.34):
     """keep the logo's hues but push its lightness away from the background until it is legible (blend toward white on dark bg / toward black on light bg). None if it never gets there."""
     a = np.asarray(logo).copy(); tgt = 255. if bg_lum < .5 else 0.
+    if bg_lum >= .5:                                             # light ground: darken by MULTIPLYING (keeps the logo's inner shading and hue; blending a pale logo toward black left Kingdom Come's a washed grey on cream)
+        b = a
+        for f in (.6, .42, .3, .2):
+            b = a.copy(); b[..., :3] = (a[..., :3] * f).astype(np.uint8)
+            if legible(Image.fromarray(b, 'RGBA'), bg_lum, max(need, .46)): break
+        return Image.fromarray(b, 'RGBA')
     for k in (.35, .5, .65, .8):
         b = a.copy(); b[..., :3] = (a[..., :3] * (1 - k) + tgt * k).astype(np.uint8); cand = Image.fromarray(b, 'RGBA')
         if legible(cand, bg_lum, need): return cand
@@ -85,7 +91,7 @@ def fit(logo, w, h, allow_up=True):
 def fit_spine(logo, length, thick):
     """returns (image, rotated?). Rotated 90deg CW (title reads top->bottom) unless the upright logo comes out clearly larger (square / stacked logos)."""
     s_rot = min(length / logo.width, thick / logo.height); s_up = min(thick / logo.width, length / logo.height)
-    if s_rot * max(logo.width, logo.height) >= s_up * max(logo.width, logo.height) * .8 or logo.width / logo.height >= 1.35:
+    if logo.width / logo.height >= 1.9:                          # v3: a stacked / squarish logo (Doom Eternal) stays upright at the spine's width; turned on its side it was an unreadable block
         im = logo.resize((max(1, round(logo.width * s_rot)), max(1, round(logo.height * s_rot))), Image.LANCZOS).rotate(-90, expand=True); return im, True
     return logo.resize((max(1, round(logo.width * s_up)), max(1, round(logo.height * s_up))), Image.LANCZOS), False
 
