@@ -3,6 +3,7 @@
 No network, no console window needed, no Python on the user's PC when frozen (see Docs/guides/INTEGRATION.md).
 
   vhs_sidecar.exe --version
+  vhs_sidecar.exe --options --for-job job.json [--result o.json]   -> the same + `for_job`: what THIS game can do (no rendering): per control {available, reason, values:{value:{available, reason}}}, per family a `families` note when the picture does not suit it, and `facts`
   vhs_sidecar.exe --options [--result o.json]     -> JSON: families, profiles, labels, grounds, ..., `presets` (wear / busy / groups / families catalogue), `schema` (UI controls). --version / --presets also accept --result
   vhs_sidecar.exe --job job.json [--result r.json]            -> one job; result JSON on stdout and, with --result, also written to r.json (what a Lua caller reads)
   vhs_sidecar.exe --batch jobs.json --result r.json [--progress p.json] [--workers N]     (N processes; default auto = min(cpu-1, 6), 1 for <3 jobs; --workers 1 = serial)
@@ -21,13 +22,15 @@ job   = {"id": "<free text echoed back>", "capsule": "C:/path/capsule.jpg",     
          "variants": 12  (optional: render 12 covers, seeds seed..seed+11, outputs out_v1.png ...)
          "style": "auto" | {"family","profile","wear","frame","spine","labels":[..],"band","board","wrap_mode","serif","spine_tone","ground","stripes","grid","accent":[r,g,b],"invert","tear","read_down","duo"}}
          "style" may be partial: missing keys are filled by the art director (`auto`) so a user can pin just the family and keep everything else varied.
-result = {"id","ok":true,"out","ms","style":{...the style actually used...},"lint":[...what the layout lint found, [] = clean]}   or   {"id","ok":false,"error":"..."}"""
+result = {"id","ok":true,"out","ms","style":{...the style actually used...},"used":{...see run_job...},"lint":[...what the layout lint found, [] = clean]}   or   {"id","ok":false,"error":"..."}
+v3 rules: the cover is made from the capsule; assets.hero is only used when style.art_source = "hero". A supplied logo is the title unless style.logo_title = false. A family named in style.family (or a one-entry pool.families) is always printed as itself.
+used.fallbacks = [{"what","asked","did","why"}]: every place the engine could not do what was asked (show these to the user; nothing is silent)."""
 import sys, os, json, time, traceback, multiprocessing
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from dataclasses import asdict, fields, replace
 from PIL import Image
 import vhs_engine as v, logo_engine as LG, vhs_scan as VS, presets as PR
-VERSION = '2.0.3'
+VERSION = '3.0.0'
 
 def options():
     return dict(version=VERSION, families=list(v.BUILDERS), profiles=list(v.PROFILES), labels=['rental', 'burst', 'new', 'rating', 'emblem', 'score', 'tape'], frames=['black', 'cream'],
@@ -55,6 +58,7 @@ def apply_meta_use(meta, use):
 def to_style(auto, over):
     if not isinstance(over, dict): return auto
     names = {f.name for f in fields(v.Style)}; o = {k: val for k, val in over.items() if k in names}
+    if o.get('family') not in (None, 'auto') and 'pin' not in o: o['pin'] = True                 # a family the caller named is the user's choice: printed as itself, never swapped
     if 'labels' in o: o['labels'] = tuple(o['labels'])
     if 'accent' in o and o['accent'] is not None: o['accent'] = tuple(o['accent'])
     return replace(auto, **o)
@@ -73,11 +77,36 @@ def run_job(job):
         if sb_ is not None: pool_['busy'] = sb_                                           # a pinned style.busy has to reach the draw that places the extras (the renderer itself never reads it)
         st = to_style(v.art_direct(cap, meta, seed, assets, pool_ or None), job.get('style')); img = v.render(cap, meta, seed, st, assets)
         lu_ = v.LAYOUT.get('logo_used') or []; fin_ = v.LAYOUT.get('family') or st.family; used = dict(given={k: bool(ap_.get(k)) for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo', 'depth')}, family=fin_, family_requested=st.family, family_swapped=fin_ != st.family,
-                    logo='not supplied' if logo is None else ('real' if lu_ else 'typeset'), logo_panels=sorted(set(lu_)), hero='not supplied' if hero is None else ('real' if v.LAYOUT.get('hero_used') else 'capsule'), emblem=v.LAYOUT.get('emblem_kind'))
+                    logo='not supplied' if logo is None else ('real' if lu_ else 'typeset'), logo_panels=sorted(set(lu_)), hero='not supplied' if hero is None else 'not chosen' if st.art_source != 'hero' else ('real' if v.LAYOUT.get('hero_used') else 'capsule'), emblem=v.LAYOUT.get('emblem_kind'),
+                    fallbacks=[dict(n_) for n_ in v.NOTES], assets_present=sorted(k for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo') if ap_.get(k)))
         out = job['out']; os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); img.save(out, compress_level=3)                  # same pixels / size as the default level 6, ~25% faster
         return dict(id=jid, ok=True, out=out, ms=int((time.time() - t0) * 1000), style=style_json(st), used=used, lint=[dict(f) for f in v.LINT])
     except Exception as e:
         return dict(id=jid, ok=False, error=f'{type(e).__name__}: {e}', trace=traceback.format_exc(limit=4))
+
+def _open(path, mode='RGB'):
+    try: return Image.open(path).convert(mode) if path and os.path.exists(path) else None
+    except Exception: return None
+
+GRIM_OFF = dict(v.LOUD_OFF)
+def for_job(job):
+    """what this game can do, computed from its real pictures and data (no rendering, a few hundred ms): the UI greys out by this and never guesses"""
+    meta = to_meta(job.get('meta')); ap_ = job.get('assets') or {}; have = {k: bool(ap_.get(k) and os.path.exists(ap_[k])) for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo')}
+    cap = _open(job.get('capsule')); facts = v.preflight(cap, meta, dict(scan=job.get('scan'))) if cap is not None else {}
+    A = lambda ok, why=None: dict(available=bool(ok), reason=None if ok else why)
+    no_logo = 'This game has no logo picture.'; ctl = {}
+    ctl['logo_title'] = A(have['logo'], no_logo); ctl['logo_mode'] = A(have['logo'], no_logo)
+    ctl['lockup'] = dict(A(have['logo'], no_logo), values=dict(tagline=A(bool(meta.slogan), 'This game has no tagline.'), studio=A(bool(meta.dev), 'The developer is not known.')))
+    ctl['art_source'] = dict(A(True), values=dict(hero=A(have['hero'], 'This game has no hero picture.')))
+    ctl['emblem_src'] = dict(A(True), values=dict(icon=A(have['icon'], 'This game has no icon.')))
+    fam = {}
+    if facts and not facts.get('subject'):
+        for f in v.SUBJECT_FAMS: fam[f] = 'No clear character in this picture: the cut-out will be rough or replaced by a picture window.'
+    for f, th in GRIM_OFF.items():
+        if facts.get('grim', 0) >= .45 and min(1., facts['grim'] * 1.35) >= th: fam[f] = 'Dark, muted artwork: this bright cover type is not drawn automatically (it still prints when you pick it).'
+    if facts.get('short_art'): fam['poster'] = 'Wide, letterboxed picture: not drawn automatically (it leaves an empty block under the picture).'
+    data = {k: bool(getattr(meta, fs[0], None)) for k, fs in META_FIELDS.items()}
+    return dict(controls=ctl, families=fam, facts=dict(facts, assets=have, data=data))
 
 def expand_variants(job):
     """job.variants = N -> N jobs with seeds seed, seed+1 ... (outputs out_v1.png ...): what the plugin's gallery ('show me 12') uses"""
@@ -120,7 +149,10 @@ def main(argv):
     if '--version' in argv: emit(VERSION); return 0
     if '--presets' in argv:
         pp = os.path.join(v.RES_DIR, 'presets.json'); emit(open(pp, encoding='utf8').read() if os.path.exists(pp) else '{}'); return 0
-    if '--options' in argv: emit(json.dumps(options())); return 0
+    if '--options' in argv:
+        o = options()
+        if arg('--for-job'): o['for_job'] = for_job(json.load(open(arg('--for-job'), encoding='utf8')))
+        emit(json.dumps(o)); return 0
     def dump(path, obj):
         if path: tmp = path + '.tmp'; open(tmp, 'w', encoding='utf8').write(json.dumps(obj)); os.replace(tmp, path)          # atomic: a poller never reads half a file
     if '--job' in argv:

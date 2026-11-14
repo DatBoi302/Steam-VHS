@@ -55,6 +55,15 @@ def title_boxes_art(capsule, art, assets):
         if b[2] - b[0] > 4 and b[3] - b[1] > 4: out.append(b)
     return out
 
+NOTES = []                      # v3: every place the engine could not do what was asked and did something else instead: [{what, asked, did, why}] (the sidecar returns it as used.fallbacks; reset per render)
+def note(what, asked, did, why=''):
+    e = dict(what=what, asked=asked, did=did, why=why)
+    if e not in NOTES: NOTES.append(e)
+
+def title_free(art):
+    """the capsule picture shows no game title of its own: it never had one, or it was painted out (then any family may print the real logo on it without doubling the title)"""
+    return not (FOCUS.get('title') and FOCUS.get('art') is art)
+
 def focus_reset(capsule, art, assets, title=None):
     FOCUS.clear(); LINT.clear(); FOCUS.update(art=art, faces={}, maps=[], title=title if title is not None else title_boxes_art(capsule, art, assets))
 
@@ -273,8 +282,8 @@ class Style:
     spine_tone: float = .34  # wrap family: mean brightness of the frosted spine (.24 dark .. .5 pale)
     mirror: object = None    # graphic families: mirrored layout (None = by seed)
     layout: object = None    # graphic families: 'frame' (picture in a graphic frame) | 'full' (picture dominates the sleeve) | None = by seed
-    art_source: object = None # collector: 'hero' | 'capsule' | None = hero when its crop is strong enough
-    logo_title: object = None # use the real logo instead of the typeset title (None = by seed, ~80% of covers when a logo asset exists)
+    art_source: object = None # 'capsule' (default: None is the same) | 'hero' = use the wide title-free hero picture instead (v3: an explicit choice on every family that can take it, never automatic)
+    logo_title: object = None # True / None = the supplied logo is the title wherever the family prints one | False = typeset title everywhere (v3: the ~80 % draw is the art director's, visible in the style)
     overprint_layout: object = None # overprint: inset (whole art beside a strip) | bleed (type on a quiet art edge)
     strip: object = None     # overprint: none | dark | tint | paper (left strip behind the vertical title)
     studio_style: object = None # studio mark: plain | bar | box (None = by studio name)
@@ -2029,13 +2038,12 @@ def subject_crop(img, size_frac=.36, avoid_top=.2, avoid_bot=.24):
 
 def make_emblem(art, m, kind, size=66):
     """round spine emblem. kind: icon (the game's own icon) | subject (tight crop of the key art, never the logo) | monogram (initials). returns RGBA"""
-    icon, hero = ASSETS.get('icon'), ASSETS.get('hero')
-    if icon is not None and hero is not None:                      # a flat icon (plain disc / solid colour) says nothing: prefer the subject crop
-        ia = np.asarray(icon.convert('RGB').resize((64, 64)), np.float32)
-        if float(ia.std(axis=(0, 1)).mean()) < 14: icon = None
-    if kind == 'auto': kind = 'icon' if icon is not None else ('subject' if hero is not None else 'monogram')
-    if kind == 'icon' and icon is None: kind = 'subject' if hero is not None else 'monogram'
-    if kind == 'subject' and hero is None: kind = 'monogram'
+    icon, hero = ASSETS.get('icon'), ASSETS.get('hero'); pic = hero if hero is not None else art                 # v3: the picture crop comes from the capsule when no hero was chosen
+    if kind in ('auto', None):                                     # best available: the game's icon, unless it is flat (a plain disc / solid colour says nothing), then a crop of the picture
+        flat_ = icon is not None and float(np.asarray(icon.convert('RGB').resize((64, 64)), np.float32).std(axis=(0, 1)).mean()) < 14
+        if flat_: note('spine emblem', 'game icon', 'picture crop', 'the icon is a flat colour')
+        kind = 'icon' if (icon is not None and not flat_) else 'subject'
+    if kind == 'icon' and icon is None: kind = 'subject'; note('spine emblem', 'game icon', 'picture crop', 'no icon was supplied')
     LAYOUT['emblem_kind'] = kind
     S = size * 3; mk = Image.new('L', (S, S), 0); ImageDraw.Draw(mk).ellipse([0, 0, S - 1, S - 1], fill=255)
     if kind == 'icon':
@@ -2044,7 +2052,7 @@ def make_emblem(art, m, kind, size=66):
             gl = float((np.asarray(ic.convert('L'), np.float32) * (al / 255.)).sum() / max((al / 255.).sum(), 1)) / 255.
             im = Image.new('RGB', (S, S), (24, 22, 24) if gl > .45 else (236, 230, 214)); im.paste(ic.convert('RGB'), (0, 0), ic.split()[3])
         else: im = ic.convert('RGB')
-    elif kind == 'subject': im = subject_crop(hero).resize((S, S), Image.LANCZOS)
+    elif kind == 'subject': im = subject_crop(pic).resize((S, S), Image.LANCZOS)
     else:
         a = np.asarray(art.convert('RGB').resize((32, 48)), np.float32).reshape(-1, 3).mean(0); bg = tuple(int(c * .55) for c in a); im = Image.new('RGB', (S, S), bg); d = ImageDraw.Draw(im)
         f, _ = fit_font('bebas', initials(m.title), S * .62, int(S * .55), 20); d.text((S / 2, S / 2 + S * .02), initials(m.title), font=f, fill=(244, 238, 220), anchor='mm')
@@ -2083,20 +2091,23 @@ def build_collector(art, m, st, pal, plan, n, seed):
     """black collector spine (emblem / vertical logo / framed thumbnail / genre chips / studio / VHS box) + full-bleed key art with the real logo placed on it"""
     import random
     r = random.Random(seed * 41 + 9); logo = ASSETS.get('logo'); hero = ASSETS.get('hero'); mood = mood_of(m); fsub, fbig = MOOD_FONTS[mood]
-    gold = (214, 176, 92); ACC = st.accent or (gold if r.random() < .55 else pal['accent']); CR = (240, 232, 212); frame = st.frame_style or r.choice(['gold', 'gold', 'double', 'rounded', 'ornate', 'none']); chips_n = r.choice([1, 2, 2])
-    spine_style = st.spine_style or r.choice(['black', 'art', 'art', 'glass']); spine_hue = st.spine_hue or r.choice(['deep', 'soft', 'sky']); grade = st.grade or r.choice(['natural', 'film', 'film', 'dusk', 'matte', 'vivid']); lockup = st.lockup or r.choice(['plain', 'plain', 'tagline', 'studio', 'plate'])
+    gold = (214, 176, 92); d0_ = gold if r.random() < .55 else pal['accent']; d1_ = r.choice(['gold', 'gold', 'double', 'rounded', 'ornate', 'none']); chips_n = r.choice([1, 2, 2]); d2_ = r.choice(['black', 'art', 'art', 'glass']); d3_ = r.choice(['deep', 'soft', 'sky']); d4_ = r.choice(['natural', 'film', 'film', 'dusk', 'matte', 'vivid']); d5_ = r.choice(['plain', 'plain', 'tagline', 'studio', 'plate'])      # v3: every draw is made whether or not the option is pinned, so pinning one option leaves the seed's other choices where they were
+    ACC = st.accent or d0_; CR = (240, 232, 212); frame = st.frame_style or d1_; spine_style = st.spine_style or ('art' if st.spine_hue else d2_); spine_hue = st.spine_hue or d3_; grade = st.grade or d4_; lockup = st.lockup or d5_                 # (a chosen spine colour implies the artwork-coloured spine: no hidden second switch)
     place = r.choices(['top', 'foot', 'center'], [.47, .53, 0])[0]; lmode = st.logo_mode or 'auto'; FX0 = CN.GEO.face_x0; FW = W - FX0; SPW = CN.GEO.spine_w
     ink = Image.new('RGB', (W, H), (9, 9, 11)); d = ImageDraw.Draw(ink)
-    # ---- front: key art (hero crop, no baked title) + the real logo; without a hero the capsule art (title baked in) is used as is
+    # ---- front (v3, ONE pipeline): the picture is the capsule unless the user chose the hero (render() only passes a hero then); the real logo, the grade and the print around the logo work on either.
+    #      The logo is printed whenever the picture shows no title of its own (a hero, a capsule without a baked title, or one whose title was painted out)
     HA = hero_window(hero, FW, H, seed) if hero is not None else None
-    if st.art_source == 'capsule' or (HA is not None and st.art_source != 'hero' and not hero_ok(HA)): hero = None
-    use_logo_front = bool(logo is not None and hero is not None)
-    if hero is not None: A = grade_hero(ink_treat(HA, n), grade, .18 if grade != 'natural' else .0)
+    use_logo_front = bool(logo is not None and (hero is not None or title_free(art)))
+    if logo is not None and not use_logo_front: note('front logo', 'logo', 'the title in the picture', 'the capsule shows its own title and it could not be painted out cleanly')
+    if hero is not None: A = ink_treat(HA, n); LAYOUT['hero_used'] = True
     elif is_wide(art): A = wide_art(art, FW, H, n, seed)
     elif title_clip_risk(art, FW, H): A = fit_extend(art, FW, H, n, seed, .3)         # a side crop would slice the baked title: whole art, invented rows instead
     else:                       # capsule art (title baked in): saliency-panned crop (inventing 25% of a poster showed as tiled blocks on flat / pale posters)
         A = ink_treat(np.asarray(crop_window(art, 0, art.height, FW / H).resize((FW, H), Image.LANCZOS), np.float32) / 255, n)
+    A = grade_hero(np.asarray(A, np.float32), grade, .18 if grade != 'natural' else .0)
     if hero is not None and logo is None: logo = title_logo(m.title, fbig, FW - 90, 200); use_logo_front = True
+    if not use_logo_front and st.lockup not in (None, 'plain'): note('print around the logo', st.lockup, 'none', 'no logo is printed on this cover')
     if use_logo_front and place != 'center':      # put the logo where the picture is quietest (top or foot band), not over the subject
         gq = cv2.GaussianBlur(cv2.cvtColor((np.clip(A, 0, 1) * 255).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32), (0, 0), 1.5); en_ = np.abs(cv2.Sobel(gq, cv2.CV_32F, 1, 0)) + np.abs(cv2.Sobel(gq, cv2.CV_32F, 0, 1))
         et_, ef_ = float(en_[:260].mean()), float(en_[-300:].mean()); place = 'top' if et_ * .85 < ef_ else 'foot'
@@ -2178,14 +2189,15 @@ def build_collector(art, m, st, pal, plan, n, seed):
 # ---------------------------------------------------------------- rental (TSR-style) + colour-spine families (types C and B of the 55-cover reference drop)
 def front_art(art, hero, logo, m, st, n, seed, w, h, fbig):
     """key-art window of size (w,h): hero crop when strong enough, else saliency-cropped capsule. returns (float array, use_logo_overlay, logo_or_typeset)"""
-    HA = hero_window(hero, w, h, seed) if hero is not None else None
-    if st.art_source == 'capsule' or (HA is not None and st.art_source != 'hero' and not hero_ok(HA)): hero = None
+    HA = hero_window(hero, w, h, seed) if hero is not None else None                    # (v3: a hero is only here when the user chose it)
     if hero is not None: LAYOUT['hero_used'] = True; return grade_hero(ink_treat(HA, n), random.Random(seed * 7 + 3).choice(['natural', 'film', 'film', 'dusk', 'matte', 'vivid']), .14), True, (logo if logo is not None else title_logo(m.title, fbig, w - 60, 190))
-    if is_wide(art): return wide_art(art, w, h, n, seed), False, None
+    ul_ = bool(logo is not None and title_free(art)); lg_ = logo if ul_ else None                    # v3: a capsule that shows no title of its own takes the real logo exactly like a hero does
+    if logo is not None and not ul_: note('front logo', 'logo', 'the title in the picture', 'the capsule shows its own title and it could not be painted out cleanly')
+    if is_wide(art): return wide_art(art, w, h, n, seed), ul_, lg_
     ah = w * art.height / art.width
-    if .8 * h <= ah <= 1.3 * h: return fit_extend(art, w, h, n, seed, .3), False, None
-    if .7 * h <= ah < .8 * h and title_clip_risk(art, w, h): return fit_extend(art, w, h, n, seed, .46), False, None
-    return ink_treat(np.asarray(crop_window(art, 0, art.height, w / h).resize((w, h), Image.LANCZOS), np.float32) / 255, n), False, None
+    if .8 * h <= ah <= 1.3 * h: return fit_extend(art, w, h, n, seed, .3), ul_, lg_
+    if .7 * h <= ah < .8 * h and title_clip_risk(art, w, h): return fit_extend(art, w, h, n, seed, .46), ul_, lg_
+    return ink_treat(np.asarray(crop_window(art, 0, art.height, w / h).resize((w, h), Image.LANCZOS), np.float32) / 255, n), ul_, lg_
 
 def overlay_logo(ink, A, x0, y0, lg, lmode, ACC, w, place, pad=44):
     """darken the art band and composite the (prepared) logo on the quietest of top / foot. mutates ink (A already pasted at x0,y0). returns the band used"""
@@ -2228,7 +2240,7 @@ def build_rental(art, m, st, pal, plan, n, seed):
     """TSR-style rental sleeve: aged parchment or black card, ruled double border, RENTAL label boxes, framed picture window (or big logo + round art badge), red VHS spine blocks"""
     import random
     r = random.Random(seed * 53 + 17); logo = ASSETS.get('logo'); hero = ASSETS.get('hero'); mood = mood_of(m); fsub, fbig = MOOD_FONTS[mood]
-    scheme = st.ground if st.ground in ('parchment', 'black') else r.choice(['parchment', 'black', 'black']); variant = r.choices(['window', 'badge'], [.72, .28])[0] if (logo is not None and hero is not None and hero_ok(hero_window(hero, 400, 400))) else 'window'
+    scheme = st.ground if st.ground in ('parchment', 'black') else r.choice(['parchment', 'black', 'black']); dv_ = r.choices(['window', 'badge'], [.72, .28])[0]; variant = dv_ if (logo is not None and (hero is not None or title_free(art))) else 'window'            # v3: the badge variant needs the logo, not the hero
     mark = r.choice(['TSR VHS', 'TSR VHS', 'VHS']); foot = r.choice(['VHS FORMAT', 'VIDEOCASSETTE', 'HI-FI STEREO']); lbl_top = r.choice(['RENTAL', 'RENTAL', 'RENTAL', 'VIDEOCASSETTE']); lbl_bot = r.choice(['RENTAL', 'RENTAL', 'VHS FORMAT'])
     if lbl_bot == foot: foot = 'HI-FI STEREO' if foot != 'HI-FI STEREO' else 'VIDEOCASSETTE'                       # the same words must not print twice on one sleeve
     if scheme == 'parchment': BG, INK, RED, CARD = (212, 186, 138), (44, 30, 20), (168, 44, 38), (232, 214, 170)
@@ -2755,7 +2767,9 @@ def build_cutposter(art, m, st, pal, plan, n, seed):
         fr_ = float((fgA > .5).mean()); ys0, xs0 = np.nonzero(fgA > .5); touch = (int(xs0.min() <= 2) + int(ys0.min() <= 2) + int(xs0.max() >= fgA.shape[1] - 3) + int(ys0.max() >= fgA.shape[0] - 3)) if len(ys0) else 9
         ext_ = (float(ys0.max() - ys0.min()) / fgA.shape[0]) if len(ys0) else 0.                       # a real character spans most of the picture's height: legs only (the dark upper body of CoD's soldier fell out of the mask) is a fragment
         if not (.05 <= fr_ <= .6 and touch < 2 and FOCUS.get('fg_comp', 0) >= .3 and ext_ >= .45): fgA = None
-    if fgA is None: LAYOUT['family'] = 'layered'; return build_layered(art, m, st, pal, plan, n, seed)                  # (reported: used.family says what was really printed)
+    if fgA is None:                                                                                     # v3: no clean character. A family the user picked is still printed (looser cut-out, else a die-cut window of the picture); an auto draw is drawn again
+        if not (st.pin or st.allowed): return _subject_redraw(art, m, st, pal, plan, n, seed)
+        fgA = _loose_subject(art, 'cutposter')
     r = random.Random(seed * 73 + 9); FX0 = CN.GEO.face_x0; FW = W - FX0; ys, xs = np.nonzero(fgA > .5); bx0, by0, bx1, by1 = max(0, xs.min() - 4), max(0, ys.min() - 4), min(art.width, xs.max() + 5), min(art.height, ys.max() + 5)
     A = np.asarray(art.convert('RGB'), np.float32) / 255; al = np.clip((fgA[by0:by1, bx0:bx1] - .12) / .75, 0, 1); sub = A[by0:by1, bx0:bx1]
     sm = (sub * al[..., None]).reshape(-1, 3).sum(0) / max(float(al.sum()), 1.); hh_, ss_, vv_ = cv2.cvtColor(np.uint8([[np.clip(sm * 255, 0, 255)]]), cv2.COLOR_RGB2HSV)[0, 0] / np.array([1., 255., 255.]); hue = float(hh_) * 2
@@ -2809,7 +2823,9 @@ def build_atari(art, m, st, pal, plan, n, seed):
         fr_ = float((fgA > .5).mean()); ys0, xs0 = np.nonzero(fgA > .5); touch = (int(xs0.min() <= 2) + int(ys0.min() <= 2) + int(xs0.max() >= fgA.shape[1] - 3) + int(ys0.max() >= fgA.shape[0] - 3)) if len(ys0) else 9
         ext_ = (float(ys0.max() - ys0.min()) / fgA.shape[0]) if len(ys0) else 0.
         if not (.05 <= fr_ <= .6 and touch < 2 and FOCUS.get('fg_comp', 0) >= .3 and ext_ >= .45): fgA = None
-    if fgA is None: LAYOUT['own_title'] = False; LAYOUT['family'] = 'layered'; return build_layered(art, m, st, pal, plan, n, seed)                  # no character to cut out: the layered family (it keeps the baked title, so atari's own-title flag goes)
+    if fgA is None:                                                                                     # v3: as cutposter
+        if not (st.pin or st.allowed): return _subject_redraw(art, m, st, pal, plan, n, seed)
+        fgA = _loose_subject(art, 'atari')
     r = random.Random(seed * 83 + 21); FX0 = CN.GEO.face_x0; FW = W - FX0; fsub, fbig = MOOD_FONTS[mood_of(m)]
     ys, xs = np.nonzero(fgA > .5); bx0, by0, bx1, by1 = max(0, xs.min() - 4), max(0, ys.min() - 4), min(art.width, xs.max() + 5), min(art.height, ys.max() + 5)
     A = np.asarray(art.convert('RGB'), np.float32) / 255; al = np.clip((fgA[by0:by1, bx0:bx1] - .28) / .4, 0, 1); al = al * al * (3 - 2 * al); sub = A[by0:by1, bx0:bx1]                              # a firm cut (a soft depth map made Stalker's soldier see-through)
@@ -2914,6 +2930,28 @@ def build_frostlabel(art, m, st, pal, plan, n, seed):
             d.line([x0f + 150, by_ - 2, x0f + 150, by_ + bh_ + 20], fill=lab, width=1); tg_, ft_ = tagline(m, x1f - x0f - 190, 24, 14) if m.tags else (gen, font('bebas', 22)); spaced(d, ((x0f + 160 + x1f) / 2, by_ + 10), tg_, ft_, ac, 3, 'm'); spaced(d, ((x0f + 160 + x1f) / 2, by_ + bh_ - 6), str(m.year) + '  ·  ' + code, font('bebas', 24), DK, 2, 'm')
     LAYOUT['box'] = (FX0 + 6, 6, W - 6, H - 6); LAYOUT['frostlabel'] = True; PRINT.add('plate', (FX0, py0, W, H), tags=('flush', 'bleed')); LAYOUT.setdefault('rects', []).append(('cutout', (FX0, py0, W, H))); return ink                    # the picture runs under the plate (full panel box = the real fit); the plate is a registered print so stickers keep off it
 
+SUBJECT_FAMS = ('cutposter', 'atari', 'noirpanel')              # families designed around a cut-out character
+def _loose_subject(art, fam):
+    """v3, for a cut-out family the USER picked on a capsule with no clean character: the best cut-out there is (the one the strict gate refused, then the raw model mask), else a die-cut window of the picture (rounded, bleeding off the foot) so the family keeps its own design. Always returns a mask"""
+    h, w = art.height, art.width
+    for key in ('fg_main', 'fg_raw'):
+        a = FOCUS.get(key) if FOCUS and FOCUS.get('art') is art else None
+        if a is not None and a.shape[:2] == (h, w):
+            b8 = (a > .5).astype(np.uint8); nl, lab, stt, _ = cv2.connectedComponentsWithStats(b8)
+            if nl > 1:
+                big = 1 + int(np.argmax(stt[1:, 4])); fr_ = stt[big, 4] / float(h * w)
+                if .04 <= fr_ <= .8 and stt[big, 3] >= .3 * h:
+                    note('cut-out character', 'clean character', 'rough cut-out', 'the picture has no single clear character: edges may be rough'); return (a * cv2.dilate((lab == big).astype(np.uint8), np.ones((7, 7), np.uint8))).astype(np.float32)
+    mk = Image.new('L', (w, h), 0); ImageDraw.Draw(mk).rounded_rectangle([int(w * .12), int(h * .10), int(w * .88), h + 80], int(w * .22), fill=255)
+    note('cut-out character', 'character', 'die-cut picture window', 'no character could be cut out of this picture'); return cv2.GaussianBlur(np.asarray(mk, np.float32) / 255, (0, 0), 1.2)
+
+def _subject_redraw(art, m, st, pal, plan, n, seed):
+    """v3, for an AUTO draw that landed on a cut-out family on a capsule with no clean character: the art director draws again (seeded, by the usual weights and tone rules) among the families that suit the capsule. v2 always printed `layered` here, which made layered much more common than its weight"""
+    tone = tone_mult(art, m); pool_ = [f for f in (FAMILY_WEIGHTS if title_free(art) else TITLE_SAFE_FAMS) if f not in SUBJECT_FAMS and f in BUILDERS]; ws_ = [FAMILY_WEIGHTS.get(f, .05) * tone.get(f, 1.) for f in pool_]
+    alt = random.Random(seed * 157 + 11).choices(pool_, ws_)[0] if sum(ws_) > 0 else 'layered'
+    note('cover type', st.family, alt, 'no clean character could be cut out of this picture'); LAYOUT['family'] = LAYOUT['fam'] = alt; LAYOUT['own_title'] = alt in OWN_TITLE_FAMS
+    return BUILDERS[alt](art, m, replace(st, family=alt), pal, plan, n, seed)
+
 def _subject_gate(art):
     """the cut-out character of `art` if it is a real, whole character (same gate as cutposter / atari), else None"""
     fgA = FOCUS.get('fg_main') if FOCUS and FOCUS.get('art') is art else None
@@ -2948,7 +2986,9 @@ def build_noirpanel(art, m, st, pal, plan, n, seed):
     px0, px1, py0, py1 = FX0 + 34, W - 34, 128, 668; pw, ph = px1 - px0, py1 - py0
     if fgA is None:                                                                                            # no clean character: a flat, graphic picture (a poster-like key art) can still be inked whole; a busy / painterly one falls back to `layered`
         A_ = np.clip(np.asarray(fit_window(art, pw, ph, n, seed), np.float32), 0, 1); paper = AS.mono_ink(A_, None, seed, keep=.46, outline=0); blk_ = paper < .5; ne_ = int((cv2.Canny((paper * 255).astype(np.uint8), 50, 150) > 0).sum())                                  # the ink must read as a few clear shapes: not mostly black, not a net of fine edges (a dark painterly capsule - BioShock, Cairn - turns to noise)
-        if not (.12 <= float(blk_.mean()) <= .5 and ne_ <= 19800): LAYOUT['own_title'] = False; LAYOUT['family'] = 'layered'; LAYOUT.pop('hero_used', None); return build_layered(art, m, st, pal, plan, n, seed)
+        if not (.12 <= float(blk_.mean()) <= .5 and ne_ <= 19800):                                              # v3: a picked family is printed anyway (the whole picture inked), with a note; an auto draw is drawn again
+            if not (st.pin or st.allowed): LAYOUT.pop('hero_used', None); return _subject_redraw(art, m, st, pal, plan, n, seed)
+            note('cut-out character', 'character', 'whole picture inked', 'no clean character could be cut out and the picture is busy: the ink print may read as noise')
         Ca = np.ones((ph, pw), np.float32); flat_ = True
     else:
         flat_ = False
@@ -3589,11 +3629,32 @@ def mask_edge_ratio(rgb, a):
     b = (a > .5).astype(np.uint8); ring = cv2.dilate(b, np.ones((7, 7), np.uint8)) - cv2.erode(b, np.ones((7, 7), np.uint8)); ring[:6] = 0; ring[-6:] = 0; ring[:, :6] = 0; ring[:, -6:] = 0
     return float(gm[ring > 0].mean() / (gm.mean() + 1e-3)) if ring.sum() else 0.
 
+def _find_subject(art):
+    """the shipped U-2-Netp cut-out supplies the subject (no depth map ships), gated by its own quality check; the ungated mask is kept as FOCUS['fg_raw'] (see _loose_subject)"""
+    if not (SUBJECT_ON and FOCUS and FOCUS.get('fg') is None and FOCUS.get('art') is art): return                  # no depth map (the dev-only depth model never ships): the shipped U-2-Netp cut-out supplies the subject, gated by its own quality check
+    try:
+        import vhs_models as VM; sa = VM.subject_alpha(np.asarray(art.convert('RGB')), [tuple(int(v_) for v_ in b) for b in FOCUS.get('title') or []])
+        if sa is not None: FOCUS['fg_raw'] = np.asarray(sa[0], np.float32)
+        if sa is not None and sa[1].get('ok') and mask_edge_ratio(np.asarray(art.convert('RGB')), sa[0]) >= 1.75:                    # a glow / haze taken as 'subject' has a soft boundary (Tunic's fox + its yellow glow: 1.69): the outline must be as sharp as the picture's detail
+            al = np.clip((sa[0] - .5) / .3, 0, 1); b8 = (al > .5).astype(np.uint8); b8 = cv2.morphologyEx(b8, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)); nl, lab, stt, _ = cv2.connectedComponentsWithStats(b8)      # glow / smoke and stray glyph bits out: keep the main blob and anything over a quarter of it
+            if nl > 1:
+                big = 1 + int(np.argmax(stt[1:, 4])); keep = [k_ for k_ in range(1, nl) if stt[k_, 4] >= .25 * stt[big, 4]]; al = cv2.GaussianBlur(al * cv2.dilate(np.isin(lab, keep).astype(np.uint8), np.ones((9, 9), np.uint8)), (0, 0), 1.4)
+                FOCUS['fg'] = al; FOCUS['fg_main'] = al; FOCUS['fg_comp'] = max(.3, float(sa[1].get('solidity', .5)))
+    except Exception: pass
+
+def preflight(capsule, meta=None, assets=None):
+    """v3: what this capsule + data can do, WITHOUT rendering (title detection + the subject cut-out only, a few hundred ms): the sidecar turns it into per-control / per-family availability so a UI never has to guess"""
+    meta = meta or Meta(); cap = capsule.convert('RGB'); art = unletterbox(cap); focus_reset(cap, art, assets or {}); tb = list(FOCUS.get('title') or []); _find_subject(art); plan = plan_fit(art, Style())
+    return dict(baked_title=bool(tb), subject=_subject_gate(art) is not None, grim=round(float(grim_level(art, meta)), 2), short_art=bool(plan['band'] == 'tape' and plan['slot'][1] < 560))
+
 def render(capsule, meta=None, seed=1, style=None, assets=None):
-    ASSETS.clear(); ASSETS.update({k: v for k, v in (assets or {}).items() if v is not None})
+    ASSETS.clear(); ASSETS.update({k: v for k, v in (assets or {}).items() if v is not None}); NOTES.clear()
     if ASSETS.get('logo') is not None: ASSETS['logo'] = trim_logo(ASSETS['logo'].convert('RGBA'))
     meta = meta or Meta(); style = style or Style()
-    import random as _r; ASSETS['_lt'] = bool(ASSETS.get('logo') is not None and (style.logo_title if style.logo_title is not None else _r.Random(seed * 97 + 5).random() < .8)); ASSETS['_title'] = (meta.title or '').upper()
+    if style.art_source != 'hero': ASSETS.pop('hero', None)                  # v3: the cover is made from the capsule. The hero is an override the user chooses (art_source = 'hero'), never a hidden condition: a supplied-but-unchosen hero changes nothing, so the same seed + style gives the same cover whether or not one was downloaded
+    elif ASSETS.get('hero') is None: note('artwork source', 'hero', 'capsule', 'no hero picture was supplied')
+    if style.logo_title is False and ASSETS.get('logo') is not None: ASSETS.pop('logo')        # 'Plain text' title: no family prints the logo (v2: 8 families ignored the switch)
+    ASSETS['_lt'] = ASSETS.get('logo') is not None; ASSETS['_title'] = (meta.title or '').upper()        # v3: a supplied logo is the title wherever the family can print it (v2 tossed a hidden 80 % coin here; the art director now makes that draw openly, in style.logo_title)
     n = Noise(seed); rng = np.random.default_rng(seed); wr = style.wear
     art = unletterbox(capsule.convert('RGB')); tbx = title_boxes_art(capsule, art, assets)
     if style.depth_fx and ASSETS.get('depth') is not None:        import depth_fx as DFX; dp = ASSETS['depth'].convert('L'); y0_ = (unletterbox_box(capsule.convert('RGB')) or (0, 0))[0]; art = DFX.apply(art, dp.crop((0, y0_, dp.width, y0_ + art.height)), style.depth_fx, seed, keep=tbx)
@@ -3623,18 +3684,11 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
         elif (style.pin or style.allowed) and not (style.family in HERO_OWN_FAMS and _title_free_hero()):                                  # the user pinned this family, so it cannot be swapped: crop the baked title off instead
             art3 = crop_clear_title(art, FOCUS['title']) or inpaint_baked(art, FOCUS['title'], .5)                     # last resort for a pinned family: a bigger fill (a title across the middle of the picture) rather than a doubled title
             if art3 is not None: art = art3; focus_reset(capsule, art, assets, []); FOCUS['inpainted'] = True; _depth_fg(); pal = palette(art); plan = plan_fit(art, style)      # (a family whose picture window can take the title-free hero keeps its look: window_art / fit_window swap the hero in)
-    if SUBJECT_ON and FOCUS and FOCUS.get('fg') is None and FOCUS.get('art') is art:                  # no depth map (the dev-only depth model never ships): the shipped U-2-Netp cut-out supplies the subject, gated by its own quality check
-        try:
-            import vhs_models as VM; sa = VM.subject_alpha(np.asarray(art.convert('RGB')), [tuple(int(v_) for v_ in b) for b in FOCUS.get('title') or []])
-            if sa is not None and sa[1].get('ok') and mask_edge_ratio(np.asarray(art.convert('RGB')), sa[0]) >= 1.75:                    # a glow / haze taken as 'subject' has a soft boundary (Tunic's fox + its yellow glow: 1.69): the outline must be as sharp as the picture's detail
-                al = np.clip((sa[0] - .5) / .3, 0, 1); b8 = (al > .5).astype(np.uint8); b8 = cv2.morphologyEx(b8, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)); nl, lab, stt, _ = cv2.connectedComponentsWithStats(b8)      # glow / smoke and stray glyph bits out: keep the main blob and anything over a quarter of it
-                if nl > 1:
-                    big = 1 + int(np.argmax(stt[1:, 4])); keep = [k_ for k_ in range(1, nl) if stt[k_, 4] >= .25 * stt[big, 4]]; al = cv2.GaussianBlur(al * cv2.dilate(np.isin(lab, keep).astype(np.uint8), np.ones((9, 9), np.uint8)), (0, 0), 1.4)
-                    FOCUS['fg'] = al; FOCUS['fg_main'] = al; FOCUS['fg_comp'] = max(.3, float(sa[1].get('solidity', .5)))
-        except Exception: pass
+    _find_subject(art)
     if style.family == 'gigposter' and style.art_fx is None: style = replace(style, art_fx=random.Random(seed * 131 + 23).choices(['stencil', 'engrave', 'riso', 'comic', 'pop', 'gradmap'], [3, 2, 2, 1, 1, 1])[0])        # the poster's inks ARE the picture's inks
     set_art_fx(style, seed, art, soft_only=bool(FOCUS.get('inpainted')))
     T = np.asarray(build_ink(art, meta, style, pal, plan, n, seed), np.float32) / 255
+    if LAYOUT.get('family') and LAYOUT['family'] != style.family: style = replace(style, family=LAYOUT['family'])            # a redrawn family (see _subject_redraw): the spine match, fade and frame rules follow the family that was printed
     T = spine_match(T, style, seed, art)
     T = T * (.95 + .05 * n.hf(5, .6)[..., None])
     if pf['fade'] > 0:                                                                                  # sun: cyan/magenta ink fades first -> warm, pale; spine side worst
@@ -3726,17 +3780,17 @@ STYLE_SCHEMA = [   # what a UI can offer; unset / 'auto' = random per seed. grou
     _S('Layout', 'wrap_mode', 'choice', ['overlay', 'extend'], 'wrap', 'Picture across the spine', 'Overlay: the picture runs under frosted lettering. Extend: the picture is stretched across the spine.', labels=dict(overlay='Overlay', extend='Extend')),
     _S('Layout', 'strip', 'choice', ['none', 'dark', 'tint', 'paper'], 'overprint', 'Title strip', 'The strip behind the vertical title.', labels=dict(none='None', dark='Dark', tint='Tinted', paper='Paper')),
     _S('Spine', 'spine_style', 'choice', ['black', 'art', 'glass'], 'collector', 'Spine colour', labels=dict(black='Dark', art='Matches artwork', glass='Frosted')),
-    _S('Spine', 'spine_hue', 'choice', ['deep', 'soft', 'sky'], 'collector colorspine', 'Spine tone', 'How the artwork-coloured spine is picked: deep (vivid, darker), soft (pastel), sky (pastel from the top of the picture).', labels=dict(deep='Deep', soft='Soft', sky='Sky')),
+    _S('Spine', 'spine_hue', 'choice', ['deep', 'soft', 'sky'], 'collector colorspine', 'Spine colour from the artwork', 'Colours the spine from the picture: a deep vivid tone, a soft pastel, or the colour of the top of the picture. On Collector, choosing one switches the spine to the artwork colour.', labels=dict(deep='Deep', soft='Soft', sky='Sky')),
     _S('Spine', 'spine_thumb', 'bool', [True, False], 'collector', 'Thumbnail on spine'),
-    _S('Spine', 'emblem_src', 'choice', ['auto', 'icon', 'subject', 'monogram'], 'collector noir overprint paperprint tsrposter', 'Spine emblem', labels=dict(auto='Auto', icon='Game icon', subject='Character crop', monogram='Letter')),
+    _S('Spine', 'emblem_src', 'choice', ['auto', 'icon', 'subject', 'monogram'], 'collector noir overprint paperprint tsrposter', 'Spine emblem', 'The round mark at the top of the spine. Best available = the game icon, or a crop of the picture when the icon is a flat colour.', labels=dict(auto='Best available', icon='Game icon', subject='Picture crop', monogram='Letter')),
     _S('Spine', 'spine', 'choice', ['classic', 'mono', 'tint', 'bone', 'stripe'], 'poster', 'Spine design', labels=dict(classic='Classic', mono='Mono', tint='Tinted', bone='Bone', stripe='Stripe')),
     _S('Spine', 'spine_match', 'choice', ['match', 'contrast'], '*', 'Spine colours', 'Auto: the spine follows the face on 13 families always (Arcs, Bars, Grid 80, Retro, Ribbon, Sleeve, Sunset, TSR Poster, Type Card, Memphis, Kids, Brand Block, Gig Poster), on about 80 % of covers for the others, and never on the 7 with a fixed spine design (Wrap, Overprint, Colour Spine, Atari, Frost Label, Noir Panel, Dot Matrix). Pinning a value applies to every family.', labels=dict(match='Follow the face', contrast='Stand apart')),
-    _S('Title', 'logo_title', 'bool', [True, False], _LOGO_T, 'Use the game logo as the title', 'Only changes covers when a logo file is supplied. Collector, Noir and Paper Print always print the real logo when there is one; Budget, Kids, Rental, Colour Spine and Wrap never swap it in.'),
+    _S('Title', 'logo_title', 'bool', [True, False], _LOGO_T + ' budget collector colorspine noir paperprint rental', 'Title', "The game's own logo, or its name set in a period typeface.", labels={True: 'Game logo', False: 'Plain text'}),
     _S('Title', 'logo_mode', 'choice', ['auto', 'orig', 'mono', 'accent', 'duo'], 'atari collector colorspine cutposter layered noirpanel rental', 'Logo colours', labels=dict(auto='Auto', orig='Original', mono='One colour', accent='Accent', duo='Two colours')),
     _S('Title', 'lockup', 'choice', ['plain', 'tagline', 'studio', 'plate'], 'collector', 'Print around the logo', labels=dict(plain='Logo only', tagline='With tagline', studio='With studio', plate='On a plate')),
     _S('Artwork', 'grade', 'choice', ['natural', 'film', 'dusk', 'matte', 'vivid'], 'collector', 'Artwork grade', labels=dict(natural='Natural', film='Film', dusk='Dusk', matte='Matte', vivid='Vivid')),
     _S('Artwork', 'art_fx', 'choice', ['none', 'gradmap', 'posterize', 'riso', 'pop', 'stencil', 'engrave', 'comic'], _FX_FAMS, 'Printed-art look', 'The picture is re-inked as a printing process. Auto picks one on about 14 % of picture covers; "None" forces the plain picture.', labels=dict(none='Plain', gradmap='Colour map', posterize='Screenprint', riso='Two-ink halftone', pop='Pop dots', stencil='Stencil', engrave='Engraving', comic='Comic')),
-    _S('Artwork', 'art_source', 'choice', ['hero', 'capsule'], 'collector colorspine noir paperprint rental', 'Artwork source', 'The wide hero picture, or the capsule art.', labels=dict(hero='Hero picture', capsule='Capsule')),
+    _S('Artwork', 'art_source', 'choice', ['capsule', 'hero'], 'arcs atari bars brandblock budget collector colorspine cutposter gigposter grid80 layered memphis noir noirpanel overprint paperprint rental ribbon sleeve sunset tsrposter typecard', 'Artwork source', 'Covers are made from the capsule picture. Choose the hero to use the wide library picture instead (it has no title on it).', labels=dict(capsule='Capsule (default)', hero='Hero picture'), default='capsule'),
     _S('Colour', 'ground', 'choice', 'grounds', 'rental ribbon sleeve tsrposter', 'Background', labels=dict(cream='Cream', black='Black', charcoal='Charcoal', paper='Paper')),
     _S('Colour', 'stripes', 'choice', 'stripes', 'arcs ribbon sleeve', 'Stripe colours', labels=dict(rainbow='Rainbow', muted='Muted', sunset='Sunset', cool='Cool')),
     _S('Colour', 'accent', 'color', None, 'bars brandblock collector colorspine grid80 paperprint', 'Accent colour', 'One RGB colour. (Brand Block pairs it with a dark ink.)'),
@@ -3752,13 +3806,13 @@ STYLE_SCHEMA = [   # what a UI can offer; unset / 'auto' = random per seed. grou
     _S('Layout', 'grid', 'bool', [True, False], 'ribbon', 'Graph-paper grid', tier='advanced'),
     _S('Title', 'duo', 'bool', [True, False], 'budget', 'Two-colour wordmark', tier='advanced')]
 _REQ = {      # MEASURED (Build/rm2/dep_sweep.py): a control that does nothing unless another control (or a supplied picture) is set. requires = {family: {gate field: [values where it is live]}}; a UI dims the control when EVERY selected family has a requirement that is not met (families not listed have none). needs_assets = pictures that must be supplied for it to show; value_needs = per-value asset needs
-    'spine_hue': dict(requires=dict(collector=dict(spine_style=['art'])), hint='How the artwork-coloured spine is picked: deep (vivid, darker), soft (pastel), sky (pastel from the top of the picture). On Collector it only applies while Spine colour = Matches artwork; on Colour Spine it always applies.'),
-    'grade': dict(requires=dict(collector=dict(art_source=['hero'])), needs_assets=['hero']), 'lockup': dict(requires=dict(collector=dict(art_source=['hero'])), needs_assets=['hero'], value_needs=dict(tagline='tagline text in the store data', studio='developer name')),
+    'lockup': dict(needs_assets=['logo'], value_needs=dict(tagline='tagline text in the store data', studio='developer name')),                # v3: grade / lockup / spine_hue no longer hang on the hero or on another switch
     'logo_mode': dict(needs_assets=['logo']), 'logo_title': dict(needs_assets=['logo']), 'emblem_src': dict(value_needs=dict(icon='icon')), 'art_source': dict(value_needs=dict(hero='hero'))}
 for _c in STYLE_SCHEMA: _c.update(_REQ.get(_c['field'], {}))
 
 FAMILY_WEIGHTS = {'collector': .16, 'rental': .05, 'colorspine': .06, 'noir': .05, 'sleeve': .04, 'paperprint': .09, 'overprint': 0.14, 'tsrposter': .04, 'memphis': .03, 'brandblock': .03, 'arcs': .03, 'gigposter': .07, 'paperback': 0.04, 'typecard': 0.03, 'poster': .10, 'wrap': 0.2, 'ribbon': 0.07, 'bars': 0.05, 'grid80': 0.06, 'sunset': .08, 'budget': 0.05,
                   'retro': .06, 'euro': .03, 'kids': .03, 'horror': .04, 'grindhouse': .04, 'obi': .04, 'layered': 0.22, 'cutposter': .10, 'atari': .05, 'frostlabel': .05, 'noirpanel': .05, 'dotmatrix': .05}      # owner 2026-11-05: 'sold on both' - drawn at the same weight as atari / frostlabel (noirpanel falls back to layered when the capsule has no clean character)      # 2026-11-03: the owner asked for more of the game's own artwork: low-picture families (ribbon .49, budget, bars, grid80) down, full-art ones (layered, wrap, overprint) up; session 4: the owner's focus = full-artwork covers (wrap, layered, overprint, collector, full-bleed ribbon/grid80/sunset); small inlaid pictures down
+FAMILY_WEIGHTS = {f_: round(w_ ** .5, 3) for f_, w_ in FAMILY_WEIGHTS.items()}      # v3 (owner, 2026-11-13: 'the art director picks certain families FAR more often than others'): the spread is square-rooted. Measured on 1,200 draws: the most common family went from 11.8 % (about 20 % counting the old silent fallbacks to layered) to 7 %, the rarest from 0.3 % to 0.6 %; an even draw would be 3 %. The full-art lean the owner asked for earlier is kept, only gentler
 GRIM_TAGS = {'souls-like', 'soulslike', 'dark fantasy', 'horror', 'survival horror', 'psychological horror', 'gore', 'post-apocalyptic', 'war', 'military', 'zombies', 'dark', 'grimdark', 'blood', 'cyberpunk', 'noir'}
 PLAYFUL_F = {'kids': .2, 'memphis': .3, 'brandblock': .3, 'bars': .35, 'grid80': .5, 'sunset': .45, 'retro': .5, 'tsrposter': .5, 'obi': .75}      # loud / cheerful families: wrong tone for a grim dark game (the owner: bright yellow bars on Elden Ring)
 SERIOUS_F = {'collector': 1.5, 'noir': 1.6, 'layered': 1.3, 'overprint': 1.3, 'wrap': 1.2, 'horror': 1.5, 'grindhouse': 1.2, 'poster': 1.15}
@@ -3794,7 +3848,7 @@ def art_direct(capsule, meta, seed, assets=None, pool=None):
     import random
     pool = pool or {}; r = random.Random(seed * 7919 + 13); art = capsule.convert('RGB'); base = Style(); plan = plan_fit(art, base); fam, SC = choose_family_scored(art, base, plan, meta)
     wch = lambda opts: r.choices([o for o, _ in opts], [w for _, w in opts])[0]
-    have = bool(assets and assets.get('logo') is not None and assets.get('hero') is not None)
+    have = bool(assets and assets.get('logo') is not None)                                              # v3: the logo alone (the hero is an override, not a condition)
     allowed = [f for f in (pool.get('families') or list(FAMILY_WEIGHTS)) if f in BUILDERS]
     tone = tone_mult(art, meta)
     short_art = plan['band'] == 'tape' and plan['slot'][1] < 560                                      # a letterboxed / wide capsule (Prototype: 600x280): the tall poster would leave a black block under it
@@ -3839,7 +3893,8 @@ def art_direct(capsule, meta, seed, assets=None, pool=None):
     gnd = 'black' if (la < .30 and fam in ('ribbon', 'sleeve', 'rental') and ra.random() < .8) else None
     cut_r = r.random(); cutout = 'face' if cut_r < .17 else 'spine' if cut_r < .24 else 'none'            # ~24% of covers; the owner: 'be careful not to overdo their usage'
     fam_pool = tuple(f_ for f_ in (pool.get('families') or ()) if f_ in BUILDERS)
-    st = Style(allowed=fam_pool, pin=len(set(fam_pool)) == 1, frame=frame, spine=spine, wear=round(wear, 2), profile=profile, labels=labels, family=fam, cutout=cutout, ground=gnd, busy=round(busy, 2))
+    lt_ = (random.Random(seed * 97 + 5).random() < .8) if (assets and assets.get('logo') is not None) else None            # the title: the game's logo on ~80 % of covers, a period typeface on the rest (own stream; reported in the style, so the UI shows which it was)
+    st = Style(logo_title=lt_, allowed=fam_pool, pin=len(set(fam_pool)) == 1, frame=frame, spine=spine, wear=round(wear, 2), profile=profile, labels=labels, family=fam, cutout=cutout, ground=gnd, busy=round(busy, 2))
     lock = pool.get('lock') or {}
     names = set(Style.__dataclass_fields__)
     return replace(st, **{k: (tuple(v) if k == 'labels' else v) for k, v in lock.items() if k in names})
