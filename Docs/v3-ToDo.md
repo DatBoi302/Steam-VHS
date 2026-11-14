@@ -478,7 +478,17 @@ No visual feature was removed. Parity baselines were rebuilt (v2 seeds no longer
 
 Plugin (Game Page Enhancer): sends `art_source: "hero"` when the user picks a hero source; shows a toast built from `used.fallbacks` after a run. It already fetched the logo and icon by default.
 
-**Not done yet** (next rounds): the merged control model (section 11: Spine, Picture size, labels + effect sentences, `preview_case`); pin stability in the other 32 builders; `layered` printing the logo on a title-free capsule; crop service and metric (section 8); weak families (Arcs, Grid80); Pixel Art; other formats; cut-out model (the banner-behind-character miss); freezing the 3.0.0 exe, Delivery refresh, and the plugin's settings panel reading `for_job`.
+### Round 2 (2026-11-14), sheets in `Docs/Reviews/v3-round2/`
+
+| Item | What changed |
+|---|---|
+| Stripes behind the character (`layered`) | Measured on the 50 reference capsules: the strict cut-out gate passed 24. `layered` now also uses a firm cut of the rejected mask (`FOCUS['fg_soft']`) when it covers 6-75 % of the picture; the stripes go behind the subject on BioShock, Tunic, Palia, Kingdom Come, Car Mechanic, Project Zomboid. **Selaco is only partly fixed**: U-2-Netp finds her head and chest armour, not the dark legs (`selaco-cutout-mask.jpg`), so a stripe passes behind the chest and over the legs. GrabCut refinement was tried and rejected (it leaks into the background on most capsules). The real fix is a better cut-out model |
+| `layered` logo | Prints the real logo on a capsule with no title of its own (no hero needed) |
+| Pin stability, all builders | `_po(pinned, drawn)`: 17 lazy draws in 10 builders now always draw, so pinning one option leaves the rest of the seed alone |
+| Grid80 | Sleeve colour: v2 was yellow on almost every picture (`one_colour_ink`). Now one of eight period inks, at least 60 degrees of hue from the picture. The inset picture is larger (340x468, was 322x430) |
+| Arcs | Eight grounds (warm cream, deep navy, clay, art tint x2 added; the two pale greys stay), heavy title (was a thin 48 px line), wider rainbow rule, slightly taller window. The window shapes are unchanged: a fan-shaped reveal is still an open design question for the owner |
+
+**Not done yet** (next rounds): a better cut-out model (needs the owner's OK to download candidates: BiRefNet-lite fp16 114 MB, EfficientSAM-Ti int8 20 MB + a box prompt, or shipping Depth Anything V2 small int8 27 MB); the merged control model (section 11: Spine, Picture size, labels + effect sentences, `preview_case`); crop service and metric (section 8); Arcs window shape; Pixel Art; other formats; freezing the 3.0.0 exe, Delivery refresh, and the plugin's settings panel reading `for_job`.
 
 ---
 
