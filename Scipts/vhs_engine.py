@@ -1035,26 +1035,54 @@ def corner_pick(cands, size, ox, oy, bw, bh):
     return best[1]
 
 def build_kids(art, m, st, pal, plan, n, seed):
-    """family/kids: saturated card colour, white rounded window, chunky outlined title, confetti stripes, starburst"""
-    h_, s_, v_ = cv2.cvtColor(np.uint8([[pal['raw_accent']]]), cv2.COLOR_RGB2HSV)[0, 0] / np.array([1, 255, 255]); bg = hsv_to_rgb(float(h_) * 2, .72, .94); dk = hsv_to_rgb(float(h_) * 2, .8, .42)
-    ink = Image.new('RGB', (W, H), bg); d = ImageDraw.Draw(ink); d.rectangle([0, 0, 115, H], fill=hsv_to_rgb((float(h_) * 2 + 40) % 360, .75, .90)); d.rectangle([112, 0, 115, H], fill=(255, 255, 255))
-    rg = np.random.default_rng(seed)
-    for _ in range(26):
-        x, y = int(rg.integers(8, 108)), int(rg.integers(10, 890)); r = int(rg.integers(3, 8)); d.ellipse([x - r, y - r, x + r, y + r], fill=[(255, 255, 255), (255, 224, 80), (255, 120, 150)][int(rg.integers(0, 3))])
+    """family/kids v3 (round 6 overhaul, PROTOTYPE): a Saturday-morning clamshell. Loud card in the art's hue with a seeded pattern (dots / diagonal stripes / confetti shapes), the picture as a big STICKER (fat white border, hard offset shadow), a bouncy title (every letter its own tilt, hop and colour, fat dark outline) on a wavy band of the second colour, a tagline pill, the starburst; title above or below the picture by seed. Spine: second colour, confetti dots up top, outlined title. (v2 - small white window + skewed white foot - is in git before round 6)"""
+    import random
+    r = random.Random(seed * 53 + 19); rb = random.Random(seed * 7 + 3); h_ = float(cv2.cvtColor(np.uint8([[pal['raw_accent']]]), cv2.COLOR_RGB2HSV)[0, 0][0]) * 2; WH = (255, 255, 255)
+    bg = hsv_to_rgb(h_, .72, .94); c2 = hsv_to_rgb((h_ + r.choice([150, 180, 210])) % 360, .70, .90); c3 = hsv_to_rgb((h_ + 60) % 360, .55, 1.); dk = hsv_to_rgb(h_, .85, .26); lt = tuple(int(c + (255 - c) * .28) for c in bg)
+    ink = Image.new('RGB', (W, H), bg); d = ImageDraw.Draw(ink); pat = r.choice(['dots', 'stripes', 'confetti']); top = r.random() < .5
+    if pat == 'dots':
+        for iy, y in enumerate(range(0, H + 40, 40)):
+            for x in range(116 + (20 if iy % 2 else 0), W + 40, 40): d.ellipse([x - 7, y - 7, x + 7, y + 7], fill=lt)
+    elif pat == 'stripes':
+        for x in range(-H, W, 46): d.line([(116 + x, H), (116 + x + H, 0)], fill=lt, width=16)
+    else:
+        for _ in range(46):
+            x, y, s_ = r.randint(124, 592), r.randint(8, 892), r.randint(7, 13); c = r.choice([lt, lt, c3, WH]); k_ = r.random()
+            if k_ < .4: d.ellipse([x - s_, y - s_, x + s_, y + s_], fill=c)
+            elif k_ < .75: d.regular_polygon((x, y, s_ + 3), 3, rotation=r.randint(0, 119), fill=c)
+            else: d.arc([x - s_ * 2, y - s_, x + s_ * 2, y + s_ * 3], 200, 340, fill=c, width=5)
+    d.rectangle([0, 0, 115, H], fill=c2); d.rectangle([112, 0, 115, H], fill=WH); rg = np.random.default_rng(seed)
+    for _ in range(18):                                                                                             # confetti on the upper spine only: the foot stays flat for the pooled spine marks
+        x, y = int(rg.integers(10, 104)), int(rg.integers(10, 640)); q = int(rg.integers(3, 8)); d.ellipse([x - q, y - q, x + q, y + q], fill=[WH, c3, bg][int(rg.integers(0, 3))])
     f, _ = fit_font('lilita', m.title, 600, 76, 28); t = Image.new('RGBA', (int(f.getlength(m.title)) + 24, f.size + 30), (0, 0, 0, 0)); td = ImageDraw.Draw(t)
-    td.text((14, 14 + f.size / 2 + 4), m.title, font=f, fill=dk + (255,), anchor='lm'); td.text((10, 14 + f.size / 2), m.title, font=f, fill=(255, 255, 255, 255), anchor='lm')
+    td.text((14, 14 + f.size / 2 + 4), m.title, font=f, fill=dk + (255,), anchor='lm'); td.text((10, 14 + f.size / 2), m.title, font=f, fill=WH + (255,), anchor='lm')
     t = t.rotate(-90, expand=True); ink.paste(t, (int(58 - t.width / 2), 440 - t.height // 2), t)
-    aw = 452; a = art.convert('RGB').resize((aw, round(aw * art.height / art.width)), Image.LANCZOS); a = a.crop((0, 0, aw, min(a.height, 650))); note_map('fit', aw / a.height, focus_prot(art), s=aw / art.width, ty=0, sw=aw)
-    A = ink_treat(np.asarray(a, np.float32) / 255, n); ax, ay = 136, 30; ah = A.shape[0]
-    d.rounded_rectangle([ax - 12, ay - 12, ax + aw + 11, ay + ah + 11], 30, fill=(255, 255, 255)); mask = Image.new('L', (aw, ah), 0); ImageDraw.Draw(mask).rounded_rectangle([0, 0, aw - 1, ah - 1], 20, fill=255)
+    aw = 432; a = art.convert('RGB').resize((aw, round(aw * art.height / art.width)), Image.LANCZOS); a = a.crop((0, 0, aw, min(a.height, 580))); note_map('fit', aw / a.height, focus_prot(art), s=aw / art.width, ty=0, sw=aw)
+    A = ink_treat(np.asarray(a, np.float32) / 255, n); ah = A.shape[0]; ax, ay = 142, (262 if top else 32)
+    ls, f = wrap2(m.title.upper(), 'lilita', 400, 80, 30); hb = min(98, int(len(ls) * f.size * .48 + 30)); zc = (30 + hb) if top else (ay + ah + 34 + hb)
+    def wave(yc, per, ph): return [(x, yc + 9 * np.sin((x - 116) / per * 2 * np.pi + ph)) for x in range(116, W + 7, 6)]
+    t_, b_ = wave(zc - hb, 120, r.uniform(0, 6)), wave(zc + hb, 150, r.uniform(0, 6))
+    put(ink, ss_layer(lambda dd, k: (dd.polygon([(x * k, y * k) for x, y in t_ + b_[::-1]], fill=c2 + (255,)), dd.line([(x * k, y * k) for x, y in t_], fill=WH + (255,), width=5 * k), dd.line([(x * k, y * k) for x, y in b_], fill=WH + (255,), width=5 * k)))); d = ImageDraw.Draw(ink)
+    d.rounded_rectangle([ax - 3, ay - 3, ax + aw + 20, ay + ah + 20], 30, fill=dk); d.rounded_rectangle([ax - 12, ay - 12, ax + aw + 11, ay + ah + 11], 30, fill=WH); mask = Image.new('L', (aw, ah), 0); ImageDraw.Draw(mask).rounded_rectangle([0, 0, aw - 1, ah - 1], 20, fill=255)
     ink.paste(Image.fromarray((A * 255).astype(np.uint8)), (ax, ay), mask)
-    by = ay + ah + 26; d.polygon([(126, by + 16), (594, by - 6), (594, 894), (126, 894)], fill=(255, 255, 255))
-    ls, f = wrap2(m.title.upper(), 'lilita', 430, 54, 24); lh = int(f.size * 1.0); ty = by + 52 - (len(ls) - 1) * lh / 2 + 6
-    for i, l in enumerate(ls): d.text((366 + 3, ty + i * lh + 3), l, font=f, fill=dk, anchor='mm'); d.text((366, ty + i * lh), l, font=f, fill=bg, anchor='mm')
-    s, f2 = tagline(m, 380, 26, 14); fl = font('lilita', 20); spaced(d, (366, min(ty + len(ls) * lh + 14, 872)), tagtxt(m, s, fl, 400, 2).replace(' · ', ' // '), fl, dk, 2, 'm')
-    b = starburst(m.badge or (m.tags[0] if m.tags else 'FUN'), (255, 224, 80), 104, 14, 10); bc_ = corner_pick([(594 - b.width / 2 - 4, ay + 8 + b.height / 2), (ax + 8 + b.width / 2, ay + 8 + b.height / 2), (ax + 8 + b.width / 2, ay + ah - 8 - b.height / 2)], (b.width, b.height), ax, ay, aw, ah); stamp(ink, b, (int(bc_[0] - b.width / 2), int(bc_[1] - b.height / 2)), 'burst', b)
+    def bouncy(text):
+        ws = [f.getlength(ch) for ch in text]; sw_ = max(3, f.size // 11); Ht = int(f.size * 1.5) + 12; im = Image.new('RGBA', (int(sum(ws)) + sw_ * 2 + 40, Ht), (0, 0, 0, 0)); x = sw_ + 12; k = 0
+        for ch, w_ in zip(text, ws):
+            if ch != ' ':
+                g = Image.new('RGBA', (int(w_) + sw_ * 2 + 20, Ht), (0, 0, 0, 0)); gd = ImageDraw.Draw(g); gd.text((g.width / 2 + 4, Ht / 2 + 5), ch, font=f, fill=dk + (255,), anchor='mm', stroke_width=sw_, stroke_fill=dk + (255,)); gd.text((g.width / 2, Ht / 2), ch, font=f, fill=(WH, c3)[k % 2] + (255,), anchor='mm', stroke_width=sw_, stroke_fill=dk + (255,))
+                g = g.rotate(rb.uniform(-7, 7), resample=Image.BICUBIC); im.alpha_composite(g, (max(0, int(x - sw_ - 10)), 0)); k += 1; lift_ = rb.choice([0, 0, 1])
+            x += w_
+        return im
+    lh = int(f.size * .94); y0_ = zc - 6 - (len(ls) - 1) * lh / 2
+    for i_, l in enumerate(ls):
+        bi = bouncy(l)
+        if bi.width > 470: bi = bi.resize((470, int(bi.height * 470 / bi.width)), Image.LANCZOS)
+        ink.paste(bi, (int(360 - bi.width / 2), int(y0_ + i_ * lh - bi.height / 2)), bi)
+    d = ImageDraw.Draw(ink); s_t, _f2 = tagline(m, 380, 26, 14); fl = font('lilita', 18); tx_ = ''.join(ch if ord(ch) < 128 else '//' for ch in tagtxt(m, s_t, fl, 380, 2)); tw_ = swidth(tx_, fl, 2); py_ = zc + hb
+    d.rounded_rectangle([360 - tw_ / 2 - 18, py_ - 15, 360 + tw_ / 2 + 18, py_ + 15], 15, fill=WH, outline=dk, width=3); spaced(d, (360, py_), tx_, fl, dk, 2, 'm')
+    reg('text', (CN.GEO.face_x0 + 26, int(zc - hb - 12), W - 26, int(zc + hb + 18)))
+    b = starburst(m.badge or (m.tags[0] if m.tags else 'FUN'), c3, 104, 14, 10); bc_ = corner_pick([(ax + aw - b.width / 2 - 4, ay + 8 + b.height / 2), (ax + 8 + b.width / 2, ay + 8 + b.height / 2), (ax + 8 + b.width / 2, ay + ah - 8 - b.height / 2)], (b.width, b.height), ax, ay, aw, ah); stamp(ink, b, (int(bc_[0] - b.width / 2), int(bc_[1] - b.height / 2)), 'burst', b)
     LAYOUT['box'] = (ax, ay, ax + aw, ay + ah); return ink
-
 # ---------------------------------------------------------------- label library + families v2 (horror, obi)
 LAYOUT = {}      # filled by each builder: visible art box (x0,y0,x1,y1) so the label pass can sit labels on it
 
@@ -1108,7 +1136,7 @@ def score_stamp(score, col, size=74):
 def _corners(w, h):
     """top-left positions of a w x h sticker in each corner / mid-edge of the visible art box, kept MARGIN px (~4%) off the panel edges"""
     x0, y0, x1, y1 = LAYOUT['box']; ix0, ix1, iy0, iy1 = max(x0 + 10, FRONT0 + MARGIN), min(x1 - 10, W - MARGIN), max(y0 + 10, MARGIN), min(y1 - 10, H - MARGIN)
-    return {'tl': (ix0, iy0), 'tr': (ix1 - w, iy0), 'bl': (ix0, iy1 - h), 'br': (ix1 - w, iy1 - h), 'tm': ((ix0 + ix1 - w) / 2, iy0), 'bm': ((ix0 + ix1 - w) / 2, iy1 - h)}
+    return {'tl': (ix0, iy0), 'tr': (ix1 - w, iy0), 'bl': (ix0, iy1 - h), 'br': (ix1 - w, iy1 - h), 'tm': ((ix0 + ix1 - w) / 2, iy0), 'bm': ((ix0 + ix1 - w) / 2, iy1 - h), 'ml': (ix0, (iy0 + iy1 - h) / 2), 'mr': (ix1 - w, (iy0 + iy1 - h) / 2), 'ul': (ix0, iy0 + (iy1 - iy0 - h) * .3), 'ur': (ix1 - w, iy0 + (iy1 - iy0 - h) * .3), 'll': (ix0, iy0 + (iy1 - iy0 - h) * .7), 'lr': (ix1 - w, iy0 + (iy1 - iy0 - h) * .7)}
 
 def slot(w, h, prefs, drop_at=.2, kind='sticker'):
     """rect of a w x h sticker: the preferred corner (or explicit (x, y)) that buries the least face / baked title / printed element; None when even the best buries more than drop_at of itself"""
@@ -1280,6 +1308,7 @@ def apply_labels(ink, m, st, pal):
         if rc: ink.paste(b, (int(rc[0]), int(rc[1])), b); reg('score stamp', rc)
 
 EXTRA_W = {'vhsbox': 76, 'credits': 330, 'price': 96, 'seal': 84, 'holo': 82, 'laurel': 118, 'barcode': 98, 'hifi': 96, 'strip': 150, 'stamp': 150, 'banner': 150, 'diamond': 78, 'ntsc': 66, 'lowprice': 108, 'tagband': 340, 'tile': 70, 'globe': 88, 'gridbadge': 104}
+FACE_BASE = {'atari': 1.3, 'bars': .7}                                   # round 6: per-family multiplier on the number of face stickers at a given busy (free space / what looks good); 1 = the general default
 EXTRA_PHYS = {'price', 'holo', 'barcode', 'strip', 'lowprice', 'seal'}                       # stuck-on stickers (ride above the plastic on a wrapped copy); the rest are printed on the card
 EXTRA_PREF = {'vhsbox': ['bl', 'br'], 'credits': ['bm'], 'price': ['tr', 'tl', 'br'], 'seal': ['tr', 'tl'], 'holo': ['bl', 'br', 'tr'], 'laurel': ['bl', 'br', 'bm'], 'barcode': ['br', 'bl'], 'hifi': ['bl', 'br'], 'strip': ['tl', 'tr', 'bm'], 'stamp': ['tm', 'bm', 'tr'], 'banner': ['bm', 'tm'], 'diamond': ['tr', 'br', 'tl'], 'ntsc': ['tl', 'tr', 'bl'], 'lowprice': ['tr', 'tl'], 'tagband': ['bm', 'tm'], 'tile': ['tr', 'br', 'tl'], 'globe': ['bl', 'br', 'tl'], 'gridbadge': ['tr', 'bl', 'br']}
 def corner_detail(ink, rc):
@@ -1330,12 +1359,12 @@ def retint(im, accent, amount=1.):
 
 def place_extras(ink, m, st, pal):
     """the busy-slider stickers (Scipts/stickers.py): each goes through slot() so it keeps off faces / titles / earlier prints, and through the registry's once-per-cover rule"""
-    ex = [l for l in st.labels if l in EXTRA_W]
+    ex = list(dict.fromkeys(l for l in st.labels if l in EXTRA_W))
     if not ex or 'box' not in LAYOUT: return
     try: import stickers as SK
     except Exception: return
-    x0, y0, x1, y1 = LAYOUT['box']
-    if x1 - x0 < 440 or y1 - y0 < .8 * H: x0, y0, x1, y1 = CN.GEO.face_x0 + 6, 6, W - 6, H - 6; ex = ex[:2]                # v3 (owner: every family carries the stickers; `busy` decides how many): an inset-window family takes up to two - slot() keeps them off its type
+    x0, y0, x1, y1 = box0_ = LAYOUT['box']; boxes_ = [box0_]; fgr_ = LAYOUT.setdefault('face_groups', set()); gl0_ = len(LAYOUT.setdefault('glyphs', []))
+    if x1 - x0 < 440 or y1 - y0 < .8 * H: boxes_ = [(CN.GEO.face_x0 + 6, 6, W - 6, H - 6), box0_]; ex = ex[:2 if (st.busy or 0.) < .8 else 3]         # round 6: an inset-window family tries the corners of the whole FACE first (flat card around the picture), the little picture second                # v3 (owner: every family carries the stickers; `busy` decides how many): an inset-window family takes up to two - slot() keeps them off its type
     if False: return                                    # an inlaid picture window (budget / bars / ribbon ...): extras would be squeezed onto the little picture - full-art covers only for now
     col_l = (244, 238, 222); film = PROFILES[st.profile].get('film', 0) > 0; ac = pal['raw_accent']; rr = random.Random(zlib.crc32(m.title.encode()) + 17)
     for k in ex:
@@ -1351,8 +1380,11 @@ def place_extras(ink, m, st, pal):
         if k in ('vhsbox', 'hifi'):                                                                                 # roadmap V2: the pooled real logos stand in for the hand-drawn box, picked from a stream of their own (the other rolls stay put)
             rg = random.Random(zlib.crc32(m.title.encode()) + 29 + len(k)); pool_ = (('vhs_box', 76, .3), ('hifi_vhs_stereo', 54, .2), ('fmt_vhsc', 96, .06), ('fmt_hi8', 80, .03), (None, 0, .5)) if k == 'vhsbox' else (('dolby_box', 104, .26), ('dolby_modern', 96, .12), ('dolby_digital_stack', 100, .16), ('hifi_block', 52, .1), ('hifi_vhs_dolby', 60, .1), ('hifi_stack', 66, .14), ('hifi_stack_vhs', 58, .1), (None, 0, .26))
             gname, gw, _w = rg.choices(pool_, [p[2] for p in pool_])[0]
+            if gname and (mark_groups(gname) & fgr_): gname, gw = next(((p[0], p[1]) for p in pool_ if p[0] and not (mark_groups(p[0]) & fgr_)), (None, 0))          # round 6 (owner): nothing repeats on the face - a second Hi-Fi / VHS / Dolby becomes another mark
             if gname and glyph_mask(gname) is not None: im = glyph_mark(gname, col_l, w=gw)
             else: gname = None
+            kg_ = mark_groups(gname) if gname else {'vhs' if k == 'vhsbox' else 'hifi'}
+            if kg_ & fgr_: continue
         if k in ('price', 'lowprice', 'diamond', 'stamp', 'globe', 'gridbadge') and ac is not None and lum(ac) > .02 and max(ac) - min(ac) > 40 and rr.random() < .8: im = retint(im, [peak_hue_rgb(ink)])       # a stock red / navy / orange sticker takes the cover's accent hue
         w_ = EXTRA_W[k]
         if not gname: im = im.resize((w_, max(8, int(im.height * w_ / im.width))), Image.LANCZOS)
@@ -1360,22 +1392,25 @@ def place_extras(ink, m, st, pal):
         if phys: LAYOUT['phys'] = True
         rc = None; used = [r_ for n_, r_ in LAYOUT.get('rects', []) if n_ in ('ribbon', 'burst', 'tape', 'rental', 'rating box', 'emblem', 'score stamp', 'logo') or n_.startswith('extra')]
         for sj_ in (.22, 2.):                                                                                      # first corner that is free, not crowded by another label, not sitting on in-art detail and (first pass) not on the character; the second pass accepts the character
-            for pref in EXTRA_PREF[k]:
-                rc0 = slot(im.width, im.height, [pref], kind='extra ' + k, drop_at=.12)
-                if rc0 and not any(_ov((rc0[0] - 12, rc0[1] - 12, rc0[2] + 12, rc0[3] + 12), u) > 0 for u in used) and corner_detail(ink, rc0) < .16 and subject_cov(rc0) < sj_: rc = rc0; break
+            for bx_, pref in [(b_, p_) for b_ in boxes_ for p_ in EXTRA_PREF[k] + (['mr', 'ml', 'ur', 'ul', 'lr', 'll'] if sj_ < 1 and im.width <= 160 and k in EXTRA_PHYS else [])]:      # round 6: corners taken -> a STUCK-ON sticker (price, barcode, seal ...) may sit on a side edge, never on the character; printed marks keep to the corners
+                LAYOUT['box'] = bx_; rc0 = slot(im.width, im.height, [pref], kind='extra ' + k, drop_at=.12)
+                if rc0 and not any(_ov((rc0[0] - 12, rc0[1] - 12, rc0[2] + 12, rc0[3] + 12), u) > 0 for u in used) and corner_detail(ink, rc0) < (.16 if bx_ is box0_ else .07) and (bx_ is box0_ or _ov(rc0, tuple(v_ + o_ for v_, o_ in zip(LAYOUT.get('win', box0_), (-14, -14, 14, 14)))) == 0) and subject_cov(rc0) < sj_: rc = rc0; break
             if rc: break
-        LAYOUT['phys'] = False
+        LAYOUT['phys'] = False; LAYOUT['box'] = box0_
         if not rc: continue
         x, y = int(rc[0]), int(rc[1])
         if gname:                                                                                                   # a pooled logo is one ink: cream on a dark patch, near-black on a light one (+ a faint halo when the patch is mid-tone)
             lp_ = float(np.asarray(ink.crop((x, y, x + im.width, y + im.height)).convert('L'), np.float32).mean()) / 255; im = glyph_mark(gname, (24, 20, 20) if lp_ > .5 else (246, 240, 224), w=im.width)
+        if k in ('laurel', 'credits') or (k == 'vhsbox' and not gname):                                           # round 6 (placement critique): cream one-ink prints vanished on a cream card - near-black there
+            if float(np.asarray(ink.crop((x, y, x + im.width, y + im.height)).convert('L'), np.float32).mean()) > 150: im = Image.merge('RGBA', (*[Image.new('L', im.size, c_) for c_ in (30, 26, 24)], im.split()[3]))
         a_ = im.split()[3]
         if film and phys:
             ol = LAYOUT.get('over_film') or Image.new('RGBA', ink.size, (0, 0, 0, 0)); ol.alpha_composite(im, (x, y)); LAYOUT['over_film'] = ol
         else:
             if phys: sh_ = Image.new('L', (im.width + 12, im.height + 12), 0); sh_.paste(a_, (6, 6)); sh_ = sh_.filter(ImageFilter.GaussianBlur(1.6)).point(lambda v_: int(v_ * .38)); ink.paste(Image.new('RGB', sh_.size, (0, 0, 0)), (x - 6 + 1, y - 6 + 2), sh_)
             ink.paste(im.convert('RGB'), (x, y), a_)
-        reg('extra ' + k, rc)
+        reg('extra ' + k, rc); fgr_ |= kg_ if k in ('vhsbox', 'hifi') else set()
+    LAYOUT['face_glyphs'] = LAYOUT['glyphs'][gl0_:]; del LAYOUT['glyphs'][gl0_:]
 
 def wide_art(art, w, h, n, seed):
     """a wide picture (un-letterboxed header image) in a tall window: shown at full width in the middle, the rest is depth-of-field haze grown from its own edges (like Steam's own blurred bars, but graded)"""
@@ -1882,25 +1917,31 @@ def build_sunset(art, m, st, pal, plan, n, seed):
     spaced(d, (360, 34), 'SUPER HIGH QUALITY VHS', font('mont5', 15), G['ink'], 3, 'm')
     for xb in (140, 560):
         for j in range(3): d.rectangle([xb + j * 5, 24, xb + j * 5 + (2 if j % 2 else 3), 44], fill=G['ink'])
-    ls, f = wrap2(m.title.upper(), 'mont9', 440, 76, 30, 0); lh = int(f.size * 1.02); ty = 102 + f.size // 2; XT = 430 if mir else 140; tb_ = ty + (len(ls) - 1) * lh / 2 + max(40, lh * len(ls)) / 2; ay_ = max(226, min(int(tb_) + 18, 330)); ax, ay, aw, ah = (128 if mir else 316), ay_, 276, 656 - ay_      # the window starts below the title block (a tall two-line logo used to run into it)
+    # ---- round 6 overhaul (PROTOTYPE): the picture is the SUN - a big arch window sitting on the striped horizon, slats cut through its foot (the retro setting sun), title above, one slim info row under the stripes. (v2 - a 276 px window beside an info column - is in git before round 6)
+    FX0_ = CN.GEO.face_x0; K = len(cols); ys = 724; bh = 108 // K; code = vhs_code(m); mins = rec_mins(m); slats = r.random() < .65
+    ct, fc = credit(m, 400, 12, 9, 1); spaced(d, (360, 57), ell(ct, fc, 400, 1), fc, G['soft'], 1, 'm')
+    ls, f = wrap2(m.title.upper(), 'mont9', 440, 70, 30, 0); lh = int(f.size * 1.02); ty = 96 + f.size // 2; tb_ = ty + (len(ls) - 1) * lh / 2 + max(40, lh * len(ls)) / 2
+    aw = r.choice([360, 384, 404]); ax = FX0_ + (W - FX0_ - aw) // 2; ay = max(196, min(int(tb_) + 24, 300)); ah = ys + 6 - ay
     LT = logo_title(ink, st, 140, 586, ty + (len(ls) - 1) * lh / 2, max(40, lh * len(ls)), PAPER_CREAM, .18, mir, .6); d = ImageDraw.Draw(ink)
     for i, l in ([] if LT else list(enumerate(ls))):
         x_l = 586 - swidth(l, f, 0) - 6 if mir else 140
-        d.text((x_l + 6, ty + i * lh + 6), l, font=f, fill=OC, stroke_width=3, stroke_fill=OC, anchor='lm'); d.text((x_l, ty + i * lh), l, font=f, fill=TC, stroke_width=3, stroke_fill=PAPER_CREAM, anchor='lm')
-    yb = ty + (len(ls) - 1) * lh + f.size // 2 + 24; code = vhs_code(m); mins = rec_mins(m)
-    put(ink, ss_layer(lambda dd, k: boxed(dd, k, (XT, yb, XT + 156, yb + 64), (170, 164, 154), 2, rad=14))); d = ImageDraw.Draw(ink); d.text((XT + 78, yb + 33), code, font=font('mont9', 34), fill=OC, anchor='mm')
-    f7 = font('mont7', 20); t0 = next((t.upper() for t in m.tags if swidth(t.upper(), f7, 1) <= 160), (m.tags[0] if m.tags else 'VHS').upper()); spaced(d, (XT, yb + 96), ell(t0, f7, 160, 1), f7, G['ink'], 1)
-    ct, fc = credit(m, 160, 12, 9, 1); spaced(d, (XT, yb + 124), ell(ct, fc, 160, 1), fc, G['soft'], 1)
-    if tail == 'minutes': d.rounded_rectangle([XT, yb + 160, XT + 122, yb + 232], 8, fill=(176, 56, 50)); d.text((XT + 61, yb + 188), str(mins), font=font('mont9', 38), fill=(250, 240, 224), anchor='mm'); d.text((XT + 61, yb + 215), 'minutes', font=font('mont5', 14), fill=(250, 240, 224), anchor='mm')
-    elif tail == 'table':
-        for i, (lab, v_) in enumerate((('SP', mins), ('LP', mins * 2), ('EP', mins * 3))):
-            yy = yb + 160 + i * 26; d.rectangle([XT, yy, XT + 156, yy + 22], outline=G['soft'], width=1); d.text((XT + 12, yy + 12), lab, font=font('mont9', 13), fill=OC, anchor='lm'); d.text((XT + 146, yy + 12), f'{v_} MIN', font=font('mont5', 13), fill=G['ink'], anchor='rm')
-    else: ultra_chip(ink, XT, yb + 160, 156, 30, cols); d = ImageDraw.Draw(ink); hq_chip(d, XT, yb + 202, PAPER_CREAM, G['bg'], 74, 36)
-    d.rectangle([ax - 5, ay - 5, ax + aw + 4, ay + ah + 4], fill=PAPER_CREAM); paste_arr(ink, window_art(art, aw, ah, n, seed), ax, ay); LAYOUT['box'] = (ax, ay, ax + aw, ay + ah)
-    ys = 690; K = len(cols); bh = 160 // K if K > 4 else 40
+        d.text((x_l + 5, ty + i * lh + 5), l, font=f, fill=OC, stroke_width=3, stroke_fill=OC, anchor='lm'); d.text((x_l, ty + i * lh), l, font=f, fill=TC, stroke_width=3, stroke_fill=PAPER_CREAM, anchor='lm')
+    def arch(dd, k, o, **kw): dd.ellipse([(ax - o) * k, (ay - o) * k, (ax + aw + o) * k, (ay + aw + o) * k], **kw); dd.rectangle([(ax - o) * k, (ay + aw / 2) * k, (ax + aw + o) * k, (ay + ah) * k], **kw)
+    put(ink, ss_layer(lambda dd, k: (arch(dd, k, 20, fill=OC + (255,)), arch(dd, k, 17, fill=G['bg'] + (255,)), arch(dd, k, 6, fill=PAPER_CREAM + (255,)))))                           # a thin sun ring, then the cream mat
+    mk = Image.new('L', (aw * 3, ah * 3), 0); md = ImageDraw.Draw(mk); md.ellipse([0, 0, aw * 3 - 1, aw * 3 - 1], fill=255); md.rectangle([0, aw * 3 // 2, aw * 3 - 1, ah * 3], fill=255); mk = mk.resize((aw, ah), Image.LANCZOS)
+    paste_arr(ink, window_art(art, aw, ah, n, seed), ax, ay, mk); d = ImageDraw.Draw(ink)
+    if slats:
+        for j, gh in enumerate((15, 10, 6)): d.rectangle([ax - 22, ys - 22 - j * 34 - gh, ax + aw + 22, ys - 22 - j * 34], fill=G['bg'])
     for i, c in enumerate(cols):
         top = ys + i * bh; sh_ = (K - 1 - i) * 22 if slant > 0 else i * 22; d.polygon([(119 + sh_, top), (600, top), (600, top + bh), (119, top + bh)], fill=c)
-    d.rectangle([119, ys - 6, 600, ys - 3], fill=PAPER_CREAM); sunset_spine(ink, m, G, cols, OC, code, ys, bh, mins); return ink
+    d.rectangle([119, ys - 6, 600, ys - 3], fill=PAPER_CREAM); fy = ys + K * bh + 26
+    d.text((141, fy), code, font=font('mont9', 28), fill=OC, anchor='lm'); f7 = font('mont7', 15); t0 = (m.tags[0] if m.tags else 'VHS').upper(); spaced(d, (322, fy), ell(t0, f7, 124, 1), f7, G['ink'], 1, 'm')
+    if tail == 'minutes': d.rounded_rectangle([W - 22 - 108, fy - 17, W - 22, fy + 17], 8, fill=(176, 56, 50)); d.text((W - 22 - 54, fy), f'{mins} MIN', font=font('mont9', 17), fill=(250, 240, 224), anchor='mm')
+    elif tail == 'table':
+        for i, (lab, v_) in enumerate((('SP', mins), ('LP', mins * 2), ('EP', mins * 3))):
+            xx = W - 22 - 168 + i * 57; d.rectangle([xx, fy - 15, xx + 53, fy + 15], outline=G['soft'], width=1); d.text((xx + 27, fy - 6), lab, font=font('mont9', 11), fill=OC, anchor='mm'); d.text((xx + 27, fy + 7), str(v_), font=font('mont5', 11), fill=G['ink'], anchor='mm')
+    else: ultra_chip(ink, W - 22 - 64 - 10 - 108, fy - 12, 108, 24, cols); d = ImageDraw.Draw(ink); hq_chip(d, W - 22 - 64, fy - 15, PAPER_CREAM, G['bg'], 64, 30)
+    LAYOUT['no_ribbon'] = True; LAYOUT['win'] = (ax - 20, ay - 20, ax + aw + 20, ys); reg('text', (140, int(ty - f.size / 2), 586, int(tb_))); LAYOUT['box'] = (ax + 12, ay + int(aw * .4), ax + aw - 12, ys - (106 if slats else 10)); sunset_spine(ink, m, G, cols, OC, code, ys, bh, mins); return ink
 
 # ---------------------------------------------------------------- collector family (the dominant look in the user's 55 reference covers) + font bank by mood
 ASSETS = {}           # per-render extras: 'logo' (RGBA PIL), 'hero' (RGB PIL, wide key art WITHOUT the title), set by render()
@@ -2424,35 +2465,35 @@ def build_sleeve(art, m, st, pal, plan, n, seed):
     tn_ = np.linspace(-1, 1, H, dtype=np.float32)[:, None, None] * (3. if gname == 'black' else -5.); ink = Image.fromarray(np.clip(np.asarray(ink, np.float32) + (n.hf(97, 1.0)[..., None] - .5) * (10 if gname == 'black' else 6) + tn_, 0, 255).astype(np.uint8))
     cx0, cy0, mw, mh = FX0 + 20, 22, FW - 40, 430
     if motif == 'numeral':
-        d = ImageDraw.Draw(ink); spaced(d, (cx0, 36), 'VIDEO CASSETTE', font('mont9', 20), G['ink'], 4)
-        num = str(mins if mins >= 100 else 120); sz = 224 if len(num) <= 3 else 190
-        stripes_text(ink, num, 'mont9', sz, FX0 + FW / 2, 188, cols, G['bg'], top_col=G['ink']); d = ImageDraw.Draw(ink)
-        spaced(d, (FX0 + FW / 2, 322), 'ULTRA COLOR  HIGH GRADE TAPE', font('mont7', 20), G['ink'], 3, 'm')
-        d.rectangle([FX0 + FW / 2 - 70, 342, FX0 + FW / 2 + 70, 372], outline=G['soft'], width=2); spaced(d, (FX0 + FW / 2, 357), 'HQ RATED', font('mont7', 15), G['soft'], 2, 'm')
+        d = ImageDraw.Draw(ink); spaced(d, (cx0, 46), 'VIDEO CASSETTE', font('mont9', 16), G['ink'], 3)
+        num = str(mins if mins >= 100 else 120); sz = 118 if len(num) <= 3 else 100
+        stripes_text(ink, num, 'mont9', sz, W - 30 - .31 * sz * len(num), 92, cols, G['bg'], top_col=G['ink']); d = ImageDraw.Draw(ink)
+        spaced(d, (cx0, 76), 'ULTRA COLOR', font('mont7', 15), G['ink'], 3); spaced(d, (cx0, 98), 'HIGH GRADE TAPE', font('mont7', 15), G['ink'], 3)
+        d.rectangle([cx0, 116, cx0 + 118, 142], outline=G['soft'], width=2); spaced(d, (cx0 + 59, 129), 'HQ RATED', font('mont7', 13), G['soft'], 2, 'm')
     elif motif == 'fan':
         def fan(dd, k):
-            ox, oy = FX0 - 40, 400; sw_ = 34
+            ox, oy = FX0 - 40, 152; sw_ = 34
             for i, c in enumerate(cols):
                 a0 = np.radians(8 + i * 8.5); a1 = np.radians(8 + (i + 1) * 8.5); L = 900
                 dd.polygon([(ox * k, oy * k), ((ox + L * np.cos(a0)) * k, (oy - L * np.sin(a0)) * k), ((ox + L * np.cos(a1)) * k, (oy - L * np.sin(a1)) * k)], fill=c + (255,))
-        lay = ss_layer(fan); mk = Image.new('L', (W, H), 0); ImageDraw.Draw(mk).rectangle([FX0, 0, W, 400], fill=255); ink.paste(lay.convert('RGB'), (0, 0), Image.fromarray(np.minimum(np.asarray(lay.split()[3]), np.asarray(mk))))
-        d = ImageDraw.Draw(ink); d.rectangle([FX0, 0, W, 6], fill=G['ink']); f1 = font('mont9', 80); hq_ = ink_on(ink, (W - 140, 30, W - 20, 150), G['ink'], G['bg']); spaced(d, (W - 24 - swidth('HQ', f1, 2), 66), 'HQ', f1, hq_, 2); spaced(d, (W - 24 - swidth(f'{mins} MIN', font('mont7', 22), 3), 120), f'{mins} MIN', font('mont7', 22), hq_, 3)
+        lay = ss_layer(fan); mk = Image.new('L', (W, H), 0); ImageDraw.Draw(mk).rectangle([FX0, 0, W, 152], fill=255); ink.paste(lay.convert('RGB'), (0, 0), Image.fromarray(np.minimum(np.asarray(lay.split()[3]), np.asarray(mk))))
+        d = ImageDraw.Draw(ink); d.rectangle([FX0, 0, W, 6], fill=G['ink']); f1 = font('mont9', 58); hq_ = ink_on(ink, (W - 130, 24, W - 20, 120), G['ink'], G['bg']); spaced(d, (W - 24 - swidth('HQ', f1, 2), 56), 'HQ', f1, hq_, 2); spaced(d, (W - 24 - swidth(f'{mins} MIN', font('mont7', 18), 3), 100), f'{mins} MIN', font('mont7', 18), hq_, 3)
     else:
-        d = ImageDraw.Draw(ink); R_ = 140; cx_, cy_ = FX0 + FW / 2, 186
+        d = ImageDraw.Draw(ink); R_ = 66; cx_, cy_ = FX0 + FW / 2, 86
         def ring(dd, k):
             dd.ellipse([(cx_ - R_) * k, (cy_ - R_) * k, (cx_ + R_) * k, (cy_ + R_) * k], fill=G['bg'] + (255,), outline=G['ink'] + (255,), width=int(5 * k))
         put(ink, ss_layer(ring)); disc = Image.new('L', (W * 3, H * 3), 0); ImageDraw.Draw(disc).ellipse([(cx_ - R_ + 14) * 3, (cy_ - R_ + 14) * 3, (cx_ + R_ - 14) * 3, (cy_ + R_ - 14) * 3], fill=255); disc = disc.resize((W, H), Image.LANCZOS)
         bands = Image.new('RGB', (W, H), G['bg']); bd = ImageDraw.Draw(bands); y0b = cy_ - R_ + 14; hb = (2 * R_ - 28) / (K + 1)
         for i, c in enumerate(cols): bd.rectangle([0, y0b + hb * (i + 1), W, y0b + hb * (i + 2)], fill=c)
-        ink.paste(bands, (0, 0), disc); d = ImageDraw.Draw(ink); spaced(d, (cx_, cy_ - R_ * .46), 'VHS', font('mont9', 50), ink_on(ink, (cx_ - 60, cy_ - R_ * .46 - 26, cx_ + 60, cy_ - R_ * .46 + 26), G['ink'], G['bg']), 3, 'm'); spaced(d, (cx_, 360), 'HIGH QUALITY VIDEO CASSETTE', font('mont7', 17), G['ink'], 3, 'm')
+        ink.paste(bands, (0, 0), disc); d = ImageDraw.Draw(ink); spaced(d, (cx_, cy_ - R_ * .46), 'VHS', font('mont9', 22), ink_on(ink, (cx_ - 60, cy_ - R_ * .46 - 26, cx_ + 60, cy_ - R_ * .46 + 26), G['ink'], G['bg']), 3, 'm'); spaced(d, (cx0, 86), 'HIGH QUALITY', font('mont7', 14), G['ink'], 3); spaced(d, (W - 20 - swidth('VIDEO CASSETTE', font('mont7', 14), 3), 86), 'VIDEO CASSETTE', font('mont7', 14), G['ink'], 3)
     # ---- title band
-    ty0 = 410; lgf = None
+    ty0 = 158; lgf = None; reg('text', (FX0 + 10, 14, W - 10, 228)); LAYOUT['win'] = (FX0 + 14, 234, W - 14, 806)                               # round 6 overhaul (PROTOTYPE): the motif zone is a 150 px header and the picture is the hero (window 316 -> 562 px tall); v2 had a 430 px motif over a letterbox window
     if logo is not None: lgf = LG.spine_ready(LG.fit(logo, FW - 60, 42), lum(G['bg']), G['ink'])
     if lgf is not None: ink.paste(lgf.convert('RGB'), (int(FX0 + FW / 2 - lgf.width / 2), int(ty0 + 24 - lgf.height / 2)), lgf.split()[3])
     else:
         tt_ = m.title.upper(); spaced(ImageDraw.Draw(ink), (FX0 + FW / 2, ty0 + 26), tt_, fit_font('mont9', tt_, FW - 40, 44, 20, 1)[0], G['ink'], 1, 'm')
     # ---- rounded picture window
-    sy0 = 820 if K <= 5 else 800; wx, wy, ww, wh = FX0 + 18, 486, FW - 36, sy0 - 18 - 486; A = window_art(art, ww, wh, n, seed)
+    sy0 = 820 if K <= 5 else 800; wx, wy, ww, wh = FX0 + 18, 238, FW - 36, sy0 - 18 - 238; A = window_art(art, ww, wh, n, seed)
     mk = Image.new('L', (ww * 3, wh * 3), 0); ImageDraw.Draw(mk).rounded_rectangle([0, 0, ww * 3 - 1, wh * 3 - 1], rr * 3, fill=255); mk = mk.resize((ww, wh), Image.LANCZOS)
     shd_ = np.zeros((H, W), np.float32); shd_[wy + 8:wy + 8 + wh, wx + 3:wx + 3 + ww] = np.asarray(mk, np.float32) / 255; shd_ = cv2.GaussianBlur(shd_, (0, 0), 8); ink = Image.fromarray(np.clip(np.asarray(ink, np.float32) * (1 - .30 * shd_[..., None]), 0, 255).astype(np.uint8))
     paste_arr(ink, A, wx, wy, mk)
@@ -2681,7 +2722,7 @@ def build_brandblock(art, m, st, pal, plan, n, seed):
     LAYOUT['vhs_rect'] = (14, 18, 106, 70); d.rectangle([14, 18, 106, 70], outline=A_, width=3); d.text((60, 44), 'VHS', font=font('black', 28), fill=A_, anchor='mm'); spaced(d, (60, 800), str(m.year), font('mont9', 22), A_, 1, 'm'); spaced(d, (60, 836), catno(m), font('mont5', 12), A_, 1, 'm'); return ink
 
 def build_arcs(art, m, st, pal, plan, n, seed):
-    """Philips / JVC rainbow-arc sleeve (v2): a brushed ground, a big fan of thick rainbow arcs swinging up from one foot corner BEHIND the picture window (an arch / round / rounded window with a white mat and a soft drop shadow, so it floats over the arcs), a small echo of the arcs in the opposite top corner, a heavy geometric title with a rainbow rule under it, a format plate in the clear corner"""
+    """rainbow-arc sleeve v3 (round 6 overhaul, PROTOTYPE): a 70s supergraphic - one fat rainbow band runs up the side of the cover, TURNS the corner round the picture and runs off the far edge; the picture panel is the innermost shape of that turn (one big rounded corner, white mat, soft shadow), title in the clear zone above the turn, format plate in the foot. Mirrored on half the seeds; band width, corner radius and panel top are seeded. (v2 - a fan of arcs behind an arch / round window + a corner echo - is in git before round 6)"""
     import random
     r = random.Random(seed * 131 + 59); fsub, fbig = MOOD_FONTS[mood_of(m)]; logo = ASSETS.get('logo'); cols = stripe_set(_po(st.stripes, r.choice(['rainbow', 'cool', 'sunset', 'muted', 'art'])), pal); K = len(cols)
     h_, s_, v_ = cv2.cvtColor(np.uint8([[pal['raw_accent']]]), cv2.COLOR_RGB2HSV)[0, 0] / np.array([1., 255., 255.]); tint = hsv_to_rgb(float(h_) * 2, float(np.clip(s_ * .5, .12, .5)), .16)
@@ -2689,35 +2730,24 @@ def build_arcs(art, m, st, pal, plan, n, seed):
     cols = [tuple(int(c * .90 + g * .10) for c, g in zip(cc, g1)) for cc in cols]                                        # the bands sit in the paper, a touch of the ground in every colour
     t = np.linspace(0, 1, H)[:, None, None]; base = (np.array(g0, np.float32) * (1 - t) + np.array(g1, np.float32) * t) * np.ones((1, W, 1), np.float32); base = base + (n.hf(99, .9)[..., None] - .5) * 10
     ink = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)); FX0 = CN.GEO.face_x0; FW = W - FX0; left = r.random() < .5                         # which foot corner the arcs rise from
-    gap = tuple(int(c) for c in base[H - 200, 300])
-    def arcs(dd, k):
-        cx0, cy0 = (FX0 + 10 if left else W - 10), H + 30; sw = 46 if K <= 5 else 36; R = 250 + K * sw
-        for i, c in enumerate(cols):
-            R0 = (R - i * sw) * k; box = [cx0 * k - R0, cy0 * k - R0, cx0 * k + R0, cy0 * k + R0]
-            dd.pieslice(box, 270, 360, fill=c + (255,)) if left else dd.pieslice(box, 180, 270, fill=c + (255,))
-            dd.arc(box, 270 if left else 180, 360 if left else 270, fill=gap + (255,), width=int(2.5 * k))
-        R0 = (R - K * sw) * k; dd.pieslice([cx0 * k - R0, cy0 * k - R0, cx0 * k + R0, cy0 * k + R0], 270 if left else 180, 360 if left else 270, fill=(0, 0, 0, 0))                    # the inside of the fan is the ground again: only the bands show
-        cx1, cy1 = (W - 10, -30) if left else (FX0 + 10, -30)                                                                                   # the echo, top opposite corner
-        for i, c in enumerate(cols[::-1][:max(K - 1, 3)]):
-            R0 = (122 - i * 11) * k; dd.pieslice([cx1 * k - R0, cy1 * k - R0, cx1 * k + R0, cy1 * k + R0], 90 if left else 0, 180 if left else 90, fill=c + (255,))
-    put(ink, ss_layer(arcs)); d = ImageDraw.Draw(ink)
-    shape = r.choice(['arch', 'arch', 'round', 'round', 'rounded']); wx, wy, ww, wh = (FX0 + 30, 152, FW - 60, 530) if shape in ('arch', 'rounded') else (FX0 + 34, 162, FW - 68, FW - 68)
-    def shp(dd, k, box, rad=0, **kw):
-        x0_, y0_, x1_, y1_ = box
-        if shape == 'round': dd.ellipse(box, **kw)
-        elif shape == 'arch': w_ = x1_ - x0_; dd.ellipse([x0_, y0_, x1_, y0_ + w_], **kw); dd.rectangle([x0_, y0_ + w_ / 2, x1_, y1_], **kw)
-        else: dd.rounded_rectangle(box, 56 * k, **kw)
-    mk = Image.new('L', (ww * 3, wh * 3), 0); shp(ImageDraw.Draw(mk), 3, [0, 0, ww * 3 - 1, wh * 3 - 1], fill=255); mk = mk.resize((ww, wh), Image.LANCZOS)
-    sh = np.zeros((H, W), np.float32); sh[wy + 14:wy + 14 + wh, wx + 6:wx + 6 + ww] = np.asarray(mk, np.float32) / 255; sh = cv2.GaussianBlur(sh, (0, 0), 11); a_ = np.asarray(ink, np.float32) * (1 - .38 * sh[..., None]); ink = Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8))      # the window floats
-    A = window_art(art, ww, wh, n, seed); put(ink, ss_layer(lambda dd, k: shp(dd, k, [(wx - 9) * k, (wy - 9) * k, (wx + ww + 9) * k, (wy + wh + 9) * k], fill=(246, 242, 232, 255)))); paste_arr(ink, A, wx, wy, mk); LAYOUT['no_ribbon'] = True; LAYOUT['box'] = (wx + 20, wy + 20, wx + ww - 20, wy + wh - 20)
-    d = ImageDraw.Draw(ink); ty = 62
-    ty = 56
-    if ASSETS.get('_lt') and logo is not None: put_logo(ink, LG.spine_ready(LG.fit(logo, FW - 70, 84), lum(g0), INK), FX0 + FW / 2, ty, shadow=0)
+    sw = r.choice([11, 13, 15]) if K <= 5 else r.choice([9, 11]); T = K * sw; R = r.choice([110, 140, 170]); x0, y0, x1, y1 = FX0 + 10 + T, r.choice([240, 254, 268]), W - 24, H - 66; ww, wh = x1 - x0, y1 - y0
+    def bands(dd, k):
+        for i, c in enumerate(cols): o = T - i * sw; dd.rounded_rectangle([(x0 - o) * k, (y0 - o) * k, (W + 400) * k, (H + 400) * k], (R + o) * k, fill=c + (255,))
+        dd.rounded_rectangle([x0 * k, y0 * k, (W + 400) * k, (H + 400) * k], R * k, fill=(0, 0, 0, 0))
+    lay = ss_layer(bands)
+    def pm(w_, h_, R_):
+        a = Image.new('L', (w_ * 3, h_ * 3), 0); ImageDraw.Draw(a).rounded_rectangle([0, 0, (w_ + R_ * 2) * 3, (h_ + R_ * 2) * 3], R_ * 3, fill=255); b = Image.new('L', (w_ * 3, h_ * 3), 0); ImageDraw.Draw(b).rounded_rectangle([0, 0, w_ * 3 - 1, h_ * 3 - 1], 60, fill=255)
+        mk_ = Image.fromarray(np.minimum(np.asarray(a), np.asarray(b))).resize((w_, h_), Image.LANCZOS); return mk_ if left else mk_.transpose(Image.FLIP_LEFT_RIGHT)
+    if not left: f_ = lay.crop((FX0, 0, W, H)).transpose(Image.FLIP_LEFT_RIGHT); lay = Image.new('RGBA', lay.size, (0, 0, 0, 0)); lay.paste(f_, (FX0, 0)); x0, x1 = FX0 + W - x1, FX0 + W - x0
+    put(ink, lay); mat = pm(ww, wh, R); sh = np.zeros((H, W), np.float32); sh[y0 + 12:y0 + 12 + wh, x0 + 5:x0 + 5 + ww] = (np.asarray(mat, np.float32) / 255)[:H - y0 - 12, :W - x0 - 5]; sh = cv2.GaussianBlur(sh, (0, 0), 10); ink = Image.fromarray(np.clip(np.asarray(ink, np.float32) * (1 - .36 * sh[..., None]), 0, 255).astype(np.uint8))
+    ink.paste(Image.new('RGB', (ww, wh), (246, 242, 232)), (x0, y0), mat); paste_arr(ink, window_art(art, ww - 18, wh - 18, n, seed), x0 + 9, y0 + 9, pm(ww - 18, wh - 18, R - 9)); LAYOUT['no_ribbon'] = True; LAYOUT['win'] = (x0 - T if left else x0, y0 - T, x1 if left else x1 + T, y1); LAYOUT['box'] = (x0 + 16, y0 + 16 + int(R * .42), x1 - 16, y1 - 16)
+    d = ImageDraw.Draw(ink); ty = 62; reg('text', (FX0 + 30, 24, W - 30, 140))
+    if ASSETS.get('_lt') and logo is not None: put_logo(ink, LG.spine_ready(LG.fit(logo, FW - 70, 78), lum(g0), INK), FX0 + FW / 2, ty, shadow=0)
     else:
-        tt_ = m.title.upper(); spaced(d, (FX0 + FW / 2, ty), tt_, fit_font('mont9', tt_, FW - 80, 62, 24, 2)[0], INK, 2, 'm')                    # v3: a heavy title that carries the sleeve (was a thin 48 px line)
-    for i, c in enumerate(cols): d.rectangle([FX0 + FW / 2 - K * 22 + i * 44, ty + 46, FX0 + FW / 2 - K * 22 + (i + 1) * 44 - 4, ty + 52], fill=c)             # the rainbow rule under the title
-    s_t, _ = tagline(m, 360, 22, 13); spaced(d, (FX0 + FW / 2, ty + 70), tagtxt(m, s_t, font('mont5', 14), 380, 4), font('mont5', 14), INK, 4, 'm')
-    px_ = FX0 + 26 if not left else W - 26 - 128; py_ = H - 70; pw_ = 128                                                                          # the format plate sits in the clear foot corner (opposite the arcs)
+        tt_ = m.title.upper(); spaced(d, (FX0 + FW / 2, ty), tt_, fit_font('mont9', tt_, FW - 80, 62, 24, 2)[0], INK, 2, 'm')
+    for i, c in enumerate(cols): d.rectangle([FX0 + FW / 2 - K * 22 + i * 44, ty + 44, FX0 + FW / 2 - K * 22 + (i + 1) * 44 - 4, ty + 49], fill=c)
+    s_t, _ = tagline(m, 360, 22, 13); spaced(d, (FX0 + FW / 2, ty + 66), tagtxt(m, s_t, font('mont5', 14), 380, 4), font('mont5', 14), INK, 4, 'm')
+    px_ = W - 26 - 128 if left else FX0 + 26; py_ = H - 52; pw_ = 128
     d.rounded_rectangle([px_, py_, px_ + pw_, py_ + 38], 10, outline=INK, width=2); spaced(d, (px_ + pw_ / 2, py_ + 14), 'HI-FI  STEREO', font('mont9', 12), INK, 2, 'm'); spaced(d, (px_ + pw_ / 2, py_ + 28), f'{rec_mins(m)} MIN  *  HQ', font('mont5', 11), tuple(int(c * .6 + g * .4) for c, g in zip(INK, g0)), 2, 'm')
     d.rectangle([0, 0, 119, H], fill=tuple(int(c * .97) for c in g0)); sb = np.asarray(ink, np.float32); sb[:, :119] += (n.hf(97, .8)[:, :119, None] - .5) * 10; ink = Image.fromarray(np.clip(sb, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(ink)
     for i, c in enumerate(cols): d.rectangle([0, 24 + i * 11, 111, 24 + (i + 1) * 11 - 1], fill=c)
@@ -3468,7 +3498,7 @@ def glyph_mark(name, col, w=None, h=None):
     """the pooled logo `name` tinted one colour as RGBA, fitted to width w (or height h)"""
     a = glyph_mask(name)
     if a is None: return None
-    sc = (w / a.width) if w else (h / a.height); a = a.resize((max(2, round(a.width * sc)), max(2, round(a.height * sc))), Image.LANCZOS)
+    LAYOUT.setdefault('glyphs', []).append(name); sc = (w / a.width) if w else (h / a.height); a = a.resize((max(2, round(a.width * sc)), max(2, round(a.height * sc))), Image.LANCZOS)
     return Image.merge('RGBA', (*[Image.new('L', a.size, c) for c in col], a))
 
 SPINE_STEAM = (('circle', .34), ('glyph', .26), ('stack', .26), ('tile', .14))                                  # which Steam mark a spine gets: the round badge, the bare claw (no circle), claw over the wordmark, the app tile
@@ -3485,30 +3515,38 @@ def spine_patch(ink, w, h, ys, std=.045, gap=8):
         return x, y, float(p.mean())
     return None
 
-def spine_platform(ink, m, seed):
-    """SGDB mining: ~22 % of covers get a platform mark in the first quiet patch of the spine above the VHS box (flat enough, clear of every registered print); colour = whichever of cream / near-black contrasts the patch. Variants (roadmap V2): the round Steam badge, the bare claw, claw over the wordmark, the app tile. A no-op when no quiet patch exists"""
-    r_ = random.Random(seed * 59 + 3)
-    if r_.random() >= .22: return
-    kind = r_.choices([k for k, _ in SPINE_STEAM], [w for _, w in SPINE_STEAM])[0]; ys = (730, 690, 650, 610, 770)
-    sizes = {'circle': (50, 50), 'glyph': (62, 25), 'stack': (54, 40), 'tile': (46, 46)}
-    pt = spine_patch(ink, *sizes[kind], ys); w, h = sizes[kind]
-    if pt is None and kind != 'circle': kind = 'circle'; w, h = sizes[kind]; pt = spine_patch(ink, w, h, ys)
-    if pt is None: return
-    x, y, mean = pt; col = (246, 240, 224) if mean < .5 else (24, 20, 20)
-    im = platform_mark(col, 50) if kind == 'circle' else glyph_mark({'glyph': 'steam_glyph', 'stack': 'steam_stack', 'tile': 'steam_tile'}[kind], col, w=w)
-    if im is None: return
-    stamp(ink, im.convert('RGB'), (x + (w - im.width) // 2, y + (h - im.height) // 2), 'platform mark', im.split()[3], tags=('platform',), panel='spine')
-
-def spine_format(ink, m, seed):
-    """roadmap V2: ~26 % of covers print a format / sound logo on the spine (Dolby, Hi-Fi, boxed VHS ...), real-sleeve style; the same logos are also stickers on the face (place_extras). One per spine, off every other print"""
-    r_ = random.Random(seed * 67 + 5)
-    if r_.random() >= .34: return
-    name, w, _ = r_.choices(SPINE_FMT, [x[2] for x in SPINE_FMT])[0]; a = glyph_mask(name)
-    if a is None: return
-    h = max(12, round(a.height * w / a.width)); pt = spine_patch(ink, w, h, (560, 600, 520, 640, 480, 690, 440), std=.05, gap=12)
-    if pt is None: return
-    x, y, mean = pt; col = (246, 240, 224) if mean < .5 else (24, 20, 20); im = glyph_mark(name, col, w=w)
-    stamp(ink, im.convert('RGB'), (x, y), 'spine glyph', im.split()[3], panel='spine')
+SPINE_BASE = {'atari': 2.2, 'pixelart': 1., 'typecard': 1.6, 'paperback': 1.5, 'brandblock': 1.5, 'colorspine': 1.5}        # round 6: how many extra spine marks a family carries at a medium busy (.45); every other family 1.2. Tuned by eye per family, scaled by `busy`
+def mark_groups(name):
+    """what a pooled mark SAYS (for the owner's no-repeat rule: nothing twice within the spine, nothing twice within the face): Dolby / Hi-Fi / VHS / Steam, else the glyph itself"""
+    g = {k for k in ('dolby', 'hifi', 'vhs', 'steam') if k in name}
+    return g or {name}
+def spine_marks(ink, m, seed, st):
+    """round 6 (owner): every family's spine pools from the same marks - the Steam platform marks (badge, claw, claw + wordmark, tile) and the format / sound / ornament glyphs of SPINE_FMT. How many = SPINE_BASE[family] x busy / .45 (0 at busy 0, up to 3); each lands in a quiet patch of the spine clear of every other print (low cluster above the VHS box, or up top), and nothing that is already on the spine is said twice. Replaces spine_platform (~22 %) + spine_format (~34 %), which ignored `busy`"""
+    b = .45 if st.busy is None else float(st.busy); r_ = random.Random(seed * 59 + 3); n = min(3, int(SPINE_BASE.get(st.family, 1.2) * b / .45 + r_.random())); LAYOUT['spine_n'] = 0
+    if n <= 0: return
+    taken = set()
+    for g_ in LAYOUT.get('glyphs', []): taken |= mark_groups(g_)
+    pool = [('steam:' + k, w * 1.5) for k, w in SPINE_STEAM] + [(nm, wt) for nm, _, wt in SPINE_FMT]; wd = {nm: w for nm, w, _ in SPINE_FMT}; sizes = {'circle': (50, 50), 'glyph': (62, 25), 'stack': (54, 40), 'tile': (46, 46)}
+    lo = tuple(range(770, 400, -20)); hi = tuple(range(14, 330, 20))
+    while pool and LAYOUT['spine_n'] < n:
+        name = r_.choices([p[0] for p in pool], [p[1] for p in pool])[0]; pool = [p for p in pool if p[0] != name]; steam = name.startswith('steam:'); gs = {'steam'} if steam else mark_groups(name)
+        if gs & taken: continue
+        if steam: kind = name[6:]; w, h = sizes[kind]
+        else:
+            a = glyph_mask(name)
+            if a is None: continue
+            w = wd[name]; h = max(12, round(a.height * w / a.width))
+        pt = None
+        for ys in ((lo, hi) if r_.random() < .7 else (hi, lo)):
+            pt = spine_patch(ink, w, h, ys, std=.05, gap=12)
+            if pt: break
+        if pt is None: continue
+        x, y, mean = pt; col = (246, 240, 224) if mean < .5 else (24, 20, 20)
+        im = platform_mark(col, 50) if (steam and kind == 'circle') else glyph_mark({'glyph': 'steam_glyph', 'stack': 'steam_stack', 'tile': 'steam_tile'}[kind] if steam else name, col, w=w)
+        if im is None: continue
+        if steam: stamp(ink, im.convert('RGB'), (x + (w - im.width) // 2, y + (h - im.height) // 2), 'platform mark', im.split()[3], tags=('platform',), panel='spine')
+        else: stamp(ink, im.convert('RGB'), (x, y), 'spine glyph', im.split()[3], panel='spine')
+        taken |= gs; LAYOUT['spine_n'] += 1
 
 VHS_SWAP = (('vhs_box', .30), ('fmt_vhsc', .20), ('fmt_hi8', .12), ('hifi_vhs_stereo', .16), ('stack', .22))      # what replaces a family's hand-drawn boxed VHS mark (owner 2026-11-05: every family pools from the glyph variables)
 
@@ -3555,7 +3593,7 @@ def build_ink(art, m, st, pal, plan, n, seed):
         n_try = 14 if st.cutout == 'face' else 1; rcs = [cutout_geom(st.cutout, seed + 97 * t, rect_only=True)[1] if st.cutout == 'face' else None for t in range(n_try)]                  # rank the spots by their rects (cheap); build only the winner's mask
         pens = [obstacle_pen((rc_[0] - 34, rc_[1] - 26, rc_[2] + 34, rc_[3] + 26)) if rc_ else 0. for rc_ in rcs]; k_ = int(np.argmin(pens)); tries = [None] * n_try; tries[k_] = cutout_geom(st.cutout, seed + 97 * k_)      # (14 spots: a big baked title - Balatro's - leaves few clear ones)
         if pens[k_] < (.05 if st.cutout == 'face' else .3) or (LAYOUT.get('sloppy') and pens[k_] < .75): LAYOUT['cutout'] = tries[k_][0]; reg('cutout', tries[k_][1]); LAYOUT['cutout_seed'] = seed + 97 * k_
-    vhs_pass(ink, seed); apply_labels(ink, m, st, pal); place_extras(ink, m, st, pal); spine_platform(ink, m, seed); spine_format(ink, m, seed); return ink
+    vhs_pass(ink, seed); apply_labels(ink, m, st, pal); place_extras(ink, m, st, pal); spine_marks(ink, m, seed, st); return ink
 
 # ---------------------------------------------------------------- height map / damage
 def crease_full(n, p0, p1, amp, k, taper=True, w=1.3, hinge=False):
@@ -3686,7 +3724,7 @@ def rental_sticker(n, rng, wr, yellow, box=None, avoid_right=False, band=None, b
         if pc < bc: bp, bc, bxy_ = pn, pc, (x, y)
     if bc > .12:                                                                      # every spot of the usual top strip sits on the character / busy detail: look anywhere on the picture (a store label can be stuck on any corner)
         for _ in range(24):
-            x, y = int(rng.integers(xr[0], max(xr[0] + 1, xr[1]))), int(rng.integers(by0 + 40, max(by0 + 41, by1 - h_ - 110))); pn, pc = cost(x, y)
+            x, y = int(np.clip((xr[0] + rng.integers(0, 36)) if rng.random() < .5 else (xr[1] - rng.integers(0, 36)), xr[0], max(xr[0], xr[1]))), int(rng.integers(by0 + 40, max(by0 + 41, by1 - h_ - 110))); pn, pc = cost(x, y)       # round 6: along a side edge, not the middle of the picture
             if pc < bc: bp, bc, bxy_ = pn, pc, (x, y)
     x, y = bxy_; drop = bp > .1                                                                      # nowhere clear to put it: the sticker is optional, leave it off
     if not drop: reg('rental sticker', (x, y, x + w_, y + h_)); L.alpha_composite(im, (x - 20, y - 20))
@@ -4028,7 +4066,7 @@ def art_direct(capsule, meta, seed, assets=None, pool=None):
     rb = random.Random(seed * 37 + 11); busy = pool.get('busy'); base_b = {'sealed': .75, 'mint': .65, 'rental': .45, 'sunned': .4, 'basement': .35}.get(profile, .45)
     busy = float(np.clip(base_b + rb.gauss(0, .22), 0, 1)) if busy is None else (float(rb.uniform(busy[0], busy[1])) if isinstance(busy, (list, tuple)) else float(busy))
     ex_pool = ['hifi', 'ntsc', 'diamond', 'banner', 'laurel', 'vhsbox', 'credits', 'vhsbox', 'credits', 'tile', 'globe', 'gridbadge', 'tagband'] + (['seal', 'holo', 'price', 'laurel', 'barcode', 'banner'] if profile in ('mint', 'sealed') else ['price', 'lowprice', 'strip', 'stamp', 'barcode'] if profile in ('rental', 'sunned', 'basement') else [])
-    n_ex = max(0, int(round(busy * 3.2 * float(pool.get('extras_mult', 1.)) + rb.uniform(-.5, .5)))); extras = tuple(rb.sample(ex_pool, min(n_ex, len(ex_pool)))) if n_ex else (); labels = labels + tuple(e_ for e_ in extras if e_ not in labels)
+    n_ex = max(0, int(round(busy * 3.2 * FACE_BASE.get(fam, 1.) * float(pool.get('extras_mult', 1.)) + rb.uniform(-.5, .5)))); extras = tuple(rb.sample(ex_pool, min(n_ex, len(ex_pool)))) if n_ex else (); labels = labels + tuple(e_ for e_ in dict.fromkeys(extras) if e_ not in labels)
     ra = random.Random(seed * 31 + 7); la = float(np.asarray(art.convert('L').resize((60, 90)), np.float32).mean()) / 255                      # separate stream: earlier draws of the seed stay put
     if not pool.get('frames'):
         if la < .30 and frame == 'cream' and ra.random() < .8: frame = 'black'
