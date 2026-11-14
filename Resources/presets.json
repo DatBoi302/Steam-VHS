@@ -1,0 +1,11 @@
+{
+  "_readme": "Built-in presets = a partial `pool` + `style` the plugin sends with a job. User presets use the same shape and are stored by the plugin. Anything not listed stays random.",
+  "Surprise me": { "pool": {}, "style": "auto" },
+  "Collector's edition": { "pool": { "families": ["collector"], "wear": [0.4, 0.9], "labels_max": 1 }, "style": { "spine_style": "art", "logo_title": true } },
+  "Video-store rental": { "pool": { "families": ["rental", "sleeve", "bars"], "profiles": ["rental", "basement"], "wear": [1.2, 1.9], "labels": ["rental", "rating", "new"] } },
+  "Mint on the shelf": { "pool": { "profiles": ["mint"], "wear": [0.3, 0.7], "labels_max": 1 } },
+  "Beat-up basement tape": { "pool": { "profiles": ["basement", "rental"], "wear": [1.7, 2.4], "labels": ["rental", "burst"] } },
+  "80s graphic": { "pool": { "families": ["ribbon", "bars", "grid80", "sunset", "sleeve"], "wear": [0.6, 1.4] } },
+  "Minimal & moody": { "pool": { "families": ["noir", "euro", "wrap"], "labels_max": 0, "wear": [0.3, 1.0] } },
+  "Color-match artwork": { "pool": { "families": ["collector", "colorspine"] }, "style": { "spine_style": "art" } }
+}
