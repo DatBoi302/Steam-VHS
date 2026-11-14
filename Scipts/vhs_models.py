@@ -409,3 +409,22 @@ def subject_depth(rgb, d, sal=None):
         q['ok'] = bool(step >= .20 and q['h'] >= .40 and fr >= .08); q['layer_ok'] = bool(step >= .16)
         return al.astype(np.float32), main.astype(np.float32), q
     except Exception: return None
+
+HQ = 'birefnet_lite_fp16.onnx'
+def cutout_hq(rgb, cache=True):
+    """optional best-quality cut-out (BiRefNet lite, 109 MB, about 10 s a capsule on CPU): float32 HxW alpha 0..1, or None when the model is not installed. Cached."""
+    try:
+        if not _is_rgb(rgb) or not available(HQ): return None
+        key = _key(rgb, 'hq1', os.path.getsize(_find(HQ))) if cache else None; z = _cget(key) if key else None
+        if z is not None and 'a' in z: return z['a'].astype(np.float32) / 255.
+        h, w = rgb.shape[:2]; x = cv2.resize(rgb, (1024, 1024), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.
+        x = ((x - np.array([.485, .456, .406], np.float32)) / np.array([.229, .224, .225], np.float32)).transpose(2, 0, 1)[None]
+        with _lock:
+            s = _session(HQ)
+            if s is None: return None
+            i = s.get_inputs()[0]; o = s.run(None, {i.name: np.ascontiguousarray(x, np.float16 if 'float16' in i.type else np.float32)})[-1].astype(np.float32)
+        o = 1. / (1. + np.exp(-o.reshape(o.shape[-2], o.shape[-1])))
+        a8 = np.rint(np.clip(cv2.resize(o, (w, h), interpolation=cv2.INTER_LINEAR), 0, 1) * 255).astype(np.uint8)
+        if key: _cput(key, a=a8)
+        return a8.astype(np.float32) / 255.
+    except Exception: return None

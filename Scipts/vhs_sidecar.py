@@ -32,12 +32,18 @@ from PIL import Image
 import vhs_engine as v, logo_engine as LG, vhs_scan as VS, presets as PR
 VERSION = '3.0.0'
 
+import controls as CT
+def VM_available():
+    try:
+        import vhs_models as VM; return VM.available(VM.HQ)
+    except Exception: return False
+
 def options():
     return dict(version=VERSION, families=list(v.BUILDERS), profiles=list(v.PROFILES), labels=['rental', 'burst', 'new', 'rating', 'emblem', 'score', 'tape'], frames=['black', 'cream'],
                 spines=['auto', 'classic', 'mono', 'tint', 'bone', 'stripe'], bands=['auto', 'tape', 'bleed'], grounds=list(v.GROUNDS), stripes=list(v.STRIPES), wrap_modes=['overlay', 'extend'],
                 emblems=list(v.EMBLEMS), size=[v.W, v.H], focus=dict(faces=bool(VS.model_path()), title_boxes='job.scan.title'), spine_styles=['black', 'art', 'glass'], grades=list(v.GRADES), lockups=['plain', 'tagline', 'studio', 'plate'], motifs=['numeral', 'fan', 'ring'],
                 emblem_srcs=['auto', 'icon', 'subject', 'monogram'], layouts=['frame', 'full'], logo_modes=['auto', 'orig', 'mono', 'accent', 'duo'], art_sources=['hero', 'capsule'],
-                family_weights=v.FAMILY_WEIGHTS, schema=v.STYLE_SCHEMA, presets=PR.catalogue(list(v.BUILDERS)))
+                family_weights=v.FAMILY_WEIGHTS, schema=v.STYLE_SCHEMA, controls=dict(CT.catalogue(v.STYLE_SCHEMA, list(v.BUILDERS)), cutout_best_installed=bool(VM_available())), presets=PR.catalogue(list(v.BUILDERS)))
 
 def to_meta(d):
     names = {f.name for f in fields(v.Meta)}; d = {k: val for k, val in (d or {}).items() if k in names}
@@ -69,6 +75,7 @@ def style_json(st):
 def run_job(job):
     t0 = time.time(); jid = job.get('id')
     try:
+        job = CT.merge_job(job); v.CUTOUT_MODEL = job.get('cutout_model') or os.environ.get('VHS_CUTOUT', 'standard')            # v3 control model: job.controls (player controls) folded into pool / style
         meta = apply_meta_use(to_meta(job.get('meta')), job.get('meta_use')); seed = int(job.get('seed', meta.appid or 1)); cap = Image.open(job['capsule']).convert('RGB')
         if cap.size != (v.W, v.H): cap = cap.resize((v.W, v.H), Image.LANCZOS)
         ap_ = job.get('assets') or {}; hero = Image.open(ap_['hero']).convert('RGB') if ap_.get('hero') else None; logo = LG.load_logo(ap_['logo']) if ap_.get('logo') else None

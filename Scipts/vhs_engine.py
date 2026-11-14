@@ -2795,7 +2795,7 @@ def build_cutposter(art, m, st, pal, plan, n, seed):
     cols = [hsv_to_rgb((hue + o) % 360, .88, .96) for o in (-36, -18, 0, 18, 36)]; ncol = r.choice([3, 4, 5]); cols = cols[(5 - ncol) // 2:(5 - ncol) // 2 + ncol]; kind = r.choice(['diag', 'horiz']); wid = r.uniform(18, 30)
     sh = FW * np.sin(np.deg2rad(40)) + H * np.cos(np.deg2rad(40)); p0 = (r.uniform(.45, .62) * H if kind == 'horiz' else r.uniform(.30, .50) * sh); Cp, cov = stripe_layer(FW, H, kind, cols, wid, 40, p0)
     base = base * (1 - cov[..., None]) + Cp
-    scl = r.uniform(.62, .80) * H / sub.shape[0]; scl = min(scl, .92 * FW / sub.shape[1]); sw_, sh_ = max(8, int(sub.shape[1] * scl)), max(8, int(sub.shape[0] * scl))
+    scl = r.uniform(.70, .88) * H / sub.shape[0]; scl = min(scl, .98 * FW / sub.shape[1]); sw_, sh_ = max(8, int(sub.shape[1] * scl)), max(8, int(sub.shape[0] * scl))
     S_rgb = cv2.resize(sub, (sw_, sh_), interpolation=cv2.INTER_CUBIC); S_a = cv2.resize(al, (sw_, sh_), interpolation=cv2.INTER_LINEAR)
     ox = int(FW / 2 - sw_ / 2 + r.uniform(-.08, .08) * FW); oy = int(H - sh_ + r.uniform(0, .05) * H)                                         # bleeds slightly off the foot
     Ca = np.zeros((H, FW), np.float32); Cr = np.zeros((H, FW, 3), np.float32); x0_, y0_ = max(ox, 0), max(oy, 0); x1_, y1_ = min(ox + sw_, FW), min(oy + sh_, H)
@@ -2844,7 +2844,7 @@ def build_atari(art, m, st, pal, plan, n, seed):
     Lp = atari_loop(FW, H, cols, wd, gap, cx_, cy_, r_in)
     if flip: Lp = Lp[:, ::-1].copy()
     base = base * (1 - Lp[..., 3:4]) + (Lp[..., :3] * 1.0) * Lp[..., 3:4]
-    scl = r.uniform(.8, .94) * H / sub.shape[0]; scl = min(scl, 1.02 * FW / sub.shape[1]); sw_, sh_ = max(8, int(sub.shape[1] * scl)), max(8, int(sub.shape[0] * scl))
+    scl = r.uniform(.86, .98) * H / sub.shape[0]; scl = min(scl, 1.08 * FW / sub.shape[1]); sw_, sh_ = max(8, int(sub.shape[1] * scl)), max(8, int(sub.shape[0] * scl))
     S_rgb = cv2.resize(sub, (sw_, sh_), interpolation=cv2.INTER_CUBIC); S_a = cv2.resize(al, (sw_, sh_), interpolation=cv2.INTER_LINEAR)
     ox = int((FW - sw_ - r.uniform(0, .05) * FW) if not flip else r.uniform(0, .05) * FW); ox = int(np.clip(ox, 0, max(FW - sw_, 0))); oy = int(H - sh_ + r.uniform(0, .05) * H)
     Ca = np.zeros((H, FW), np.float32); Cr = np.zeros((H, FW, 3), np.float32); x0_, y0_ = max(ox, 0), max(oy, 0); x1_, y1_ = min(ox + sw_, FW), min(oy + sh_, H)
@@ -2969,7 +2969,7 @@ def _subject_gate(art):
     if fgA is None: return None
     fr_ = float((fgA > .5).mean()); ys0, xs0 = np.nonzero(fgA > .5)
     if not len(ys0): return None
-    dep_ = FOCUS.get('fg_by') == 'depth'                                                                # v3: a depth cut-out is the WHOLE figure, which on most key art runs off the bottom of the picture (and these families let it bleed off the bottom anyway): the bottom edge does not count as 'cut off', and a full figure may fill a little more of the frame
+    dep_ = FOCUS.get('fg_by') in ('depth', 'hq')                                                                # v3: a depth cut-out is the WHOLE figure, which on most key art runs off the bottom of the picture (and these families let it bleed off the bottom anyway): the bottom edge does not count as 'cut off', and a full figure may fill a little more of the frame
     touch = int(xs0.min() <= 2) + int(ys0.min() <= 2) + int(xs0.max() >= fgA.shape[1] - 3) + (0 if dep_ else int(ys0.max() >= fgA.shape[0] - 3)); ext_ = float(ys0.max() - ys0.min()) / fgA.shape[0]
     tm_ = np.zeros(fgA.shape, bool)                                                                     # v3: a baked title lying ACROSS the character (Kingdom Come, Hades) would be cut out with it and printed a second time: not a clean character
     for b_ in FOCUS.get('title') or []: tm_[max(0, int(b_[1])):int(b_[3]), max(0, int(b_[0])):int(b_[2])] = True
@@ -3093,7 +3093,7 @@ def build_pixelart(art, m, st, pal, plan, n, seed):
     import art_styles as AS
     r = random.Random(seed * 61 + 23); FX0 = CN.GEO.face_x0; FW = W - FX0; SPW = CN.GEO.spine_w; GD = (12, 12, 15)
     d_cell = r.choice([6, 8, 8, 10]); d_pal = r.choices(['art', 'pico8', 'c64', 'gameboy'], [.64, .16, .12, .08])[0]; d_cols = r.choice([10, 14, 18]); d_dith = r.choice([.0, .3, .3, .55]); d_grid = r.choice([0., 0., .07]); d_out = r.choice([.3, .45, .6])
-    cell = {'small': 6, 'medium': 8, 'large': 10}.get(st.pixel_size, d_cell); palette = _po(st.pixel_palette, d_pal, ('art',) + tuple(AS.PIX_PALETTES)); hc = max(2, cell // 2)
+    cell = {'fine': 4, 'small': 6, 'medium': 8, 'large': 10, 'huge': 14}.get(st.pixel_size, d_cell); palette = _po(st.pixel_palette, d_pal, ('art',) + tuple(AS.PIX_PALETTES)); hc = min(4, max(2, cell // 2))                    # the title's own pixels stop at 4 px: at the Huge size a half-cell title was unreadable
     A = fit_window(art, FW, H, n, seed); A = np.clip(np.asarray(A, np.float32), 0, 1); has_baked = bool(FOCUS.get('title')) and not LAYOUT.get('hero_used'); lg = ASSETS.get('logo'); tl_ = None; tb_ = []
     if not has_baked:
         LAYOUT['own_title'] = True
@@ -3124,15 +3124,15 @@ def build_pixelart(art, m, st, pal, plan, n, seed):
         fi_ = Image.fromarray((np.clip(face, 0, 1) * 255).astype(np.uint8)); dd = ImageDraw.Draw(fi_); cr_, fcr = credit(m, FW - 120, 14, 10, 3); cy_ = H - 38 if tl_ > 200 else tl_ + th_ + 30
         for dx_, dy_, c_ in ((1, 2, (8, 8, 10)), (0, 0, (236, 230, 212))): spaced(dd, (FW / 2 + dx_, cy_ + dy_), cr_, fcr, c_, 3, 'm')
         face = np.asarray(fi_, np.float32) / 255; cw_ = swidth(cr_, fcr, 3) / 2; reg('text', (FX0 + FW / 2 - cw_, cy_ - 12, FX0 + FW / 2 + cw_, cy_ + 12))
-    strip = A[:, :SPW] if A.shape[1] >= SPW else np.zeros((H, SPW, 3), np.float32); strip = cv2.GaussianBlur(np.ascontiguousarray(strip[:, ::-1]), (0, 0), 10) * .6                       # the spine: a darker pixel echo of the picture's left edge, in the same palette
+    strip = A[:, :SPW] if A.shape[1] >= SPW else np.zeros((H, SPW, 3), np.float32); strip = cv2.GaussianBlur(np.ascontiguousarray(strip[:, ::-1]), (0, 0), 10) * .42                       # the spine: a darker pixel echo of the picture's left edge, in the same palette
     sp_, _ = AS.pixel_art(strip, cell, palette, d_cols, d_dith, 0., d_grid, pal=PAL)
     ink = Image.new('RGB', (W, H), GD); paste_arr(ink, sp_, 0, 0); paste_arr(ink, face, FX0, 0); d = ImageDraw.Draw(ink); d.line([FX0 - 1, 0, FX0 - 1, H], fill=(6, 6, 8), width=2)
     ft_, _ = fit_font('black', m.title.upper(), 600, 60, 26, 1); Lt = min(640, int(swidth(m.title.upper(), ft_, 1)) + 70); ya_, yb2_ = int(400 - Lt / 2), int(400 + Lt / 2)
-    pl_ = np.zeros((H, W), np.float32); pl_[max(ya_, 0):yb2_, 12:SPW - 12] = 1; pl_ = (pl_ > 0) * .82; ar_ = np.asarray(ink, np.float32); ar_ = ar_ * (1 - pl_[..., None]) + np.asarray(GD, np.float32) * pl_[..., None]; ink = Image.fromarray(np.clip(ar_, 0, 255).astype(np.uint8))      # a hard-edged plate (a soft one would break the pixel look)
+    pl_ = np.zeros((H, W), np.float32); pl_[max(ya_, 0):yb2_, 12:SPW - 12] = 1; pl_ = (pl_ > 0) * 0.; ar_ = np.asarray(ink, np.float32); ar_ = ar_ * (1 - pl_[..., None]) + np.asarray(GD, np.float32) * pl_[..., None]; ink = Image.fromarray(np.clip(ar_, 0, 255).astype(np.uint8))      # a hard-edged plate (a soft one would break the pixel look)
     vspine_text(ink, m.title.upper(), 'black', 60, 26, (250, 246, 232), 60, 400, 600, 1)
     marks_ = [(glyph_mark(nm_, (240, 236, 224), w=wg_)) for nm_, wg_ in random.Random(seed * 41 + 3).choices(VHS_COMBOS, [c[0] for c in VHS_COMBOS])[0][1]]; marks_ = [g_ for g_ in marks_ if g_ is not None]
     if marks_:
-        ph_ = sum(g_.height + 12 for g_ in marks_) + 8; ink.paste(Image.new('RGB', (SPW - 16, ph_), GD), (8, H - 48 - ph_)); yb_ = H - 56
+        ph_ = sum(g_.height + 12 for g_ in marks_) + 8; yb_ = H - 56
         for g_ in reversed(marks_): yb_ -= g_.height; stamp(ink, g_.convert('RGB'), (int(SPW / 2 - g_.width / 2) - 1, yb_), 'spine glyph', g_.split()[3], panel='spine'); yb_ -= 12
     LAYOUT['box'] = (FX0 + 6, 6, W - 6, H - 6); return ink
 
@@ -3701,6 +3701,7 @@ def mask_edge_ratio(rgb, a):
     b = (a > .5).astype(np.uint8); ring = cv2.dilate(b, np.ones((7, 7), np.uint8)) - cv2.erode(b, np.ones((7, 7), np.uint8)); ring[:6] = 0; ring[-6:] = 0; ring[:, :6] = 0; ring[:, -6:] = 0
     return float(gm[ring > 0].mean() / (gm.mean() + 1e-3)) if ring.sum() else 0.
 
+CUTOUT_MODEL = os.environ.get('VHS_CUTOUT', 'standard')      # v3: 'best' = the optional BiRefNet cut-out (Models/birefnet_lite_fp16.onnx, ~10 s a cover on CPU); the sidecar sets it per job
 DEPTH_ON = os.environ.get('VHS_DEPTHMODEL', '1') != '0'      # v3: use Models/depth_anything_v2_small_q.onnx when present (VHS_DEPTHMODEL=0 = off, for A/B)
 def _find_subject(art):
     """the shipped U-2-Netp cut-out supplies the subject (no depth map ships), gated by its own quality check; the ungated mask is kept as FOCUS['fg_raw'] (see _loose_subject)"""
@@ -3709,6 +3710,16 @@ def _find_subject(art):
         import vhs_models as VM; sa = VM.subject_alpha(np.asarray(art.convert('RGB')), [tuple(int(v_) for v_ in b) for b in FOCUS.get('title') or []])
         if sa is not None: FOCUS['fg_raw'] = np.asarray(sa[0], np.float32)
         rgb_ = np.asarray(art.convert('RGB')); dm_ = VM.depth_map(rgb_) if DEPTH_ON else None                    # v3: the depth model (optional file). It sees the whole figure where the saliency model sees the bright part (Selaco: head + chest only), so when it is confident it decides; otherwise the saliency cut-out below is used as before
+        if CUTOUT_MODEL == 'best':
+            hq_ = VM.cutout_hq(rgb_)
+            if hq_ is None:
+                if not FOCUS.get('hq_noted'): FOCUS['hq_noted'] = True; note('cut-out model', 'best quality', 'standard', 'the best-quality cut-out model is not installed')
+            elif .04 <= float((hq_ > .5).mean()) <= .72:
+                if dm_ is not None: FOCUS['depth'] = dm_
+                sd_ = VM.subject_depth(rgb_, dm_, None) if dm_ is not None else None; hq_ = hq_.copy()                      # this model also cuts out a title printed on the picture: inside the title boxes keep only what the depth model calls the figure
+                for b_ in FOCUS.get('title') or []:
+                    x0_, y0_, x1_, y1_ = [int(v_) for v_ in b_[:4]]; y0_, x0_ = max(y0_ - 6, 0), max(x0_ - 6, 0); hq_[y0_:y1_ + 6, x0_:x1_ + 6] *= (sd_[0][y0_:y1_ + 6, x0_:x1_ + 6] if sd_ is not None else 0.)
+                FOCUS['fg'] = hq_; FOCUS['fg_main'] = hq_; FOCUS['fg_comp'] = .6; FOCUS['fg_by'] = 'hq'; return
         if dm_ is not None:
             FOCUS['depth'] = dm_; sd = VM.subject_depth(rgb_, dm_, np.asarray(sa[0], np.float32) if sa is not None else None)
             if sd is not None and sd[2]['ok']: FOCUS['fg'] = sd[0]; FOCUS['fg_main'] = sd[1]; FOCUS['fg_comp'] = max(.3, float(sd[2]['comp'])); FOCUS['fg_by'] = 'depth'; return
@@ -3864,7 +3875,7 @@ STYLE_SCHEMA = [   # what a UI can offer; unset / 'auto' = random per seed. grou
     _S('Layout', 'band', 'choice', ['tape', 'bleed'], 'poster', 'Poster artwork', 'Inset above a tape band, or stretched to the full height.', labels=dict(tape='Inset', bleed='Full height')),
     _S('Layout', 'round_window', 'bool', [True, False], 'rental', 'Rounded picture window'),
     _S('Layout', 'motif', 'choice', ['numeral', 'fan', 'ring'], 'sleeve', 'Sleeve motif', labels=dict(numeral='Big number', fan='Fan', ring='Ring')),
-    _S('Layout', 'pixel_size', 'choice', ['small', 'medium', 'large'], 'pixelart', 'Pixel size', 'How coarse the pixels of the Pixel Art cover are.', labels=dict(small='Small', medium='Medium', large='Large')),
+    _S('Layout', 'pixel_size', 'choice', ['fine', 'small', 'medium', 'large', 'huge'], 'pixelart', 'Pixel size', 'How coarse the pixels of the Pixel Art cover are. Fine and Huge are never drawn at random.', labels=dict(fine='Fine', small='Small', medium='Medium', large='Large', huge='Huge')),
     _S('Layout', 'pixel_palette', 'choice', ['art', 'pico8', 'c64', 'gameboy'], 'pixelart', 'Pixel palette', "The colours the picture is reduced to: its own, or a fixed palette of an old machine.", labels=dict(art="Picture's own colours", pico8='16-colour console', c64='Home computer', gameboy='Green handheld')),
     _S('Layout', 'frame', 'choice', ['black', 'cream'], 'atari cutposter dotmatrix frostlabel layered noirpanel poster', 'Border colour', 'The sleeve border / paper edge.', labels=dict(black='Black', cream='Cream')),
     _S('Layout', 'frame_style', 'choice', ['gold', 'double', 'rounded', 'ornate', 'none'], 'collector', 'Picture frame', 'The frame drawn round the key art on the front.', labels=dict(gold='Gold line', double='Double line', rounded='Rounded', ornate='Ornate', none='No frame')),
@@ -3947,6 +3958,7 @@ def art_direct(capsule, meta, seed, assets=None, pool=None):
     elif fam not in ('poster', 'budget') and r.random() >= min(TAG_P[2], TAG_P[0] + TAG_P[1] * min(SC.get(fam, 0), 1.)): fam = 'poster'         # tag-driven family: theme-leaning, not a lock (Subnautica was 100% horror)
     if fam == 'poster' or pool.get('families'):      # no tag-driven family (or the user restricted the set): weighted draw from the allowed library
         opts = [(f, FAMILY_WEIGHTS.get(f, .05) * (1. + 2. * min(SC.get(f, 0), 1.)) * ((1. if have else NOASSET.get(f, .2)) if f in NEEDS_LOGO else 1.) * (1.3 if f == 'budget' and find_logo(art) else 1.) * tone.get(f, 1.) * (0. if f == 'poster' and short_art else 1.)) for f in allowed]
+        if pool.get('curve') == 'flat': opts = [(f_, 1. if w_ > 0 else 0.) for f_, w_ in opts]                 # v3 (owner): 'curve disabled' = every cover type that can be printed has the same odds; the default ('director') weighs them by the artwork
         if opts and sum(w_ for _, w_ in opts) <= 0: opts = [(f_, 1.) for f_, _ in opts]                      # every allowed family weighted 0 (tone / letterbox rules): the user's own choice stands
         fam = wch(opts) if opts else 'poster'
     profiles = [p for p in (pool.get('profiles') or ['rental', 'mint', 'sunned', 'basement', 'sealed']) if p in PROFILES]; profile = wch([(p, {'rental': .5, 'mint': .12, 'sunned': .22, 'basement': .16, 'sealed': .12}[p]) for p in profiles])
