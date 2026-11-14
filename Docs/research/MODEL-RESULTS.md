@@ -68,3 +68,15 @@ Standalone, lazy-ORT wrapper: `inpaint_title(rgb, boxes_px, pad=4)`, `inpaint_st
 - **ORT options that matter:** `enable_cpu_mem_arena=True` and `enable_mem_pattern=True` set explicitly (0.55 s vs 1.3-1.9 s for MI-GAN with them off/default), fixed `intra_op_num_threads` (default min(4, cpus), env `VHS_MODELS_THREADS`) -> bit-identical output run to run and across session reloads.
 - **Drift:** with the module's compositing everything beyond hole + 6 px feather is bit-identical to the input (the raw pipeline drifted only 1 level on the Subnautica test mask here, up to 26 on other masks).
 - **Gate numbers on the corpus** (hole cap 12%, ring/fill gradient, seam, residual text): 5/11 covers with baked titles pass; of the 8 human-labelled covers 3/6 good pass (the other 3 only fail the size cap: Terraria 19.9%, Hades 16.7%, Stardew 14.8%) and 0/2 bad pass (Celeste = ghost texture, Hollow Knight = busy ring). Known gate holes: Cyberpunk passes although part of the logo lies outside the OCR boxes (the gate cannot see text outside the hole); `pad=20` lets Celeste through.
+
+## 5. v3 re-test for the whole-figure cut-out (2026-11-14)
+Set: Selaco + the 50 `ref55` capsules, 600x900, CPU, 4 threads. Sheets: `Docs/Reviews/v3-round3/masks-*.jpg` (capsule | U-2-Netp | old `depth_fx.fg_alpha` | new `vhs_models.subject_depth`).
+
+| Model | Size | Time / capsule | Verdict |
+|---|---|---|---|
+| U-2-Netp (shipped) | 4.4 MB | 0.12 s | Finds the bright / salient part: Selaco = head + chest, Hades / Doom Eternal = nothing |
+| BiRefNet-lite fp16 (onnx-community/BiRefNet_lite-ONNX) | 109 MB | 10 s (fixed 1024x1024 input) | Best mask of all (Selaco whole, clean edge). Rejected on time and size |
+| Depth Anything V2 small int8 (onnx-community/depth-anything-v2-small, model_quantized) | 26 MB | 0.30 s at 350x518 | **Shipped from v3.** With `subject_depth` it gives the whole figure on most character art. fp16 variant (47 MB, 0.41 s) is no better |
+
+`subject_depth` gate: `ok` (clean character) = depth step across the outline >= .20, main blob height >= 40 %, area >= 8 %; `layer_ok` (good enough for stripes-behind) = step >= .16. Weak cases (step < .16, fall back to U-2-Netp): 100 Asian Cats, AimLab, Amnesia, Ball x Pit, Google Earth VR, Half-Life, Oblivion, Twelve Minutes: flat or logo-only art, correctly refused.
+Not tested: EfficientSAM-Ti (needs a box prompt; the depth blob could supply it if edges ever need to be sharper).

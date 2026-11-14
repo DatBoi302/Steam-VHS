@@ -310,6 +310,8 @@ class Style:
     accent: object = None    # bars / grid80 family: print colour (rgb tuple)
     invert: object = None    # bars family: accent ground instead of black
     family: str = 'auto'     # poster | budget | retro | euro | kids | auto
+    pixel_size: object = None     # pixelart family: small | medium | large (None = by seed)
+    pixel_palette: object = None  # pixelart family: art (the picture's own colours) | pico8 | c64 | gameboy (None = by seed)
     duo: object = None       # budget family: force one-colour duotone window (None=auto from art)
     read_down: bool = True   # spine text reads top->bottom (US VHS convention)
     cutout: str = None       # tape-grab notch: None = art director's choice | 'none' | 'face' (notch in the right edge of the front, tape visible) | 'spine' (arch at the bottom of the spine). never both
@@ -514,7 +516,7 @@ def dom_ground(P, tol=.13, share=.22):
 def spine_match(T, style, seed, art):
     """(drawn 50/50 match vs contrast when the style leaves it open: owner call 2026-11-01) T: float ink sheet (H,W,3) 0..1. Re-ink the spine strip in the FACE's colourway (a gradient map of its luminance through the picture's dark / mid / light), keeping the spine's own light-dark order so every label stays as legible as before"""
     mode = style.spine_match
-    if mode is None: mode = 'match' if style.family not in ('wrap', 'overprint', 'colorspine', 'atari', 'frostlabel', 'noirpanel', 'dotmatrix') and (style.family in MATCH_ALWAYS or random.Random(seed * 71 + 5).random() < .8) else 'contrast'
+    if mode is None: mode = 'match' if style.family not in ('wrap', 'overprint', 'colorspine', 'atari', 'frostlabel', 'noirpanel', 'dotmatrix', 'pixelart') and (style.family in MATCH_ALWAYS or random.Random(seed * 71 + 5).random() < .8) else 'contrast'
     if mode != 'match': return T
     x0 = CN.GEO.face_x0; F = T[:, x0 + 8:W - 8]; fm = np.ones(F.shape[:2], bool); bx = LAYOUT.get('box')                      # the colourway is the DESIGN's (frame, ground, stripes, lettering plate), not the picture's: the picture window is left out when the design around it is big enough to read (Retro's purple frame round a red picture: the spine was taking the picture's red)
     if bx is not None:
@@ -1177,7 +1179,7 @@ def apply_film(out, n, seed, k=1.):
 
 FADE_LIFT = np.array([.50, .46, .41], np.float32); FADE_WARM = np.array([.12, .03, -.34], np.float32)      # lift: pale, only mildly warm (a faded black is a warm grey, not brown); drift: a uniform warm cast on every ink
 FADE_BASE, FADE_SLOPE, FADE_KEEP = .50, .22, .50     # sun-fade field: base + a gentle slope towards the spine (no step), and how much detail (lettering, picture) shields from it
-FADE_CAP = {'noirpanel': .28, 'dotmatrix': .6}      # sun-fade scale per family: a black sleeve goes brown fast (owner 2026-11-05), the dot grid mildly
+FADE_CAP = {'noirpanel': .28, 'dotmatrix': .6, 'pixelart': .6}      # sun-fade scale per family: a black sleeve goes brown fast (owner 2026-11-05), the dot grid mildly
 
 def composite_over_film(out, lay):
     """an RGBA sticker layer (output size) laid on top of the shrink-wrap: it casts a short soft shadow on the plastic and keeps no glare of its own"""
@@ -2774,16 +2776,12 @@ def build_layered(art, m, st, pal, plan, n, seed):
 def build_cutposter(art, m, st, pal, plan, n, seed):
     """the character CUT OUT of the picture and worked into a graphic VHS cover: paper (or bold, subject-coloured) ground, a giant tape code and a stripe set in the subject's own hues behind, the subject big in front (bleeding off the bottom), a soft shadow / offset plate,
     the title (real logo, else the baked title's own pixels) in front at the top. Needs a depth map (assets.depth: the cut-out); without one it falls back to the `layered` family."""
-    fgA = FOCUS.get('fg_main') if FOCUS and FOCUS.get('art') is art else None
-    if fgA is not None:                                                                                 # is the main blob a CHARACTER (compact, whole, not a ground strip / a fragment)?
-        fr_ = float((fgA > .5).mean()); ys0, xs0 = np.nonzero(fgA > .5); touch = (int(xs0.min() <= 2) + int(ys0.min() <= 2) + int(xs0.max() >= fgA.shape[1] - 3) + int(ys0.max() >= fgA.shape[0] - 3)) if len(ys0) else 9
-        ext_ = (float(ys0.max() - ys0.min()) / fgA.shape[0]) if len(ys0) else 0.                       # a real character spans most of the picture's height: legs only (the dark upper body of CoD's soldier fell out of the mask) is a fragment
-        if not (.05 <= fr_ <= .6 and touch < 2 and FOCUS.get('fg_comp', 0) >= .3 and ext_ >= .45): fgA = None
+    fgA = _subject_gate(art)                                                                            # is the main blob a CHARACTER (compact, whole, not a ground strip / a fragment; spans most of the picture's height: legs only is a fragment)? one gate for cutposter / atari / noirpanel
     if fgA is None:                                                                                     # v3: no clean character. A family the user picked is still printed (looser cut-out, else a die-cut window of the picture); an auto draw is drawn again
         if not (st.pin or st.allowed): return _subject_redraw(art, m, st, pal, plan, n, seed)
         fgA = _loose_subject(art, 'cutposter')
     r = random.Random(seed * 73 + 9); FX0 = CN.GEO.face_x0; FW = W - FX0; ys, xs = np.nonzero(fgA > .5); bx0, by0, bx1, by1 = max(0, xs.min() - 4), max(0, ys.min() - 4), min(art.width, xs.max() + 5), min(art.height, ys.max() + 5)
-    A = np.asarray(art.convert('RGB'), np.float32) / 255; al = np.clip((fgA[by0:by1, bx0:bx1] - .12) / .75, 0, 1); sub = A[by0:by1, bx0:bx1]
+    A = np.asarray(_subject_art(art).convert('RGB'), np.float32) / 255; al = np.clip((fgA[by0:by1, bx0:bx1] - .12) / .75, 0, 1); sub = A[by0:by1, bx0:bx1]
     sm = (sub * al[..., None]).reshape(-1, 3).sum(0) / max(float(al.sum()), 1.); hh_, ss_, vv_ = cv2.cvtColor(np.uint8([[np.clip(sm * 255, 0, 255)]]), cv2.COLOR_RGB2HSV)[0, 0] / np.array([1., 255., 255.]); hue = float(hh_) * 2
     glyph = None; tb = FOCUS.get('title') or []
     tlum = float((A * (glyph[..., None] if glyph is not None else 0)).sum() / max(float(glyph.sum() * 3), 1.)) if glyph is not None else .1
@@ -2830,17 +2828,13 @@ def atari_loop(w, h, cols, wd, gap, cx, cy, r_in, k=2):
 
 def build_atari(art, m, st, pal, plan, n, seed):
     """Arc Raiders style (roadmap V2): a dark, paper-grained ground with a bundle of rainbow stripes that drops from the top, turns a rounded elbow and runs out to the edge; the character CUT OUT of the picture stands over the stripes (shadow + a thin offset keyline); the title is typeset small in the foot, the spine carries the big stacked title between two stripe stacks. Needs the subject cut-out (like cutposter), else falls back to `layered`"""
-    fgA = FOCUS.get('fg_main') if FOCUS and FOCUS.get('art') is art else None
-    if fgA is not None:
-        fr_ = float((fgA > .5).mean()); ys0, xs0 = np.nonzero(fgA > .5); touch = (int(xs0.min() <= 2) + int(ys0.min() <= 2) + int(xs0.max() >= fgA.shape[1] - 3) + int(ys0.max() >= fgA.shape[0] - 3)) if len(ys0) else 9
-        ext_ = (float(ys0.max() - ys0.min()) / fgA.shape[0]) if len(ys0) else 0.
-        if not (.05 <= fr_ <= .6 and touch < 2 and FOCUS.get('fg_comp', 0) >= .3 and ext_ >= .45): fgA = None
+    fgA = _subject_gate(art)
     if fgA is None:                                                                                     # v3: as cutposter
         if not (st.pin or st.allowed): return _subject_redraw(art, m, st, pal, plan, n, seed)
         fgA = _loose_subject(art, 'atari')
     r = random.Random(seed * 83 + 21); FX0 = CN.GEO.face_x0; FW = W - FX0; fsub, fbig = MOOD_FONTS[mood_of(m)]
     ys, xs = np.nonzero(fgA > .5); bx0, by0, bx1, by1 = max(0, xs.min() - 4), max(0, ys.min() - 4), min(art.width, xs.max() + 5), min(art.height, ys.max() + 5)
-    A = np.asarray(art.convert('RGB'), np.float32) / 255; al = np.clip((fgA[by0:by1, bx0:bx1] - .28) / .4, 0, 1); al = al * al * (3 - 2 * al); sub = A[by0:by1, bx0:bx1]                              # a firm cut (a soft depth map made Stalker's soldier see-through)
+    A = np.asarray(_subject_art(art).convert('RGB'), np.float32) / 255; al = np.clip((fgA[by0:by1, bx0:bx1] - .28) / .4, 0, 1); al = al * al * (3 - 2 * al); sub = A[by0:by1, bx0:bx1]                              # a firm cut (a soft depth map made Stalker's soldier see-through)
     h_, s_, v_ = cv2.cvtColor(np.uint8([[pal['raw_accent']]]), cv2.COLOR_RGB2HSV)[0, 0] / np.array([1., 255., 255.]); hue = float(h_) * 2
     sl_ = float((np.clip(sub, 0, 1) @ np.array([.299, .587, .114], np.float32) * al).sum() / max(float(al.sum()), 1.))                    # a dark character (Stalker's gas-mask soldier) vanishes into a near-black ground: lift the ground to a mid tone
     G = hsv_to_rgb(hue, float(np.clip(s_ * .35, .06, .22)), r.uniform(.15, .24)) if sl_ > .3 else hsv_to_rgb(hue, float(np.clip(s_ * .4, .12, .3)), r.uniform(.46, .56)); TX = (250, 244, 230)                       # a dark, only faintly tinted ground
@@ -2953,7 +2947,7 @@ def _loose_subject(art, fam):
             if nl > 1:
                 big = 1 + int(np.argmax(stt[1:, 4])); fr_ = stt[big, 4] / float(h * w)
                 if .04 <= fr_ <= .8 and stt[big, 3] >= .3 * h:
-                    note('cut-out character', 'clean character', 'rough cut-out', 'the picture has no single clear character: edges may be rough'); return (a * cv2.dilate((lab == big).astype(np.uint8), np.ones((7, 7), np.uint8))).astype(np.float32)
+                    note('cut-out character', 'clean character', 'rough cut-out', "the game's title is printed across the character in this picture, so it is cut out with it" if FOCUS.get('fg_title_on') else 'the picture has no single clear character: edges may be rough'); return (a * cv2.dilate((lab == big).astype(np.uint8), np.ones((7, 7), np.uint8))).astype(np.float32)
     mk = Image.new('L', (w, h), 0); ImageDraw.Draw(mk).rounded_rectangle([int(w * .12), int(h * .10), int(w * .88), h + 80], int(w * .22), fill=255)
     note('cut-out character', 'character', 'die-cut picture window', 'no character could be cut out of this picture'); return cv2.GaussianBlur(np.asarray(mk, np.float32) / 255, (0, 0), 1.2)
 
@@ -2964,14 +2958,27 @@ def _subject_redraw(art, m, st, pal, plan, n, seed):
     note('cover type', st.family, alt, 'no clean character could be cut out of this picture'); LAYOUT['family'] = LAYOUT['fam'] = alt; LAYOUT['own_title'] = alt in OWN_TITLE_FAMS
     return BUILDERS[alt](art, m, replace(st, family=alt), pal, plan, n, seed)
 
+def _subject_art(art):
+    """the picture the cut-out character is taken from: the art with a title that lay across the character painted out, when _subject_gate made one"""
+    c_ = FOCUS.get('art_clean') if FOCUS and FOCUS.get('art') is art else None
+    return c_ if c_ else art
+
 def _subject_gate(art):
     """the cut-out character of `art` if it is a real, whole character (same gate as cutposter / atari), else None"""
     fgA = FOCUS.get('fg_main') if FOCUS and FOCUS.get('art') is art else None
     if fgA is None: return None
     fr_ = float((fgA > .5).mean()); ys0, xs0 = np.nonzero(fgA > .5)
     if not len(ys0): return None
-    touch = int(xs0.min() <= 2) + int(ys0.min() <= 2) + int(xs0.max() >= fgA.shape[1] - 3) + int(ys0.max() >= fgA.shape[0] - 3); ext_ = float(ys0.max() - ys0.min()) / fgA.shape[0]
-    return fgA if (.05 <= fr_ <= .6 and touch < 2 and FOCUS.get('fg_comp', 0) >= .3 and ext_ >= .45) else None
+    dep_ = FOCUS.get('fg_by') == 'depth'                                                                # v3: a depth cut-out is the WHOLE figure, which on most key art runs off the bottom of the picture (and these families let it bleed off the bottom anyway): the bottom edge does not count as 'cut off', and a full figure may fill a little more of the frame
+    touch = int(xs0.min() <= 2) + int(ys0.min() <= 2) + int(xs0.max() >= fgA.shape[1] - 3) + (0 if dep_ else int(ys0.max() >= fgA.shape[0] - 3)); ext_ = float(ys0.max() - ys0.min()) / fgA.shape[0]
+    tm_ = np.zeros(fgA.shape, bool)                                                                     # v3: a baked title lying ACROSS the character (Kingdom Come, Hades) would be cut out with it and printed a second time: not a clean character
+    for b_ in FOCUS.get('title') or []: tm_[max(0, int(b_[1])):int(b_[3]), max(0, int(b_[0])):int(b_[2])] = True
+    ton_ = float(((fgA > .5) & tm_).sum()) / max(1., float((fgA > .5).sum()))
+    if ton_ > .025:                                                                                     # ... so the title is painted OUT of the character first (MI-GAN, ungated: on a cut-out figure a soft patch of cloth is far better than a second title). FOCUS['art_clean'] is what the cut-out families cut from (see _subject_art)
+        if 'art_clean' not in FOCUS: FOCUS['art_clean'] = inpaint_baked(art, FOCUS.get('title') or [], max_hole=.4, gate=False) or False
+        if FOCUS['art_clean']: ton_ = 0.
+    FOCUS['fg_title_on'] = ton_ > .025
+    return fgA if (.05 <= fr_ <= (.66 if dep_ else .6) and touch < 2 and FOCUS.get('fg_comp', 0) >= .3 and ext_ >= .45 and ton_ <= .025) else None
 
 VHS_COMBOS = ((.30, (('vhs_box', 58),)), (.14, (('fmt_vhsc', 64),)), (.12, (('hifi_vhs_stereo', 48),)), (.14, (('dolby_box', 60), ('vhs_box', 58))), (.10, (('hifi_stack_vhs', 54),)), (.08, (('fmt_hi8', 60),)), (.06, (('dolby_dd', 34), ('vhs_box', 56))), (.06, (('hifi_block', 44), ('vhs_box', 56))))      # (weight, [(glyph, width px), ...] stacked bottom-up) - the format marks the owner asked to see varied
 
@@ -2997,7 +3004,10 @@ def build_noirpanel(art, m, st, pal, plan, n, seed):
     h_, s_, v_ = cv2.cvtColor(np.uint8([[pal['raw_accent']]]), cv2.COLOR_RGB2HSV)[0, 0] / np.array([1., 255., 255.]); RED = hsv_to_rgb(float(h_) * 2, .86, .86) if (s_ > .42 and v_ > .3 and (float(h_) * 2 < 52 or float(h_) * 2 > 349)) else (206, 38, 46)                      # accent only when it is already red / orange / gold; any other hue -> the sleeve's red
     px0, px1, py0, py1 = FX0 + 34, W - 34, 128, 668; pw, ph = px1 - px0, py1 - py0
     if fgA is None:                                                                                            # no clean character: a flat, graphic picture (a poster-like key art) can still be inked whole; a busy / painterly one falls back to `layered`
-        A_ = np.clip(np.asarray(fit_window(art, pw, ph, n, seed), np.float32), 0, 1); paper = AS.mono_ink(A_, None, seed, keep=.46, outline=0); blk_ = paper < .5; ne_ = int((cv2.Canny((paper * 255).astype(np.uint8), 50, 150) > 0).sum())                                  # the ink must read as a few clear shapes: not mostly black, not a net of fine edges (a dark painterly capsule - BioShock, Cairn - turns to noise)
+        A_ = np.clip(np.asarray(fit_window(art, pw, ph, n, seed), np.float32), 0, 1)
+        if A_.shape[:2] != (ph, pw):                                                                            # fit_window may return a shorter picture (short art): cover the panel, centred (it crashed here on Doom Eternal)
+            k_ = max(ph / A_.shape[0], pw / A_.shape[1]); A_ = cv2.resize(A_, (max(pw, int(round(A_.shape[1] * k_))), max(ph, int(round(A_.shape[0] * k_)))), interpolation=cv2.INTER_CUBIC); y_ = (A_.shape[0] - ph) // 2; x_ = (A_.shape[1] - pw) // 2; A_ = np.clip(A_[y_:y_ + ph, x_:x_ + pw], 0, 1)
+        paper = AS.mono_ink(A_, None, seed, keep=.46, outline=0); blk_ = paper < .5; ne_ = int((cv2.Canny((paper * 255).astype(np.uint8), 50, 150) > 0).sum())                                  # the ink must read as a few clear shapes: not mostly black, not a net of fine edges (a dark painterly capsule - BioShock, Cairn - turns to noise)
         if not (.12 <= float(blk_.mean()) <= .5 and ne_ <= 19800):                                              # v3: a picked family is printed anyway (the whole picture inked), with a note; an auto draw is drawn again
             if not (st.pin or st.allowed): LAYOUT.pop('hero_used', None); return _subject_redraw(art, m, st, pal, plan, n, seed)
             note('cut-out character', 'character', 'whole picture inked', 'no clean character could be cut out and the picture is busy: the ink print may read as noise')
@@ -3005,7 +3015,7 @@ def build_noirpanel(art, m, st, pal, plan, n, seed):
     else:
         flat_ = False
         ys, xs = np.nonzero(fgA > .5); bx0, by0, bx1, by1 = max(0, xs.min() - 4), max(0, ys.min() - 4), min(art.width, xs.max() + 5), min(art.height, ys.max() + 5)
-        A = np.asarray(art.convert('RGB'), np.float32) / 255; al = np.clip((fgA[by0:by1, bx0:bx1] - .28) / .4, 0, 1); al = al * al * (3 - 2 * al); sub = A[by0:by1, bx0:bx1]
+        A = np.asarray(_subject_art(art).convert('RGB'), np.float32) / 255; al = np.clip((fgA[by0:by1, bx0:bx1] - .28) / .4, 0, 1); al = al * al * (3 - 2 * al); sub = A[by0:by1, bx0:bx1]
         sc = min(pw * .96 / sub.shape[1], r.uniform(1.0, 1.14) * ph / sub.shape[0]); sw_, sh_ = max(8, int(sub.shape[1] * sc)), max(8, int(sub.shape[0] * sc))
         S_rgb = cv2.resize(sub, (sw_, sh_), interpolation=cv2.INTER_CUBIC); S_a = cv2.resize(al, (sw_, sh_), interpolation=cv2.INTER_LINEAR)
         ox = int((pw - sw_) / 2 + r.uniform(-.06, .06) * pw); oy = ph - sh_ + int(r.uniform(0, .03) * ph)
@@ -3075,6 +3085,56 @@ def build_dotmatrix(art, m, st, pal, plan, n, seed):
         for g_ in reversed(marks_): yb_ -= g_.height; stamp(ink, g_.convert('RGB'), (int(SPW / 2 - g_.width / 2) - 1, yb_), 'spine glyph', g_.split()[3], panel='spine'); yb_ -= 12
     LAYOUT['box'] = (FX0 + 6, 6, W - 6, H - 6); LAYOUT['dotmatrix'] = True
     return ink
+
+def build_pixelart(art, m, st, pal, plan, n, seed):
+    """v3 (owner's idea): the whole sleeve redrawn as PIXEL ART - the picture reduced to chunky cells, snapped to a small palette with ordered dithering and dark edge pixels (art_styles.pixel_art), full bleed like `dotmatrix`.
+    The title is laid over it as chunky pixels at half the cell size so it stays legible: the real logo when there is one, else pixel lettering; a baked title is kept and redrawn at the finer grid. Spine: a dark pixel echo of the picture, crisp title and format mark on a plate.
+    Options: pixel_size (small | medium | large), pixel_palette (art = the picture's own colours | pico8 | c64 | gameboy)"""
+    import art_styles as AS
+    r = random.Random(seed * 61 + 23); FX0 = CN.GEO.face_x0; FW = W - FX0; SPW = CN.GEO.spine_w; GD = (12, 12, 15)
+    d_cell = r.choice([6, 8, 8, 10]); d_pal = r.choices(['art', 'pico8', 'c64', 'gameboy'], [.64, .16, .12, .08])[0]; d_cols = r.choice([10, 14, 18]); d_dith = r.choice([.0, .3, .3, .55]); d_grid = r.choice([0., 0., .07]); d_out = r.choice([.3, .45, .6])
+    cell = {'small': 6, 'medium': 8, 'large': 10}.get(st.pixel_size, d_cell); palette = _po(st.pixel_palette, d_pal, ('art',) + tuple(AS.PIX_PALETTES)); hc = max(2, cell // 2)
+    A = fit_window(art, FW, H, n, seed); A = np.clip(np.asarray(A, np.float32), 0, 1); has_baked = bool(FOCUS.get('title')) and not LAYOUT.get('hero_used'); lg = ASSETS.get('logo'); tl_ = None; tb_ = []
+    if not has_baked:
+        LAYOUT['own_title'] = True
+        if lg is not None:
+            k_ = min((FW - 84) / lg.width, 210. / lg.height); lw_, lh_ = max(hc, int(lg.width * k_)), max(hc, int(lg.height * k_)); th_ = lh_
+        else:
+            ls_, f_ = wrap2(m.title.upper(), 'black', FW - 96, 92, 40, 1); lhh_ = int(f_.size * 1.06); th_ = lhh_ * len(ls_)
+        ty = H - 78 - th_; top_ = obstacle_pen((FX0 + 30, ty, W - 30, ty + th_)) > .04 and obstacle_pen((FX0 + 30, 60, W - 30, 60 + th_)) < obstacle_pen((FX0 + 30, ty, W - 30, ty + th_))            # a face sits in the foot: the title goes to the head
+        if top_: ty = 60
+        g_ = np.clip((np.arange(H)[:, None] - (H - 320)) / 320., 0, 1) ** 1.2; g_ = g_[::-1] if top_ else g_; A = A * (1 - .5 * g_[..., None]); tl_ = ty
+    else:
+        LAYOUT['own_title'] = False; tb_ = win_boxes(FOCUS.get('title') or [], FW, H)
+    face, PAL = AS.pixel_art(A, cell, palette, d_cols, d_dith, d_out, d_grid)
+    if tb_:                                                                                                       # the baked title redrawn at the finer grid (half cells): pixel art too, but readable
+        fine, _ = AS.pixel_art(A, hc, palette, d_cols, 0., 0., 0., pal=PAL); tm_ = AS.title_overlay(A, tb_); tm_ = cv2.dilate((tm_ > .25).astype(np.uint8), np.ones((2 * cell + 1, 2 * cell + 1), np.uint8))
+        tm_ = cv2.resize(cv2.resize(tm_, (FW // cell, H // cell), interpolation=cv2.INTER_AREA), (FW, H), interpolation=cv2.INTER_NEAREST) > 0; face = np.where(tm_[..., None], fine, face)
+    if tl_ is not None:
+        lit = PAL[int(np.argmax(PAL @ np.array([.299, .587, .114], np.float32)))]; lit = np.clip(lit * .5 + np.array([.98, .95, .86], np.float32) * .5, 0, 1); drk = tuple(float(c_) for c_ in PAL[int(np.argmin(PAL.sum(1)))] * .35)
+        if lg is not None:
+            L4 = np.asarray(lg.convert('RGBA').resize((lw_, lh_), Image.LANCZOS), np.float32) / 255.; bx = AS.pixel_stamp(face, L4, (FW - lw_) / 2, tl_, hc, drk)
+        else:
+            T = Image.new('L', (FW, th_ + 8), 0); td = ImageDraw.Draw(T)
+            for i, l in enumerate(ls_):
+                fl, _ = fit_font('black', l, FW - 96, 92, 40, 1); spaced(td, (FW / 2, 4 + lhh_ * i + lhh_ / 2), l, fl, 255, 1, 'm')
+            ta = np.asarray(T, np.float32) / 255.; L4 = np.dstack([np.ones(ta.shape + (3,), np.float32) * lit, ta]); bx = AS.pixel_stamp(face, L4, 0, tl_ - 4, hc, drk)
+            ys_, xs_ = np.nonzero(ta > .4); bx = (int(xs_.min()), tl_, int(xs_.max()), tl_ + th_) if len(ys_) else bx
+        reg('text', (FX0 + bx[0], bx[1], FX0 + bx[2], bx[3]))
+        fi_ = Image.fromarray((np.clip(face, 0, 1) * 255).astype(np.uint8)); dd = ImageDraw.Draw(fi_); cr_, fcr = credit(m, FW - 120, 14, 10, 3); cy_ = H - 38 if tl_ > 200 else tl_ + th_ + 30
+        for dx_, dy_, c_ in ((1, 2, (8, 8, 10)), (0, 0, (236, 230, 212))): spaced(dd, (FW / 2 + dx_, cy_ + dy_), cr_, fcr, c_, 3, 'm')
+        face = np.asarray(fi_, np.float32) / 255; cw_ = swidth(cr_, fcr, 3) / 2; reg('text', (FX0 + FW / 2 - cw_, cy_ - 12, FX0 + FW / 2 + cw_, cy_ + 12))
+    strip = A[:, :SPW] if A.shape[1] >= SPW else np.zeros((H, SPW, 3), np.float32); strip = cv2.GaussianBlur(np.ascontiguousarray(strip[:, ::-1]), (0, 0), 10) * .6                       # the spine: a darker pixel echo of the picture's left edge, in the same palette
+    sp_, _ = AS.pixel_art(strip, cell, palette, d_cols, d_dith, 0., d_grid, pal=PAL)
+    ink = Image.new('RGB', (W, H), GD); paste_arr(ink, sp_, 0, 0); paste_arr(ink, face, FX0, 0); d = ImageDraw.Draw(ink); d.line([FX0 - 1, 0, FX0 - 1, H], fill=(6, 6, 8), width=2)
+    ft_, _ = fit_font('black', m.title.upper(), 600, 60, 26, 1); Lt = min(640, int(swidth(m.title.upper(), ft_, 1)) + 70); ya_, yb2_ = int(400 - Lt / 2), int(400 + Lt / 2)
+    pl_ = np.zeros((H, W), np.float32); pl_[max(ya_, 0):yb2_, 12:SPW - 12] = 1; pl_ = (pl_ > 0) * .82; ar_ = np.asarray(ink, np.float32); ar_ = ar_ * (1 - pl_[..., None]) + np.asarray(GD, np.float32) * pl_[..., None]; ink = Image.fromarray(np.clip(ar_, 0, 255).astype(np.uint8))      # a hard-edged plate (a soft one would break the pixel look)
+    vspine_text(ink, m.title.upper(), 'black', 60, 26, (250, 246, 232), 60, 400, 600, 1)
+    marks_ = [(glyph_mark(nm_, (240, 236, 224), w=wg_)) for nm_, wg_ in random.Random(seed * 41 + 3).choices(VHS_COMBOS, [c[0] for c in VHS_COMBOS])[0][1]]; marks_ = [g_ for g_ in marks_ if g_ is not None]
+    if marks_:
+        ph_ = sum(g_.height + 12 for g_ in marks_) + 8; ink.paste(Image.new('RGB', (SPW - 16, ph_), GD), (8, H - 48 - ph_)); yb_ = H - 56
+        for g_ in reversed(marks_): yb_ -= g_.height; stamp(ink, g_.convert('RGB'), (int(SPW / 2 - g_.width / 2) - 1, yb_), 'spine glyph', g_.split()[3], panel='spine'); yb_ -= 12
+    LAYOUT['box'] = (FX0 + 6, 6, W - 6, H - 6); return ink
 
 def build_grindhouse(art, m, st, pal, plan, n, seed):
     """grindhouse / exploitation xerox: one spot colour + black on cheap stock, the picture reduced to a coarse halftone, a huge slab title block, typewriter tagline, billing block, 'NOW ON VIDEO' burst"""
@@ -3220,7 +3280,7 @@ def build_gigposter(art, m, st, pal, plan, n, seed):
     LAYOUT['vhs_rect'] = (20, 748, 96, 790); d.rounded_rectangle([20, 748, 96, 790], 4, outline=paper, width=3); d.text((58, 769), 'VHS', font=font('bebas', 30), fill=paper, anchor='mm'); spaced(d, (58, 826), str(m.year or ''), font('bebas', 26), paper, 2, 'm'); spaced(d, (58, 868), 'SCREENPRINT', font('med', 10), SPOT, 2, 'm')
     return ink
 
-BUILDERS = {'grindhouse': build_grindhouse, 'poster': build_poster, 'budget': build_budget, 'retro': build_retro, 'euro': build_euro, 'kids': build_kids, 'horror': build_horror, 'obi': build_obi, 'wrap': build_wrap, 'ribbon': build_ribbon, 'bars': build_bars, 'grid80': build_grid80, 'sunset': build_sunset, 'layered': build_layered, 'cutposter': build_cutposter, 'atari': build_atari, 'frostlabel': build_frostlabel, 'noirpanel': build_noirpanel, 'dotmatrix': build_dotmatrix, 'collector': build_collector, 'rental': build_rental, 'colorspine': build_colorspine, 'noir': build_noir, 'sleeve': build_sleeve, 'paperprint': build_paperprint, 'overprint': build_overprint, 'tsrposter': build_tsrposter, 'memphis': build_memphis, 'brandblock': build_brandblock, 'arcs': build_arcs, 'gigposter': build_gigposter, 'paperback': build_paperback, 'typecard': build_typecard}
+BUILDERS = {'grindhouse': build_grindhouse, 'poster': build_poster, 'budget': build_budget, 'retro': build_retro, 'euro': build_euro, 'kids': build_kids, 'horror': build_horror, 'obi': build_obi, 'wrap': build_wrap, 'ribbon': build_ribbon, 'bars': build_bars, 'grid80': build_grid80, 'sunset': build_sunset, 'layered': build_layered, 'cutposter': build_cutposter, 'atari': build_atari, 'frostlabel': build_frostlabel, 'noirpanel': build_noirpanel, 'dotmatrix': build_dotmatrix, 'pixelart': build_pixelart, 'collector': build_collector, 'rental': build_rental, 'colorspine': build_colorspine, 'noir': build_noir, 'sleeve': build_sleeve, 'paperprint': build_paperprint, 'overprint': build_overprint, 'tsrposter': build_tsrposter, 'memphis': build_memphis, 'brandblock': build_brandblock, 'arcs': build_arcs, 'gigposter': build_gigposter, 'paperback': build_paperback, 'typecard': build_typecard}
 FAMILY_TAGS = {   # tag -> weight toward a family. score = sum(weight / (1 + .35 * rank)) over the store's tags in vote order; family wins at >= .55
     'horror': {'horror': 1, 'survival horror': 1, 'psychological horror': 1, 'zombies': .8, 'gore': .35, 'lovecraftian': .8, 'cosmic horror': .8},
     'obi': {'anime': 1, 'jrpg': .9, 'visual novel': 1, 'otome': 1, 'manga': 1, 'japanese': .6, 'dating sim': .7},
@@ -3280,17 +3340,17 @@ def cutout_geom(kind, seed, rect_only=False):
     return np.asarray(M.resize((W, H), Image.LANCZOS), np.float32) / 255, rect
 
 def notch_label(T, M, r):
-    """the cassette's paper label seen through a notch: it runs the whole TAPE length (about .17 .. .85 of the height, far longer than any notch), so inside the notch it fills the full height edge to edge and only starts / stops where the label zone ends. Vertical ruled lines, a coloured margin bar on the inner edge"""
+    """the cassette's paper label seen through a notch: it runs the whole TAPE length (about .17 .. .85 of the height, far longer than any notch), so inside the notch it fills the full height edge to edge and only starts / stops where the label zone ends. Across the tape it runs from under the sleeve to short of the outer edge. Vertical ruled lines, a coloured margin bar on its outer edge"""
     ys, xs = np.nonzero(M > .5)
     if not len(ys): return T
-    x0, y0, x1, y1 = xs.min(), ys.min(), xs.max(), ys.max(); ly0, ly1 = max(y0 - 3, .17 * H), min(y1 + 3, .85 * H); lx0 = x0 + (x1 - x0) * r.uniform(.28, .5)
-    if ly1 - ly0 < 20 or W - lx0 < 14: return T
-    pap = np.array(r.choice([(224, 218, 200), (232, 228, 214), (214, 208, 188)]), np.float32); L = np.zeros((H, W), bool); L[int(ly0):int(ly1), int(lx0):] = True
-    shade = (.93 + .07 * np.clip((xx - lx0) / max(W - lx0, 1), 0, 1)) * (1 - .05 * np.exp(-np.abs(yy - ly0) / 5.) - .05 * np.exp(-np.abs(yy - ly1) / 5.))
+    x0, y0, x1, y1 = xs.min(), ys.min(), xs.max(), ys.max(); ly0, ly1 = max(y0 - 3, .17 * H), min(y1 + 3, .85 * H); lx1 = x1 - (x1 - x0) * r.uniform(.28, .5); lx0 = x0 - 4      # v3 (owner): the label sits on the MIDDLE of the cassette, so in the notch it comes out from under the sleeve (the notch floor) and STOPS short of the tape's outer edge, leaving bare shell there. It used to start at the outer edge and stop on the way in
+    if ly1 - ly0 < 20 or lx1 - x0 < 14: return T
+    pap = np.array(r.choice([(224, 218, 200), (232, 228, 214), (214, 208, 188)]), np.float32); L = np.zeros((H, W), bool); L[int(ly0):int(ly1), max(int(lx0), 0):int(lx1)] = True
+    shade = (.93 + .07 * np.clip((lx1 - xx) / max(lx1 - x0, 1), 0, 1)) * (1 - .05 * np.exp(-np.abs(yy - ly0) / 5.) - .05 * np.exp(-np.abs(yy - ly1) / 5.))
     Lc = np.ones((H, W, 3), np.float32) * pap * shade[..., None]
-    ln = ((xx - lx0) % 13. < 1.1) & (xx > lx0 + 10); Lc = Lc * (1 - .22 * ln[..., None])                                         # ruled lines along the tape
-    if r.random() < .65:                                                                                         # coloured margin bar on the label's inner edge (red / blue / black like the real ones)
-        bc = np.array(r.choice([(196, 52, 46), (52, 84, 156), (36, 34, 34)]), np.float32); bar = (xx >= lx0) & (xx < lx0 + r.uniform(5, 9)); Lc = np.where(bar[..., None], bc * shade[..., None], Lc)
+    ln = ((lx1 - xx) % 13. < 1.1) & (xx < lx1 - 10); Lc = Lc * (1 - .22 * ln[..., None])                                         # ruled lines along the tape
+    if r.random() < .65:                                                                                         # coloured margin bar on the label's outer edge (red / blue / black like the real ones)
+        bc = np.array(r.choice([(196, 52, 46), (52, 84, 156), (36, 34, 34)]), np.float32); bar = (xx < lx1) & (xx >= lx1 - r.uniform(5, 9)); Lc = np.where(bar[..., None], bc * shade[..., None], Lc)
     return np.where(L[..., None], Lc * .92, T)
 
 CUT_SHADOW = None     # None = drawn per seed; or (amount 0..1, 'bottom' | 'top') to force it (presets / A-B)
@@ -3596,7 +3656,7 @@ def rental_sticker(n, rng, wr, yellow, box=None, avoid_right=False, band=None, b
     return rgb, al
 
 HERO_OWN_FAMS = {'typecard', 'arcs', 'bars', 'brandblock', 'gigposter', 'grid80', 'memphis', 'ribbon', 'sleeve', 'sunset', 'tsrposter', 'paperback'}      # own-title families whose picture goes through window_art / fit_window (the title-free hero replaces a capsule with a baked title)
-OWN_TITLE_FAMS = {'atari', 'noirpanel', 'dotmatrix', 'grindhouse', 'gigposter', 'paperback', 'typecard', 'retro', 'kids', 'arcs', 'horror', 'tsrposter', 'noir', 'memphis', 'brandblock', 'obi', 'euro', 'sleeve', 'budget', 'ribbon', 'sunset', 'grid80', 'bars'}          # families that always print their own typeset title (measured: Docs/guides/CONSTRAINTS-AUDIT.md)
+OWN_TITLE_FAMS = {'atari', 'noirpanel', 'dotmatrix', 'pixelart', 'grindhouse', 'gigposter', 'paperback', 'typecard', 'retro', 'kids', 'arcs', 'horror', 'tsrposter', 'noir', 'memphis', 'brandblock', 'obi', 'euro', 'sleeve', 'budget', 'ribbon', 'sunset', 'grid80', 'bars'}          # families that always print their own typeset title (measured: Docs/guides/CONSTRAINTS-AUDIT.md)
 LOGO_PRINT_FAMS = {'paperprint', 'noir', 'collector'}                      # families that print the official logo on the face
 def _safe_pool(style):
     return [f for f in TITLE_SAFE_FAMS if f in style.allowed] if style.allowed else list(TITLE_SAFE_FAMS)      # a restricted draw (a group) swaps only inside it; none left -> crop the title off instead
@@ -3641,12 +3701,18 @@ def mask_edge_ratio(rgb, a):
     b = (a > .5).astype(np.uint8); ring = cv2.dilate(b, np.ones((7, 7), np.uint8)) - cv2.erode(b, np.ones((7, 7), np.uint8)); ring[:6] = 0; ring[-6:] = 0; ring[:, :6] = 0; ring[:, -6:] = 0
     return float(gm[ring > 0].mean() / (gm.mean() + 1e-3)) if ring.sum() else 0.
 
+DEPTH_ON = os.environ.get('VHS_DEPTHMODEL', '1') != '0'      # v3: use Models/depth_anything_v2_small_q.onnx when present (VHS_DEPTHMODEL=0 = off, for A/B)
 def _find_subject(art):
     """the shipped U-2-Netp cut-out supplies the subject (no depth map ships), gated by its own quality check; the ungated mask is kept as FOCUS['fg_raw'] (see _loose_subject)"""
     if not (SUBJECT_ON and FOCUS and FOCUS.get('fg') is None and FOCUS.get('art') is art): return                  # no depth map (the dev-only depth model never ships): the shipped U-2-Netp cut-out supplies the subject, gated by its own quality check
     try:
         import vhs_models as VM; sa = VM.subject_alpha(np.asarray(art.convert('RGB')), [tuple(int(v_) for v_ in b) for b in FOCUS.get('title') or []])
         if sa is not None: FOCUS['fg_raw'] = np.asarray(sa[0], np.float32)
+        rgb_ = np.asarray(art.convert('RGB')); dm_ = VM.depth_map(rgb_) if DEPTH_ON else None                    # v3: the depth model (optional file). It sees the whole figure where the saliency model sees the bright part (Selaco: head + chest only), so when it is confident it decides; otherwise the saliency cut-out below is used as before
+        if dm_ is not None:
+            FOCUS['depth'] = dm_; sd = VM.subject_depth(rgb_, dm_, np.asarray(sa[0], np.float32) if sa is not None else None)
+            if sd is not None and sd[2]['ok']: FOCUS['fg'] = sd[0]; FOCUS['fg_main'] = sd[1]; FOCUS['fg_comp'] = max(.3, float(sd[2]['comp'])); FOCUS['fg_by'] = 'depth'; return
+            if sd is not None and sd[2]['layer_ok']: FOCUS['fg_soft'] = sd[0]; FOCUS['fg_by'] = 'depth'
         if sa is not None and sa[1].get('ok') and mask_edge_ratio(np.asarray(art.convert('RGB')), sa[0]) >= 1.75:                    # a glow / haze taken as 'subject' has a soft boundary (Tunic's fox + its yellow glow: 1.69): the outline must be as sharp as the picture's detail
             al = np.clip((sa[0] - .5) / .3, 0, 1); b8 = (al > .5).astype(np.uint8); b8 = cv2.morphologyEx(b8, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)); nl, lab, stt, _ = cv2.connectedComponentsWithStats(b8)      # glow / smoke and stray glyph bits out: keep the main blob and anything over a quarter of it
             if nl > 1:
@@ -3656,7 +3722,7 @@ def _find_subject(art):
             al = np.clip((np.asarray(sa[0], np.float32) - .6) / .25, 0, 1); b8 = cv2.morphologyEx((al > .5).astype(np.uint8), cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)); nl, lab, stt, _ = cv2.connectedComponentsWithStats(b8)
             if nl > 1:
                 big = 1 + int(np.argmax(stt[1:, 4])); keep = [k_ for k_ in range(1, nl) if stt[k_, 4] >= .25 * stt[big, 4]]; km = np.isin(lab, keep); fr_ = float(km.mean())
-                if .06 <= fr_ <= .75: FOCUS['fg_soft'] = cv2.GaussianBlur(al * cv2.dilate(km.astype(np.uint8), np.ones((5, 5), np.uint8)), (0, 0), 1.2)
+                if .06 <= fr_ <= .75 and FOCUS.get('fg_soft') is None: FOCUS['fg_soft'] = cv2.GaussianBlur(al * cv2.dilate(km.astype(np.uint8), np.ones((5, 5), np.uint8)), (0, 0), 1.2)
     except Exception: pass
 
 def preflight(capsule, meta=None, assets=None):
@@ -3675,6 +3741,12 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
     n = Noise(seed); rng = np.random.default_rng(seed); wr = style.wear
     art = unletterbox(capsule.convert('RGB')); tbx = title_boxes_art(capsule, art, assets)
     if style.depth_fx and ASSETS.get('depth') is not None:        import depth_fx as DFX; dp = ASSETS['depth'].convert('L'); y0_ = (unletterbox_box(capsule.convert('RGB')) or (0, 0))[0]; art = DFX.apply(art, dp.crop((0, y0_, dp.width, y0_ + art.height)), style.depth_fx, seed, keep=tbx)
+    elif style.depth_fx and DEPTH_ON:                                                                          # v3: no depth picture supplied: the shipped depth model makes one (when its file is present), so the depth print effects work for every game
+        try:
+            import depth_fx as DFX, vhs_models as VM; dm_ = VM.depth_map(np.asarray(art.convert('RGB')))
+            if dm_ is not None: art = DFX.apply(art, dm_, style.depth_fx, seed, keep=tbx)
+            else: note('depth effect', style.depth_fx, 'none', 'the depth model is not installed')
+        except Exception: pass
     focus_reset(capsule, art, assets, tbx)
     def _depth_fg():
         if ASSETS.get('depth') is not None:                                                                 # depth known: crops centre on the subject, not on the busiest texture
@@ -3782,7 +3854,7 @@ def _S(group, field, kind, values, families, label, hint='', labels=None, tier='
     d = dict(group=group, field=field, kind=kind, values=values, families=families, label=label, hint=hint, tier=tier)
     if labels: d['value_labels'] = labels
     d.update(kw); return d
-_LOGO_T = 'arcs atari bars brandblock cutposter dotmatrix euro frostlabel gigposter grid80 grindhouse horror layered memphis noirpanel obi overprint paperback poster retro ribbon sleeve sunset tsrposter typecard'      # MEASURED 2026-11-06 (Build/rm2/applic_sweep.py: the pixels change when the option changes); collector / noir / paperprint always print the real logo when one is supplied, budget / kids / rental / colorspine / wrap never swap
+_LOGO_T = 'arcs atari bars brandblock cutposter dotmatrix pixelart euro frostlabel gigposter grid80 grindhouse horror layered memphis noirpanel obi overprint paperback poster retro ribbon sleeve sunset tsrposter typecard'      # MEASURED 2026-11-06 (Build/rm2/applic_sweep.py: the pixels change when the option changes); collector / noir / paperprint always print the real logo when one is supplied, budget / kids / rental / colorspine / wrap never swap
 _FX_FAMS = 'arcs atari bars budget collector colorspine cutposter dotmatrix euro frostlabel gigposter grid80 horror kids layered memphis noir noirpanel obi overprint paperback paperprint poster rental retro ribbon tsrposter typecard wrap'
 STYLE_SCHEMA = [   # what a UI can offer; unset / 'auto' = random per seed. group -> field -> kind / values. families: the families a control changes ('*' = all) - measured by rendering every value on every family, not guessed. label = short UI text (print only this); hint = the longer explanation (tooltip); value_labels = friendly names for the values; tier: main | advanced
     _S('Layout', 'family', 'multi', 'families', '*', 'Cover types'),
@@ -3792,6 +3864,8 @@ STYLE_SCHEMA = [   # what a UI can offer; unset / 'auto' = random per seed. grou
     _S('Layout', 'band', 'choice', ['tape', 'bleed'], 'poster', 'Poster artwork', 'Inset above a tape band, or stretched to the full height.', labels=dict(tape='Inset', bleed='Full height')),
     _S('Layout', 'round_window', 'bool', [True, False], 'rental', 'Rounded picture window'),
     _S('Layout', 'motif', 'choice', ['numeral', 'fan', 'ring'], 'sleeve', 'Sleeve motif', labels=dict(numeral='Big number', fan='Fan', ring='Ring')),
+    _S('Layout', 'pixel_size', 'choice', ['small', 'medium', 'large'], 'pixelart', 'Pixel size', 'How coarse the pixels of the Pixel Art cover are.', labels=dict(small='Small', medium='Medium', large='Large')),
+    _S('Layout', 'pixel_palette', 'choice', ['art', 'pico8', 'c64', 'gameboy'], 'pixelart', 'Pixel palette', "The colours the picture is reduced to: its own, or a fixed palette of an old machine.", labels=dict(art="Picture's own colours", pico8='16-colour console', c64='Home computer', gameboy='Green handheld')),
     _S('Layout', 'frame', 'choice', ['black', 'cream'], 'atari cutposter dotmatrix frostlabel layered noirpanel poster', 'Border colour', 'The sleeve border / paper edge.', labels=dict(black='Black', cream='Cream')),
     _S('Layout', 'frame_style', 'choice', ['gold', 'double', 'rounded', 'ornate', 'none'], 'collector', 'Picture frame', 'The frame drawn round the key art on the front.', labels=dict(gold='Gold line', double='Double line', rounded='Rounded', ornate='Ornate', none='No frame')),
     _S('Layout', 'wrap_mode', 'choice', ['overlay', 'extend'], 'wrap', 'Picture across the spine', 'Overlay: the picture runs under frosted lettering. Extend: the picture is stretched across the spine.', labels=dict(overlay='Overlay', extend='Extend')),
@@ -3828,7 +3902,7 @@ _REQ = {      # MEASURED (Build/rm2/dep_sweep.py): a control that does nothing u
 for _c in STYLE_SCHEMA: _c.update(_REQ.get(_c['field'], {}))
 
 FAMILY_WEIGHTS = {'collector': .16, 'rental': .05, 'colorspine': .06, 'noir': .05, 'sleeve': .04, 'paperprint': .09, 'overprint': 0.14, 'tsrposter': .04, 'memphis': .03, 'brandblock': .03, 'arcs': .03, 'gigposter': .07, 'paperback': 0.04, 'typecard': 0.03, 'poster': .10, 'wrap': 0.2, 'ribbon': 0.07, 'bars': 0.05, 'grid80': 0.06, 'sunset': .08, 'budget': 0.05,
-                  'retro': .06, 'euro': .03, 'kids': .03, 'horror': .04, 'grindhouse': .04, 'obi': .04, 'layered': 0.22, 'cutposter': .10, 'atari': .05, 'frostlabel': .05, 'noirpanel': .05, 'dotmatrix': .05}      # owner 2026-11-05: 'sold on both' - drawn at the same weight as atari / frostlabel (noirpanel falls back to layered when the capsule has no clean character)      # 2026-11-03: the owner asked for more of the game's own artwork: low-picture families (ribbon .49, budget, bars, grid80) down, full-art ones (layered, wrap, overprint) up; session 4: the owner's focus = full-artwork covers (wrap, layered, overprint, collector, full-bleed ribbon/grid80/sunset); small inlaid pictures down
+                  'retro': .06, 'euro': .03, 'kids': .03, 'horror': .04, 'grindhouse': .04, 'obi': .04, 'layered': 0.22, 'cutposter': .10, 'atari': .05, 'frostlabel': .05, 'noirpanel': .05, 'dotmatrix': .05, 'pixelart': .05}      # owner 2026-11-05: 'sold on both' - drawn at the same weight as atari / frostlabel (noirpanel falls back to layered when the capsule has no clean character)      # 2026-11-03: the owner asked for more of the game's own artwork: low-picture families (ribbon .49, budget, bars, grid80) down, full-art ones (layered, wrap, overprint) up; session 4: the owner's focus = full-artwork covers (wrap, layered, overprint, collector, full-bleed ribbon/grid80/sunset); small inlaid pictures down
 FAMILY_WEIGHTS = {f_: round(w_ ** .5, 3) for f_, w_ in FAMILY_WEIGHTS.items()}      # v3 (owner, 2026-11-13: 'the art director picks certain families FAR more often than others'): the spread is square-rooted. Measured on 1,200 draws: the most common family went from 11.8 % (about 20 % counting the old silent fallbacks to layered) to 7 %, the rarest from 0.3 % to 0.6 %; an even draw would be 3 %. The full-art lean the owner asked for earlier is kept, only gentler
 GRIM_TAGS = {'souls-like', 'soulslike', 'dark fantasy', 'horror', 'survival horror', 'psychological horror', 'gore', 'post-apocalyptic', 'war', 'military', 'zombies', 'dark', 'grimdark', 'blood', 'cyberpunk', 'noir'}
 PLAYFUL_F = {'kids': .2, 'memphis': .3, 'brandblock': .3, 'bars': .35, 'grid80': .5, 'sunset': .45, 'retro': .5, 'tsrposter': .5, 'obi': .75}      # loud / cheerful families: wrong tone for a grim dark game (the owner: bright yellow bars on Elden Ring)
@@ -3926,7 +4000,7 @@ def nice_title(stem):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('inputs', nargs='+'); ap.add_argument('-o', '--out', default='vhs_out')
     ap.add_argument('--seed', type=int, default=1); ap.add_argument('--title'); ap.add_argument('--dev', default='Studio Name'); ap.add_argument('--year', default='2026')
-    ap.add_argument('--tags', default='Action,Adventure'); ap.add_argument('--badge', default=''); ap.add_argument('--slogan', default=''); ap.add_argument('--mirror', choices=['on', 'off']); ap.add_argument('--layout', choices=['frame', 'full']); ap.add_argument('--rating', default=''); ap.add_argument('--emblem', default=''); ap.add_argument('--family', default='auto', choices=['auto', 'typecard', 'paperback', 'poster', 'budget', 'retro', 'euro', 'kids', 'horror', 'grindhouse', 'obi', 'wrap', 'ribbon', 'bars', 'grid80', 'sunset', 'collector', 'rental', 'colorspine', 'noir', 'sleeve', 'paperprint', 'overprint', 'tsrposter', 'memphis', 'brandblock', 'arcs', 'layered', 'cutposter', 'atari', 'frostlabel', 'noirpanel', 'dotmatrix']); ap.add_argument('--duo', choices=['on', 'off']); ap.add_argument('--wear', type=float, default=1.3, help='0.5 light .. 2.5 wrecked')
+    ap.add_argument('--tags', default='Action,Adventure'); ap.add_argument('--badge', default=''); ap.add_argument('--slogan', default=''); ap.add_argument('--mirror', choices=['on', 'off']); ap.add_argument('--layout', choices=['frame', 'full']); ap.add_argument('--rating', default=''); ap.add_argument('--emblem', default=''); ap.add_argument('--family', default='auto', choices=['auto', 'typecard', 'paperback', 'poster', 'budget', 'retro', 'euro', 'kids', 'horror', 'grindhouse', 'obi', 'wrap', 'ribbon', 'bars', 'grid80', 'sunset', 'collector', 'rental', 'colorspine', 'noir', 'sleeve', 'paperprint', 'overprint', 'tsrposter', 'memphis', 'brandblock', 'arcs', 'layered', 'cutposter', 'atari', 'frostlabel', 'noirpanel', 'dotmatrix', 'pixelart']); ap.add_argument('--duo', choices=['on', 'off']); ap.add_argument('--wear', type=float, default=1.3, help='0.5 light .. 2.5 wrecked')
     ap.add_argument('--profile', default='rental', choices=list(PROFILES)); ap.add_argument('--labels', default='', help='comma list: rental,burst,new,rating,emblem')
     ap.add_argument('--frame', default='black', choices=['black', 'cream']); ap.add_argument('--spine', default='auto', choices=['auto', 'classic', 'mono', 'tint', 'bone', 'stripe'])
     ap.add_argument('--band', default='auto', choices=['auto', 'tape', 'bleed']); ap.add_argument('--sheet', action='store_true'); ap.add_argument('--board', action='store_true', help='thick card stock (box sets)'); ap.add_argument('--tear', choices=['on', 'off'])

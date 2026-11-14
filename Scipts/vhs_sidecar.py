@@ -78,7 +78,7 @@ def run_job(job):
         st = to_style(v.art_direct(cap, meta, seed, assets, pool_ or None), job.get('style')); img = v.render(cap, meta, seed, st, assets)
         lu_ = v.LAYOUT.get('logo_used') or []; fin_ = v.LAYOUT.get('family') or st.family; used = dict(given={k: bool(ap_.get(k)) for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo', 'depth')}, family=fin_, family_requested=st.family, family_swapped=fin_ != st.family,
                     logo='not supplied' if logo is None else ('real' if lu_ else 'typeset'), logo_panels=sorted(set(lu_)), hero='not supplied' if hero is None else 'not chosen' if st.art_source != 'hero' else ('real' if v.LAYOUT.get('hero_used') else 'capsule'), emblem=v.LAYOUT.get('emblem_kind'),
-                    fallbacks=[dict(n_) for n_ in v.NOTES], assets_present=sorted(k for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo') if ap_.get(k)))
+                    fallbacks=[dict(n_) for n_ in v.NOTES], subject=(v.FOCUS.get('fg_by') or 'saliency') if v.FOCUS.get('fg') is not None else ('partial' if v.FOCUS.get('fg_soft') is not None else 'none'), assets_present=sorted(k for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo') if ap_.get(k)))
         out = job['out']; os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); img.save(out, compress_level=3)                  # same pixels / size as the default level 6, ~25% faster
         return dict(id=jid, ok=True, out=out, ms=int((time.time() - t0) * 1000), style=style_json(st), used=used, lint=[dict(f) for f in v.LINT])
     except Exception as e:
@@ -106,7 +106,8 @@ def for_job(job):
         if facts.get('grim', 0) >= .45 and min(1., facts['grim'] * 1.35) >= th: fam[f] = 'Dark, muted artwork: this bright cover type is not drawn automatically (it still prints when you pick it).'
     if facts.get('short_art'): fam['poster'] = 'Wide, letterboxed picture: not drawn automatically (it leaves an empty block under the picture).'
     data = {k: bool(getattr(meta, fs[0], None)) for k, fs in META_FIELDS.items()}
-    return dict(controls=ctl, families=fam, facts=dict(facts, assets=have, data=data))
+    import vhs_models as VM
+    return dict(controls=ctl, families=fam, facts=dict(facts, assets=have, data=data, models=dict(depth=bool(VM.available(VM.DEPTH)), cutout=bool(VM.available(VM.U2NETP)))))
 
 def expand_variants(job):
     """job.variants = N -> N jobs with seeds seed, seed+1 ... (outputs out_v1.png ...): what the plugin's gallery ('show me 12') uses"""

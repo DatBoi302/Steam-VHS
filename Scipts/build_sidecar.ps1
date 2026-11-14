@@ -7,7 +7,7 @@ python -m PyInstaller --noconfirm --clean --onedir --name vhs_sidecar --distpath
   Scipts\vhs_sidecar.py
 Copy-Item -Recurse -Force Resources\fonts Build\vhs_sidecar\fonts
 New-Item -ItemType Directory -Force Build/vhs_sidecar/Models | Out-Null
-Copy-Item -Force Models/face_detection_yunet_2023mar.onnx, Models/text_det_ppocrv4.onnx, Models/migan_pipeline_v2.onnx, Models/u2netp.onnx Build/vhs_sidecar/Models/      # YuNet faces (0.23 MB) + PP-OCR text detector (4.7 MB, OpenCV dnn): crops / stickers avoid faces and baked titles. Depth models stay dev-time.
+Copy-Item -Force Models/face_detection_yunet_2023mar.onnx, Models/text_det_ppocrv4.onnx, Models/migan_pipeline_v2.onnx, Models/u2netp.onnx, Models/depth_anything_v2_small_q.onnx Build/vhs_sidecar/Models/      # YuNet faces (0.23 MB) + PP-OCR text detector (4.7 MB, OpenCV dnn): crops / stickers avoid faces and baked titles. Depth models stay dev-time.
 New-Item -ItemType Directory -Force Build/vhs_sidecar/assets | Out-Null
 Copy-Item -Force Assets/steam_mark.png Build/vhs_sidecar/assets/
 Copy-Item -Recurse -Force Assets/glyphs Build/vhs_sidecar/assets/glyphs      # the pooled logos (Steam, VHS, Hi-Fi, Dolby, format marks): without them the frozen engine silently falls back and no longer matches the Python output
