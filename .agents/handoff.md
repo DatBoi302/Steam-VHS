@@ -19,10 +19,13 @@ Engine v3: fix the control logic the owner and the plugin agent complained about
 - Preview cards and the Delivery bundle are still v2.
 
 ## Next
-1. Freeze: `pwsh Scipts/build_sidecar.ps1`, `python Scipts/exe_parity.py`, `python Scipts/make_delivery.py`; install into the plugin; test live.
+The owner does not want the exe rebuilt until the engine is right: keep working in source.
+1. Cut-out model: U-2-Netp is the limit (Selaco: head + chest only). Candidates need the owner's OK to download; test on the 50 reference capsules + `Docs/Reviews/v3-round2/selaco-cutout-mask.jpg`. GrabCut refinement was tried and leaks: do not repeat.
 2. Control model (v3-ToDo section 11): Spine and Picture-size merges keep every existing look; labels + effect sentences; `preview_case` chosen with the owner.
-3. Pin stability in the other builders (draw first, override after: see `build_collector`).
-4. Crop service + metric; Arcs / Grid80 rework; Pixel Art prototype; cut-out quality.
+3. Crop service + metric; Arcs window shape; Pixel Art prototype.
+4. Only then: freeze (`pwsh Scipts/build_sidecar.ps1`, `python Scipts/exe_parity.py`, `python Scipts/make_delivery.py`), install, test live.
+
+Round 2 (done): `layered` uses `FOCUS['fg_soft']` and prints the logo on a title-free capsule; `_po()` pin stability in all builders; Grid80 inks + bigger picture; Arcs grounds + title.
 
 ## Key files
 - `Scipts/vhs_engine.py`: `render`, `art_direct`, `build_collector`, `front_art`, `_loose_subject`, `_subject_redraw`, `preflight`, `note` / `NOTES`, `title_free`, `STYLE_SCHEMA`.
