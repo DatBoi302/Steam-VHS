@@ -20,12 +20,12 @@ GROUPS = [
     dict(id='graphic-80s', label='Graphic 80s', desc='Flat colour, stripes and geometry: the generic VHS template look.', families=['arcs', 'bars', 'sunset', 'ribbon', 'memphis', 'kids', 'brandblock']),
     dict(id='paper-and-print', label='Paper & Print', desc='Typographic, editorial, printed-matter.', families=['paperback', 'typecard', 'gigposter', 'euro', 'obi', 'sleeve']),
     dict(id='pulp-and-dark', label='Pulp & Dark', desc='Grit, ink, horror and exploitation.', families=['grindhouse', 'horror', 'noir', 'noirpanel', 'budget']),
-    dict(id='screen-and-tech', label='Screen & Tech', desc='Synthwave, LED dots, arcade and Atari-logo looks.', families=['dotmatrix', 'retro', 'grid80', 'atari']),
+    dict(id='screen-and-tech', label='Screen & Tech', desc='Synthwave, LED dots, pixel art, arcade and Atari-logo looks.', families=['dotmatrix', 'pixelart', 'retro', 'grid80', 'atari']),
 ]
 FAMILY_LABELS = dict(collector='Collector', rental='Rental', poster='Poster', wrap='Wrap', colorspine='Colour Spine', overprint='Overprint', tsrposter='TSR Poster', cutposter='Cut-out Poster', layered='Layered',
                      paperprint='Paper Print', frostlabel='Frost Label', arcs='Arcs', bars='Bars', sunset='Sunset', ribbon='Ribbon', memphis='Memphis', kids='Kids', brandblock='Brand Block', paperback='Paperback',
                      typecard='Type Card', gigposter='Gig Poster', euro='Euro', obi='Obi', sleeve='Sleeve', grindhouse='Grindhouse', horror='Horror', noir='Noir', noirpanel='Noir Panel', budget='Budget',
-                     dotmatrix='Dot Matrix', retro='Retro', grid80='Grid 80', atari='Atari')
+                     dotmatrix='Dot Matrix', pixelart='Pixel Art', retro='Retro', grid80='Grid 80', atari='Atari')
 
 def family_group(fam):
     for g in GROUPS:

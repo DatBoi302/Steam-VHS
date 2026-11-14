@@ -488,7 +488,22 @@ Plugin (Game Page Enhancer): sends `art_source: "hero"` when the user picks a he
 | Grid80 | Sleeve colour: v2 was yellow on almost every picture (`one_colour_ink`). Now one of eight period inks, at least 60 degrees of hue from the picture. The inset picture is larger (340x468, was 322x430) |
 | Arcs | Eight grounds (warm cream, deep navy, clay, art tint x2 added; the two pale greys stay), heavy title (was a thin 48 px line), wider rainbow rule, slightly taller window. The window shapes are unchanged: a fan-shaped reveal is still an open design question for the owner |
 
-**Not done yet** (next rounds): a better cut-out model (needs the owner's OK to download candidates: BiRefNet-lite fp16 114 MB, EfficientSAM-Ti int8 20 MB + a box prompt, or shipping Depth Anything V2 small int8 27 MB); the merged control model (section 11: Spine, Picture size, labels + effect sentences, `preview_case`); crop service and metric (section 8); Arcs window shape; Pixel Art; other formats; freezing the 3.0.0 exe, Delivery refresh, and the plugin's settings panel reading `for_job`.
+### Round 3 (2026-11-14), sheets in `Docs/Reviews/v3-round3/`
+
+Owner priorities for this round: cut-out model, depth + layering, the tape label in the notch, Pixel Art, flags / assets.
+
+| Item | What changed |
+|---|---|
+| Cut-out model | Tested on Selaco + 50 reference capsules (`masks-capsule-u2netp-olddepth-newdepth-*.jpg`). **BiRefNet-lite fp16 (109 MB)**: the best mask, but 10 s per capsule on 4 CPU threads: rejected. **Depth Anything V2 small int8 (26 MB, 0.3 s)**: finds the WHOLE figure where U-2-Netp found a part or nothing (Selaco, Hades, Doom Eternal, Kingdom Come, Mad Max, MGS2, Stalker 2, Portal 2). Now a shipped, optional model: `Models/depth_anything_v2_small_q.onnx` (`build_sidecar.ps1` copies it; without the file the engine behaves as before) |
+| Subject from depth | `vhs_models.depth_map` + `subject_depth`: per-row background depth (floors ramp, figures step), blob score (area x how far in front x centred x saliency), edge snapped to the picture with a guided filter. Confidence = the depth step across the outline. `_find_subject` uses it first (`FOCUS['fg_by'] = 'depth'`), U-2-Netp second. `VHS_DEPTHMODEL=0` turns it off |
+| Layering | `layered`, `cutposter`, `atari`, `noirpanel` all read the new mask. Selaco: the stripes pass behind the whole figure. One character gate (`_subject_gate`) for the three cut-out families; a depth figure may run off the bottom edge |
+| Title across the character | A baked title lying over the figure (Kingdom Come, Hades, Mad Max) is cut out with it: now reported as a fallback note instead of silently printing the title twice; an auto draw is drawn again |
+| Depth print effects | `style.depth_fx` no longer needs a supplied depth picture: the model makes one |
+| Tape label in the notch | `notch_label`: the paper label now comes out from under the sleeve and stops short of the tape's outer edge (it used to start at the outer edge). `tape-label-after.jpg` |
+| Pixel Art (new family `pixelart`, 34 families) | `art_styles.pixel_art`: textures flattened, one colour per cell, dark edge pixels, small palette (the picture's own, or pico8 / c64 / gameboy) with ordered Bayer dither, nearest upscale. Title laid over at half-cell pixels (real logo or pixel lettering). Controls: `pixel_size`, `pixel_palette`. First look: `pixelart-first-look.jpg`; needs the owner's review |
+| Noir Panel crash | The whole-picture ink path crashed when the picture window came back shorter than the panel (Doom Eternal): fixed |
+
+**Not done yet** (next rounds): the merged control model (section 11: Spine, Picture size, labels + effect sentences, `preview_case`); crop service and metric (section 8); Arcs window shape; Pixel Art; other formats; freezing the 3.0.0 exe, Delivery refresh, and the plugin's settings panel reading `for_job`.
 
 ---
 

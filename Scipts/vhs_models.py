@@ -21,7 +21,7 @@ import os, sys, threading, time, json, hashlib
 import numpy as np, cv2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MIGAN = 'migan_pipeline_v2.onnx'; U2NETP = 'u2netp.onnx'
+MIGAN = 'migan_pipeline_v2.onnx'; U2NETP = 'u2netp.onnx'; DEPTH = 'depth_anything_v2_small_q.onnx'      # DEPTH (v3, optional, 26 MB): Depth Anything V2 Small int8. When the file is absent everything depth-based is skipped and the U-2-Netp cut-out is used alone
 GATE_VER = 'g4'
 
 # ---- inpaint gate (tuned on the 24 corpus capsules, see Docs/research/MODEL-RESULTS.md section 4)
@@ -344,4 +344,68 @@ def subject_alpha(rgb, title_boxes=None, pad=3, cache=True):
         a8 = np.rint(_shape_alpha(a) * 255).astype(np.uint8); al = a8.astype(np.float32) / 255.; q = _subject_stats(al)      # 8-bit quantised so cached == fresh
         if key: _cput(key, alpha=a8, q=np.array(json.dumps(q)))
         return al, q
+    except Exception: return None
+
+# ------------------------------------------------------------------ depth (v3)
+def depth_map(rgb, cache=True):
+    """Depth Anything V2 Small (int8): relative depth of the picture, float32 HxW 0..1, NEAR = 1. None when onnxruntime / the model is missing. ~0.3 s for a capsule on 4 threads, cached.
+    Input 350x518 (multiples of the 14 px patch, capsule aspect), ImageNet mean/std."""
+    try:
+        if not _is_rgb(rgb) or not available(DEPTH): return None
+        key = _key(rgb, 'depth1', os.path.getsize(_find(DEPTH))) if cache else None; z = _cget(key) if key else None
+        if z is not None and 'd' in z: return z['d'].astype(np.float32) / 255.
+        h, w = rgb.shape[:2]; tw, th = (350, 518) if h >= w else (518, 350)
+        x = cv2.resize(rgb, (tw, th), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.
+        x = np.ascontiguousarray(((x - np.array([.485, .456, .406], np.float32)) / np.array([.229, .224, .225], np.float32)).transpose(2, 0, 1)[None], np.float32)
+        with _lock:
+            s = _session(DEPTH)
+            if s is None: return None
+            o = s.run(None, {s.get_inputs()[0].name: x})[0].astype(np.float32)
+        o = o.reshape(o.shape[-2], o.shape[-1]); o = (o - o.min()) / (o.max() - o.min() + 1e-6)
+        d8 = np.rint(np.clip(cv2.resize(o, (w, h), interpolation=cv2.INTER_LINEAR), 0, 1) * 255).astype(np.uint8)                      # 8-bit so cached == fresh
+        if key: _cput(key, d=d8)
+        return d8.astype(np.float32) / 255.
+    except Exception: return None
+
+def _guided(I, p, r=5, eps=1.5e-3):
+    """grey-guide guided filter: the soft mask takes the picture's own edges (the depth map is only 350 px wide)"""
+    k = (2 * r + 1, 2 * r + 1); mI = cv2.blur(I, k); mp = cv2.blur(p, k); a = (cv2.blur(I * p, k) - mI * mp) / (cv2.blur(I * I, k) - mI * mI + eps); b = mp - a * mI
+    return np.clip(cv2.blur(a, k) * I + cv2.blur(b, k), 0, 1)
+
+def subject_depth(rgb, d, sal=None):
+    """What stands in FRONT in the picture, from the depth map (+ the U-2-Netp saliency `sal` as a hint when given). -> (alpha, main-blob alpha, quality) or None.
+    Each row's background depth = a low percentile of the row, allowed to rise only as fast as a floor does (a figure appears abruptly, a floor ramps); `rel` = depth above that background.
+    Blobs of rel over the threshold are scored (area x how far in front x centred x salient; a low wide strip along the bottom = floor) and the best ones kept; the edge is snapped to the picture with a guided filter.
+    quality: area, step (depth jump across the outline = the confidence), h / w (main blob extent, share of the picture), comp, sal, ok (a clean character: step >= .20, h >= .40), layer_ok (good enough to say what is in front of a stripe: step >= .16).
+    Measured on 51 reference capsules (Docs/research/MODEL-RESULTS.md, v3 section): the whole figure on Selaco, Hades, Doom Eternal, Kingdom Come, Mad Max, MGS2 ... where U-2-Netp found a part or nothing."""
+    try:
+        h, w = d.shape; d = cv2.GaussianBlur(d.astype(np.float32), (0, 0), 1.5)
+        bg = np.percentile(d, 12, axis=1).astype(np.float32); bg = cv2.GaussianBlur(bg[:, None], (0, 0), sigmaX=.1, sigmaY=8)[:, 0]; smax = 1.6 / h
+        for y in range(1, h): bg[y] = min(bg[y], bg[y - 1] + smax)
+        rel = d - bg[:, None]; t = max(.10, .30 * float(np.percentile(rel, 99)))
+        b = (rel > t).astype(np.uint8); b = cv2.morphologyEx(b, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)); b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, np.ones((11, 11), np.uint8))
+        n, lab, st, _ = cv2.connectedComponentsWithStats(b); sc = {}
+        for k in range(1, n):
+            x, y, bw, bh, ar = st[k]
+            if ar < .012 * w * h: continue
+            m = lab == k; cx, cy = (x + bw / 2) / w, (y + bh / 2) / h; c = np.exp(-(((cx - .5) / .55) ** 2 + ((cy - .55) / .6) ** 2))
+            flat = (y + bh >= h - 4) and bw >= .85 * w and bh < .28 * h
+            sc[k] = ar * float(rel[m].mean()) * c * (.4 + (float(sal[m].mean()) if sal is not None else .5)) * (.05 if flat else 1)
+        if not sc: return None
+        best = max(sc.values()); keep = [k for k, v in sc.items() if v >= .3 * best]; m = np.isin(lab, keep); fr = float(m.mean())
+        if fr < .035 or fr > .72: return None
+        top = max(sc, key=sc.get); mt = lab == top; yb = h                                                    # the ground the figure stands on comes with it (BioShock, Skate): rows at the bottom where the mask runs edge to edge are floor, not figure. Trimmed when that is a strip (<= 30 % of the height), kept when the picture is simply full of subject
+        while yb > 0 and m[yb - 1, :3].any() and m[yb - 1, -3:].any(): yb -= 1
+        if 0 < h - yb <= .30 * h and m[:yb].mean() * yb / h >= .05:
+            m = m.copy(); m[yb:] = False; mt = mt & m; n2, lab2, st2, _ = cv2.connectedComponentsWithStats(mt.astype(np.uint8))
+            if n2 > 1: k2 = 1 + int(np.argmax(st2[1:, 4])); mt = lab2 == k2; m = m & (cv2.dilate(mt.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) | (m & ~(lab == top))
+            fr = float(m.mean())
+        ys_, xs_ = np.nonzero(mt); x, y, bw, bh, ar = int(xs_.min()), int(ys_.min()), int(xs_.max() - xs_.min() + 1), int(ys_.max() - ys_.min() + 1), int(mt.sum()); m8 = m.astype(np.uint8); kr = np.ones((13, 13), np.uint8); inner = (m8 - cv2.erode(m8, kr)) > 0; outer = (cv2.dilate(m8, kr) - m8) > 0
+        step = float(np.median(d[inner]) - np.median(d[outer])) if inner.any() and outer.any() else 0.
+        g = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255.
+        al = _guided(g, cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)); al = np.clip((al - .35) / .3, 0, 1) * cv2.dilate(m8, np.ones((9, 9), np.uint8))
+        main = np.clip(al * cv2.dilate(mt.astype(np.uint8), np.ones((9, 9), np.uint8)), 0, 1)
+        q = dict(area=round(fr, 3), step=round(step, 3), h=round(bh / h, 3), w=round(bw / w, 3), comp=round(float(ar) / max(1, bw * bh), 3), sal=round(float(sal[mt].mean()), 3) if sal is not None else None)
+        q['ok'] = bool(step >= .20 and q['h'] >= .40 and fr >= .08); q['layer_ok'] = bool(step >= .16)
+        return al.astype(np.float32), main.astype(np.float32), q
     except Exception: return None

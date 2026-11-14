@@ -55,3 +55,51 @@ def title_overlay(A, boxes, pad=7):
     m = np.clip((d - .06) / .12, 0, 1); box = np.zeros((h, w), np.float32)
     for x0, y0, x1, y1 in boxes: box[max(int(y0) - pad, 0):min(int(y1) + pad, h), max(int(x0) - pad, 0):min(int(x1) + pad, w)] = 1
     m = m * box; m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); m = cv2.dilate(m, np.ones((3, 3), np.uint8)); return np.clip(cv2.GaussianBlur(m, (0, 0), .9) * 1.15, 0, 1)
+
+# ---------------------------------------------------------------- pixel art (v3, the `pixelart` family)
+PIX_PALETTES = {      # fixed 8 / 16-bit era palettes; 'art' (not listed) = the picture's own colours, median-cut
+    'pico8': [(0, 0, 0), (29, 43, 83), (126, 37, 83), (0, 135, 81), (171, 82, 54), (95, 87, 79), (194, 195, 199), (255, 241, 232), (255, 0, 77), (255, 163, 0), (255, 236, 39), (0, 228, 54), (41, 173, 255), (131, 118, 156), (255, 119, 168), (255, 204, 170)],
+    'c64': [(0, 0, 0), (255, 255, 255), (136, 57, 50), (103, 182, 189), (139, 63, 150), (85, 160, 73), (64, 49, 141), (191, 206, 114), (139, 84, 41), (87, 66, 0), (184, 105, 98), (80, 80, 80), (120, 120, 120), (148, 224, 137), (120, 105, 196), (159, 159, 159)],
+    'gameboy': [(15, 56, 15), (48, 98, 48), (139, 172, 15), (155, 188, 15)],
+}
+_BAYER4 = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], np.float32) + .5) / 16. - .5
+
+def pixel_art(A, cell=6, palette='art', colors=24, dither=.5, outline=.45, grid=0., pal=None):
+    """The picture redrawn as pixel art. Not a plain mosaic: (1) textures are flattened first (bilateral) so each cell is a clean colour, (2) the picture is reduced to one colour per cell (area mean), saturation and contrast lifted a little,
+    (3) cells on a strong edge are darkened (the dark 'ink line' pixel artists draw round shapes), (4) every cell is snapped to a SMALL palette (the picture's own median-cut colours, or a fixed period palette) with ordered 4x4 Bayer dithering, which turns gradients into the
+    classic checker patterns instead of bands, (5) hard nearest-neighbour upscale; `grid` > 0 darkens each cell's right / bottom line a little (the LCD look).
+    A float (h,w,3) 0..1 -> (float (h,w,3), palette float (k,3)). `pal` = reuse a palette from an earlier call (spine, title patch) so the whole sleeve shares one."""
+    from PIL import Image
+    A = np.clip(A, 0, 1).astype(np.float32); h, w = A.shape[:2]; gh, gw = -(-h // cell), -(-w // cell)
+    P = cv2.copyMakeBorder(A, 0, gh * cell - h, 0, gw * cell - w, cv2.BORDER_REPLICATE); P = cv2.bilateralFilter(P, 7, .16, 5)
+    S = cv2.resize(P, (gw, gh), interpolation=cv2.INTER_AREA); hsv = cv2.cvtColor(S, cv2.COLOR_RGB2HSV); hsv[..., 1] = np.clip(hsv[..., 1] * 1.25, 0, 1); hsv[..., 2] = np.clip((hsv[..., 2] - .5) * 1.18 + .5, 0, 1); S = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
+    if outline > 0:
+        g = S @ np.array([.299, .587, .114], np.float32); e = np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3)) / 4.; e = np.clip((e - .11) / .12, 0, 1)
+        nb = cv2.erode(g, np.ones((3, 3), np.uint8)); e = e * (g <= nb + .04)                                # only the DARK side of an edge is inked, one cell wide
+        S = S * (1 - outline * e[..., None])
+    if pal is None:
+        if palette in PIX_PALETTES: pal = np.asarray(PIX_PALETTES[palette], np.float32) / 255.
+        else:
+            q = Image.fromarray((S * 255).astype(np.uint8)).quantize(colors=int(colors), method=Image.MEDIANCUT, dither=Image.Dither.NONE); pp = np.asarray(q.getpalette()[:int(colors) * 3], np.float32).reshape(-1, 3) / 255.
+            used = np.unique(np.asarray(q)); pal = pp[used[used < len(pp)]]
+    pal = np.asarray(pal, np.float32); k = len(pal)
+    if k > 1:
+        dd = np.sqrt(((pal[:, None] - pal[None]) ** 2).sum(2)); np.fill_diagonal(dd, 9.); spread = float(np.median(dd.min(1)))            # typical distance between neighbouring palette colours: the dither amplitude follows it
+        th = np.tile(_BAYER4, (gh // 4 + 1, gw // 4 + 1))[:gh, :gw]; S = np.clip(S + dither * 1.1 * min(spread, .13) * th[..., None], 0, 1)
+    wgt = np.array([.9, 1.2, .7], np.float32); d2 = (((S[:, :, None, :] - pal[None, None]) * wgt) ** 2).sum(3); idx = d2.argmin(2); Q = pal[idx]
+    out = np.repeat(np.repeat(Q, cell, 0), cell, 1)
+    if grid > 0 and cell >= 4: gm = np.ones((cell, cell), np.float32); gm[-1, :] = 1 - grid; gm[:, -1] = 1 - grid; out = out * np.tile(gm, (gh, gw))[..., None]
+    return np.ascontiguousarray(out[:h, :w]), pal
+
+def pixel_stamp(face, rgba, x, y, cell, dark=(.05, .05, .07), shadow=True):
+    """lay a picture / lettering with alpha (float (h,w,4) 0..1) over `face` as chunky pixels of `cell` px: hard alpha, a one-cell dark outline and (optionally) a one-cell drop shadow, snapped to the cell grid. In place; returns the covered box"""
+    h, w = rgba.shape[:2]; gh, gw = max(1, h // cell), max(1, w // cell); a = cv2.resize(np.ascontiguousarray(rgba[..., 3]), (gw, gh), interpolation=cv2.INTER_AREA)
+    c = cv2.resize(np.ascontiguousarray(rgba[..., :3] * rgba[..., 3:4]), (gw, gh), interpolation=cv2.INTER_AREA) / np.maximum(a, 1e-3)[..., None]; on = (a > .42)
+    pad = 2; on_p = np.pad(on, pad); c_p = np.pad(c, ((pad, pad), (pad, pad), (0, 0))); ring = cv2.dilate(on_p.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    if shadow: ring = ring | np.roll(np.roll(on_p, 1, 0), 1, 1) | np.roll(np.roll(on_p, 2, 0), 2, 1)
+    lay = np.where(on_p[..., None], np.clip(c_p, 0, 1), np.asarray(dark, np.float32)); al = ring | on_p
+    lay = np.repeat(np.repeat(lay, cell, 0), cell, 1); al = np.repeat(np.repeat(al, cell, 0), cell, 1)
+    x0 = int(x) - pad * cell; y0 = int(y) - pad * cell; x0 -= x0 % cell; y0 -= y0 % cell; H_, W_ = face.shape[:2]
+    xa, ya, xb, yb = max(x0, 0), max(y0, 0), min(x0 + lay.shape[1], W_), min(y0 + lay.shape[0], H_)
+    if xb <= xa or yb <= ya: return (0, 0, 0, 0)
+    m = al[ya - y0:yb - y0, xa - x0:xb - x0][..., None]; face[ya:yb, xa:xb] = np.where(m, lay[ya - y0:yb - y0, xa - x0:xb - x0], face[ya:yb, xa:xb]); return (xa, ya, xb, yb)
