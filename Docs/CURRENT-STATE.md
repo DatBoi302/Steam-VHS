@@ -1,4 +1,6 @@
-# Current state (engine v2, 2026-11-05)
+# Current state (engine v3.0.0 in source, exe still v2.0.3; refreshed 2026-11-16)
+
+**Live work files:** `../.agents/handoff.md` (state + next), `Round12-Checklist.md` (pass log, owner rules), `Issues.md` (open bugs), `ToDo.md` (the critique loop), `v3-ToDo.md` (v3 plan). The "v2" sections below still describe the shipped engine accurately except where marked v3.
 
 Start here. Everything else in `Docs/` is either a guide for one topic (`guides/`), research that led to a decision (`research/`), or history (`history/`).
 
@@ -21,7 +23,7 @@ A deterministic Python engine that turns a Steam library capsule (600x900) + sto
 
 ## The engine in one page
 - **Pipeline** (`render`): detect baked title (OCR boxes) + faces (YuNet) + subject -> `art_direct` picks family / wear profile / labels / extras (weighted, seeded, steerable through `pool`) -> `build_ink` (a family builder paints the flat printed sleeve) -> spine colour match -> `vhs_pass` (pooled format marks) -> film (plastic) -> wear layers (creases, scuffs, cracks, grime, stains, tears; each subtracts ink) -> cutout notch -> lint.
-- **33 families** in 6 groups (see `presets.py` `GROUPS`): Retail Classic, Art-Forward, Graphic 80s, Paper & Print, Pulp & Dark, Screen & Tech. Registration sites for a new family: `BUILDERS`, `FAMILY_WEIGHTS`, `OWN_TITLE_FAMS` (if it typesets its own title), `spine_match` exclusion / `MATCH_ALWAYS`, CLI choices, `presets.GROUPS` + `FAMILY_LABELS`.
+- **34 families (v3 added `pixelart`)** in 6 groups (see `presets.py` `GROUPS`): Retail Classic, Art-Forward, Graphic 80s, Paper & Print, Pulp & Dark, Screen & Tech. Registration sites for a new family: `BUILDERS`, `FAMILY_WEIGHTS`, `OWN_TITLE_FAMS` (if it typesets its own title), `spine_match` exclusion / `MATCH_ALWAYS`, CLI choices, `presets.GROUPS` + `FAMILY_LABELS`.
 - **Constraint registry** (`constraints.py`): every printed item is registered (`stamp`, `reg`) so overlaps, margins and duplicate marks are caught; `LAYOUT` / `FOCUS` carry per-render state (picture window, protected boxes: faces, baked title, subject).
 - **Wear**: profiles `mint / sealed / rental / sunned / basement` x `wear` amount; presets map to bands (`WEAR_BANDS`). Plastic film v3 (rising corners, ribbons, dust) applies to sealed / mint.
 - **Glyph pool**: `glyph_mark`, `VHS_COMBOS` (stacks), `vhs_pass` swaps the hand-drawn VHS box on ~70 % of covers for a pooled mark in every family that registers `LAYOUT['vhs_rect']`.
@@ -37,7 +39,10 @@ A deterministic Python engine that turns a Steam library capsule (600x900) + sto
 | timing | `python Scipts/bench.py [--workers N] [--profile]` (`guides/PERF.md`) |
 | preview cards | `python Scipts/make_preview_cards.py [--only wear busy families groups surprise] [--force]` |
 | freeze the exe | `pwsh Scipts/build_sidecar.ps1` (greenlit; v2.0.0 built 2026-11-05) then `python Scipts/exe_parity.py` (must print `EXE PARITY OK`) and `python Scipts/make_delivery.py` |
-Env switches: `VHS_LINT_FAMILY`, `VHS_OCRSCAN`, `VHS_DEPTH`, `VHS_INPAINT`, `VHS_MODELS`, `VHS_FOCUS`, `VHS_SUBJECT`.
+| v3 review: full-size sheet | `python Scipts/full_sheet.py out.jpg seed Game[:family[:opt=val]] ...` (3-up, 608x900 each) |
+| v3 review: 42-game stress | `python Scipts/stress_sheet.py <seed>` -> `Docs/Reviews/v3-round8/stress/`, prints `ERRORS []` |
+| v3 review: spines / families | `spine_sheet.py out.jpg seed Game[@seed][:family]`, `family_sweep.py <seed>`, `family_sheet.py`, `title_zoom.py` |
+Env switches: `VHS_LINT_FAMILY`, `VHS_OCRSCAN`, `VHS_DEPTH`, `VHS_INPAINT`, `VHS_MODELS`, `VHS_FOCUS`, `VHS_SUBJECT`; v3 additions `VHS_CUTOUT` (`best` = BiRefNet), `VHS_DEPTHMODEL` (0 = off), `VHS_EXACT_BLEED`, `VHS_EXACT_TEX`, `VHS_EXACT_SOFT`, `VHS_EXACT_KEEP`, `VHS_STENCIL_LOCAL`. The full flag / sidecar / controls / env / model reference is `guides/FLAGS-AND-CONTROLS.md`.
 
 ## How we work
 `guides/CRITIQUE-LOOP.md` (generate, look, write the verdict, fix the cause, lint, parity, log) and `history/IDEAS-AND-FEEDBACK.md` (the round-by-round log of every ruling).
