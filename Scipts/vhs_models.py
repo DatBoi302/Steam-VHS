@@ -167,7 +167,7 @@ def _residual_text(out, hole):
         m = _boxes_mask(out.shape, bs, 0); return float((m & hole).sum() / max(1, hole.sum()))
     except Exception: return 0.
 
-def _gate(src, out, hole, ring_w=None):
+def _gate(src, out, hole, ring_w=None, dithered=False):
     """quality numbers + verdict of a fill. src/out HxWx3, hole HxW uint8 (the repainted area, NOT the fed/feathered one). Returns (ok, info)"""
     h, w = hole.shape; r = int(ring_w or np.clip(.04 * min(h, w), 8, 40)); k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
     ring = (cv2.dilate(hole, k) > 0) & (hole == 0)
@@ -186,6 +186,11 @@ def _gate(src, out, hole, ring_w=None):
         seam = float(np.abs(out.astype(np.float32)[inner] - ref[inner]).mean())
     rt = _residual_text(out, hole)
     info.update(ring_grad=round(gr, 2), fill_grad=round(gh, 2), grad_ratio=round(ratio, 3), std_ratio=round(sratio, 3), seam=round(seam, 2), residual_text=round(rt, 3))
+    if dithered:                                                                                                   # a stippled fill in a stippled ring is judged by its texture energy matching the ring's, not by 'busy ring = a defined shape is cut'
+        if not (.12 <= ratio <= 1.7): info['reason'] = 'dither_texture'                                         # (the seam test is skipped: a stipple differs from the blurred ring colour by its own amplitude)
+        elif rt > G_RESID_TEXT: info['reason'] = 'residual_text'
+        else: info['ok'] = True; info['reason'] = 'ok_dither'
+        return info['ok'], info
     if gr > G_RING_DETAIL: info['reason'] = 'busy_ring'
     elif gr > G_FLAT_RING and ratio < G_GRAD_LO: info['reason'] = 'flat_smear'
     elif ratio > G_GRAD_HI: info['reason'] = 'ghost_or_texture'
@@ -195,6 +200,62 @@ def _gate(src, out, hole, ring_w=None):
     else: info['ok'] = True; info['reason'] = 'ok'
     return info['ok'], info
 
+def _calm_ghosts(src, out, hole):
+    """round 12 (S7, Gris on Pixel Art): the model sometimes paints a small textured object (a patch of grass, a leaf, a smudge) into a plain area; a plain render hides it, a pixel / posterise / stencil look snaps it to a pale bar. Fill pixels that are BOTH far from the colour field propagated from the ring AND textured (high-frequency) are put back on that field (+ a little grain). Smooth fills and fills that match the surround are left alone."""
+    try:
+        h, w = hole.shape; r = int(np.clip(.04 * min(h, w), 8, 40)); k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)); ring = (cv2.dilate(hole, k) > 0) & (hole == 0)
+        if ring.sum() < 200: return out
+        bm = ring.astype(np.float32); sg = max(8., r / 1.2); den = cv2.GaussianBlur(bm, (0, 0), sg) + 1e-6
+        ref = np.stack([cv2.GaussianBlur(src[..., c].astype(np.float32) * bm, (0, 0), sg) for c in range(3)], -1) / den[..., None]
+        of = out.astype(np.float32); dif = cv2.GaussianBlur(np.abs(of - ref).max(2), (0, 0), 3.); hf = cv2.GaussianBlur(np.abs(of - cv2.GaussianBlur(of, (0, 0), 3.)).max(2), (0, 0), 4.)
+        ghost = ((hole > 0) & (dif > 30.) & (hf > 5.)).astype(np.uint8)
+        if int(ghost.sum()) < 60: return out
+        m = cv2.GaussianBlur(cv2.dilate(ghost, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (21, 21))).astype(np.float32), (0, 0), 5.)[..., None]; m = m * (hole > 0)[..., None]
+        # the replacement is the field PLUS the smooth part of what the model painted there (keeps a collar's sheen), minus its texture
+        base = cv2.GaussianBlur(of, (0, 0), 9.); fill = ref * .65 + base * .35 + np.random.default_rng(5).normal(0, 2.0, ref.shape).astype(np.float32)
+        return np.clip(np.rint(of * (1. - m) + fill * m), 0, 255).astype(np.uint8)
+    except Exception: return out
+
+def _bayer(n=8):
+    b = np.array([[0, 2], [3, 1]], np.float32)
+    while b.shape[0] < n: b = np.block([[4 * b, 4 * b + 2], [4 * b + 3, 4 * b + 1]])
+    return (b + .5) / (n * n)
+
+def _dither_fill(src, out, hole):
+    """round 12 (S2, Return of the Obra Dinn): 1-bit / dithered art (two inks, stippled tones). The model paints a smooth grey smudge there, which the gate rightly refuses, so a title on such a capsule could not be painted out. When the ring around the hole is TWO inks (>= 88 % of its pixels within 60 levels of one of two colours, clearly apart), the hole is filled with the tone the model painted (blurred, snapped onto the two inks' axis) re-dithered through an ordered 8x8 Bayer matrix on the picture's own pixel grid: stippled like the surround. None when the art is not two-tone."""
+    try:
+        h, w = hole.shape; r = int(np.clip(.04 * min(h, w), 8, 40)); k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)); ring = (cv2.dilate(hole, k) > 0) & (hole == 0)
+        if ring.sum() < 400: return None
+        px = src[ring].astype(np.float32); lum = px @ np.array([.299, .587, .114], np.float32)
+        lo_, hi_ = np.percentile(lum, 8), np.percentile(lum, 92)
+        if hi_ - lo_ < 70: return None
+        c0 = px[lum <= lo_ + .25 * (hi_ - lo_)].mean(0); c1 = px[lum >= hi_ - .25 * (hi_ - lo_)].mean(0)
+        d0 = np.linalg.norm(px - c0, axis=1); d1 = np.linalg.norm(px - c1, axis=1)
+        if float((np.minimum(d0, d1) < 60).mean()) < .88: return None
+        gl_ = cv2.cvtColor(src, cv2.COLOR_RGB2GRAY).astype(np.float32); bn_ = gl_ > .5 * (lo_ + hi_); tr_x = (bn_[:, 1:] != bn_[:, :-1]) & ring[:, 1:] & ring[:, :-1]
+        if float(tr_x.sum()) / max(float((ring[:, 1:] & ring[:, :-1]).sum()), 1.) < .10: return None                               # two FLAT inks (a black-and-white logo card) is not stipple: only a ring with many ink flips counts as dithered
+        ax = c1 - c0; t_ = np.clip(((out.astype(np.float32) - c0) @ ax) / float(ax @ ax), 0, 1)
+        t_ = cv2.GaussianBlur(t_.astype(np.float32), (0, 0), 3.5)                                                                   # the tone the model painted, minus its blotches
+        tr_ = np.clip(((src.astype(np.float32) - c0) @ ax) / float(ax @ ax), 0, 1); bm_ = ring.astype(np.float32); sg_ = max(6., r / 1.5)
+        tr_ = cv2.GaussianBlur(tr_ * bm_, (0, 0), sg_) / (cv2.GaussianBlur(bm_, (0, 0), sg_) + 1e-6)                                 # the surround's own stipple density, carried into the hole (the model alone paints it too dark)
+        t_ = np.clip(.4 * t_ + .6 * tr_, 0, 1)
+        t_ = np.clip((t_ - .5) * 1.5 + .5, 0, 1)                                                                                    # two-ink art has few mid tones: clouds / dark sky with a narrow stippled edge (a mid grey stipple everywhere turns to haze once the picture is scaled)
+        ys_, xs_ = np.nonzero(hole); y0_, y1_, x0_, x1_ = ys_.min(), ys_.max() + 1, xs_.min(), xs_.max() + 1
+        bit = np.zeros((h, w), np.float32); T_ = t_[y0_:y1_, x0_:x1_].astype(np.float64).copy(); hh_, ww_ = T_.shape; B_ = np.zeros((hh_, ww_), np.float32)
+        for yy_ in range(hh_):                                                                                                       # Floyd-Steinberg (serpentine): the irregular, blue-noise stipple of the surround; an ordered matrix reads as a regular patch
+            xr_ = range(ww_) if yy_ % 2 == 0 else range(ww_ - 1, -1, -1); sg_ = 1 if yy_ % 2 == 0 else -1
+            for xx_ in xr_:
+                o_ = T_[yy_, xx_]; q_ = 1. if o_ > .5 else 0.; B_[yy_, xx_] = q_; e_ = o_ - q_
+                if 0 <= xx_ + sg_ < ww_: T_[yy_, xx_ + sg_] += e_ * 7 / 16
+                if yy_ + 1 < hh_:
+                    T_[yy_ + 1, xx_] += e_ * 5 / 16
+                    if 0 <= xx_ - sg_ < ww_: T_[yy_ + 1, xx_ - sg_] += e_ * 3 / 16
+                    if 0 <= xx_ + sg_ < ww_: T_[yy_ + 1, xx_ + sg_] += e_ * 1 / 16
+        bit[y0_:y1_, x0_:x1_] = B_; bit = bit[..., None]; dz = c0 * (1 - bit) + c1 * bit
+        a = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 1.0)[..., None]; a = np.maximum(a, hole[..., None].astype(np.float32))
+        return np.clip(np.rint(src.astype(np.float32) * (1 - a) + dz * a), 0, 255).astype(np.uint8)
+    except Exception: return None
+
 def _fill(rgb, hole, feather, gate, max_hole, info):
     """shared core: fill `hole`, composite, gate. -> rgb or None; info gets the numbers"""
     h, w = hole.shape; frac = float(hole.mean()); info.update(hole_frac=round(frac, 4))
@@ -202,9 +263,11 @@ def _fill(rgb, hole, feather, gate, max_hole, info):
     if gate and frac > max_hole: info.update(ok=False, reason='hole_too_large'); return None
     fed = _fed(hole, feather); res = _migan(rgb, fed)
     if res is None: info.update(ok=False, reason='no_model'); return None
-    out, a = _composite(rgb, res, hole, feather)
+    out, a = _composite(rgb, res, hole, feather); dz_ = _dither_fill(rgb, out, hole)
+    if dz_ is not None: out = dz_; info['dither'] = True
+    else: out = _calm_ghosts(rgb, out, hole)
     if gate:
-        ok, gi = _gate(rgb, out, hole); info.update(gi)
+        ok, gi = _gate(rgb, out, hole, dithered=dz_ is not None); info.update(gi)
         if not ok: return None
     else: info.update(ok=True, reason='ungated')
     return out
@@ -227,7 +290,7 @@ def _with_cache(rgb, parts, compute, info):
         else: _cput(key, info=np.array(json.dumps(info)), box=np.array([0, 1, 0, 1]), crop=out[0:1, 0:1])
     return out
 
-def inpaint_title(rgb, boxes_px, pad=4, feather=6, max_hole=G_MAX_HOLE, gate=True, cache=True, info=None):
+def inpaint_title(rgb, boxes_px, pad=4, feather=6, max_hole=G_MAX_HOLE, gate=True, cache=True, info=None, mask=None):
     """Remove baked title text. rgb uint8 HxWx3, boxes_px [(x0,y0,x1,y1)] in pixels (vhs_scan.title_boxes / Docs/Corpus/scan x size).
     MI-GAN fills the WHOLE title boxes grown by `pad` px (a glyph mask leaves ghosts); only the hole + a `feather` px fall-off is pasted back, the rest of the picture is
     bit-identical (the model alone drifts up to 26 levels everywhere). Returns the new rgb, or None when: onnxruntime/model missing, bad input, no boxes, hole > `max_hole`
@@ -238,8 +301,9 @@ def inpaint_title(rgb, boxes_px, pad=4, feather=6, max_hole=G_MAX_HOLE, gate=Tru
         if not _is_rgb(rgb) or not boxes_px: info.update(ok=False, reason='bad_input'); return None
         if not available(MIGAN): info.update(ok=False, reason='no_model'); return None
         pad = max(0, int(pad)); feather = max(0, int(feather)); hole = _boxes_mask(rgb.shape, boxes_px, pad)
+        if mask is not None and mask.shape == hole.shape: hole = (mask > 0).astype(np.uint8)                          # round 12 (S4, Hades): a pixel-accurate glyph hole (the logo asset matched on the capsule), not the boxes: a rectangle across a painted figure fills as a mauve smear, letter-shaped holes keep the picture between the letters
         run = lambda inf: _fill(rgb, hole, feather, gate, max_hole, inf)
-        return _with_cache(rgb, ('title', pad, feather, max_hole, gate, hole.tobytes()), run, info) if cache else run(info)
+        return _with_cache(rgb, ('title', 'calm6', pad, feather, max_hole, gate, hole.tobytes()), run, info) if cache else run(info)
     except Exception as e: info.update(ok=False, reason='error:' + type(e).__name__); return None
 
 def inpaint_strip(rgb, side='top', px=60, extend=False, feather=6, max_hole=.25, gate=True, cache=True, info=None):

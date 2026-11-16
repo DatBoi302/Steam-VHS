@@ -189,14 +189,16 @@ def barcode_sticker(code='0 27616 03251 4', seed=0, size=150):
 
 
 def hifi_box(seed=0, size=200):
-    w, h = size, size * .62; ink = _Ink(w, h); r = h * .22; cy = h * .6; g = r * .1
+    """HI-FI STEREO plate: black card, hairline inner frame, caption, two reels (ring + hub) joined by a tape run, NTSC tucked bottom right. Polished round 9: finer proportions and a frame, so it reads as a printed mark rather than a blob when printed small"""
+    w, h = size, size * .62; ink = _Ink(w, h); cy = h * .575; m_ = h * .07
     ink.rect((0, 0, w, h), fill=BLACK, r=h * .12)
-    ink.text((w / 2, h * .17), 'HI-FI STEREO', 'semi', h * .15, WHITE, maxw=w * .8)
-    rr = h * .2                                                                     # two cassette reels: ring + hub, joined by a tape line
-    for cx in (w * .34, w * .66):
-        ink.pie((cx - rr, cy - rr, cx + rr, cy + rr), 0, 360, WHITE); ink.pie((cx - rr * .62, cy - rr * .62, cx + rr * .62, cy + rr * .62), 0, 360, BLACK); ink.pie((cx - rr * .26, cy - rr * .26, cx + rr * .26, cy + rr * .26), 0, 360, WHITE)
-    ink.rect((w * .34, cy + rr * .86, w * .66, cy + rr * 1.05), fill=WHITE)
-    ink.text((w * .88, h * .88), 'NTSC', 'semi', h * .12, WHITE, maxw=w * .2)
+    ink.rect((m_, m_, w - m_, h - m_), outline=(255, 255, 255, 120), w=max(1., size / 150), r=h * .08)
+    ink.text((w / 2, h * .2), 'HI-FI STEREO', 'semi', h * .14, WHITE, maxw=w * .74)
+    rr = h * .17                                                                     # two cassette reels: thin ring, dark gap, hub, joined by a tape run
+    for cx in (w * .33, w * .67):
+        ink.pie((cx - rr, cy - rr, cx + rr, cy + rr), 0, 360, WHITE); ink.pie((cx - rr * .72, cy - rr * .72, cx + rr * .72, cy + rr * .72), 0, 360, BLACK); ink.pie((cx - rr * .36, cy - rr * .36, cx + rr * .36, cy + rr * .36), 0, 360, WHITE)
+    ink.rect((w * .33, cy + rr * .9, w * .67, cy + rr * 1.06), fill=WHITE)
+    ink.text((w * .85, h * .84), 'NTSC', 'semi', h * .1, (255, 255, 255, 200), maxw=w * .18)
     return ink.done()
 
 

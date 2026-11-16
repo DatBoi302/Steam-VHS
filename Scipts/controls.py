@@ -31,6 +31,7 @@ CONTROLS = [
         round=('Round window', {'round_window': True}))),
     _f('picture_strip', 'Layout', 'Title strip', 'The strip the title sits on.', 'strip'),
     _f('design', 'Layout', 'Design', 'The variant of this cover type.', 'motif'),
+    _f('grind_strength', 'Artwork', 'Screen strength', 'How heavy the photocopy screen on a Grindhouse cover is.', 'grind_fx'),
     _f('pixel_size', 'Layout', 'Pixel size', 'How coarse the pixels are.', 'pixel_size'),
     _f('pixel_palette', 'Layout', 'Pixel colours', "The picture's own colours or a classic machine palette.", 'pixel_palette'),
     _ch('border', 'Layout', 'Border', 'The colour of the sleeve edge.', dict(black=('Black', {'frame': 'black'}), cream=('Cream', {'frame': 'cream'}))),

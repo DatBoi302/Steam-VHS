@@ -90,7 +90,13 @@ def glyph_mask(rgb, boxes, grow=7, thr=.2, refine=True):
             ringm = np.ones((RY1 - RY0, RX1 - RX0), bool); ringm[Y0 - RY0:Y1 - RY0, X0 - RX0:X1 - RX0] = False
             if ringm.sum() < 200: continue
             f = rgb[RY0:RY1, RX0:RX1].astype(np.float32); rp = f[ringm]; bg = np.median(rp, 0); spread = float(np.sqrt(((rp - bg) ** 2).sum(1)).mean())
-            if spread > 22: continue
+            if spread > 22:                                                                                 # busy ground: the blob stays, unless it caught next to nothing of a line of lettering (Cult of the Lamb's UNHOLY ALLIANCE: 3 letters): then the pixels unlike the BOX's own median tone are the glyphs
+                sb = m[Y0:Y1, X0:X1]
+                if sb.size > 200 and sb.mean() < .06 and (X1 - X0) > 2.2 * (Y1 - Y0):
+                    fb = rgb[Y0:Y1, X0:X1].astype(np.float32); bgb = np.median(fb.reshape(-1, 3), 0); db = np.sqrt(((fb - bgb) ** 2).sum(2))
+                    tb_, _ = cv2.threshold(np.clip(db, 0, 255).astype(np.uint8).reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU); gb = db > max(tb_ * .8, 40)
+                    if .06 < gb.mean() < .45: m[Y0:Y1, X0:X1] = np.maximum(sb, gb.astype(np.uint8))
+                continue
             dd = np.sqrt(((f[Y0 - RY0:Y1 - RY0, X0 - RX0:X1 - RX0] - bg) ** 2).sum(2)); sub = np.ones((Y1 - Y0, X1 - X0), bool)                                         # the detector BOX is reliable, its probability blob is not (thin letters drop out)
             if sub.sum() < 50: continue
             t, _ = cv2.threshold(np.clip(dd[sub], 0, 255).astype(np.uint8).reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU); g = (dd > max(t * .7, 24)) & sub

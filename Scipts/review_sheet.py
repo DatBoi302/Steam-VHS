@@ -20,12 +20,16 @@ def render_item(it):
     over = it.get('style') or {}; off = it.get('seed', 0)
     if it['src'] == 'game':
         import card_games; meta, cap, assets = card_games.load(it['key']); seed = meta_seed(it) + off
+    elif it['src'] == 'new':
+        import new8; meta, cap, assets, ap = new8.load(it['key']); seed = ap + off
     elif it['src'] == 'ref':
         idx = json.load(open(os.path.join(ref55.R55, 'index.json'))); k = it['key']; meta, cap, assets = ref55.load(k, idx[k]); seed = idx[k]['appid'] + off
     else:
         i = int(it['key']); cap, meta = bench.load(i); assets = bench.assets_for(i); seed = i + off
     st = replace(v.art_direct(cap, meta, seed, assets), pin='family' in over, **{kk: (tuple(x) if isinstance(x, list) else x) for kk, x in over.items()})
-    return v.render(cap, meta, seed, st, assets), st.family
+    im = v.render(cap, meta, seed, st, assets); fam = v.LAYOUT.get('family') or st.family          # the family that was PRINTED: the engine swaps an unpinned family for a title-safe one, so st.family (the art director's plan) is often not what was drawn
+    if fam != st.family: print('  [planned %s -> printed %s]' % (st.family, fam))
+    return im, fam
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('items'); ap.add_argument('out'); ap.add_argument('--cols', type=int, default=5); ap.add_argument('--scale', type=float, default=.6); a = ap.parse_args()
     items = json.load(open(a.items)); cw, ch = int(600 * a.scale), int(900 * a.scale); capw = cw; f = fnt(15); fb = fnt(16, True); cells = []

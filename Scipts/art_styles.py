@@ -95,8 +95,10 @@ def pixel_stamp(face, rgba, x, y, cell, dark=(.05, .05, .07), shadow=True):
     """lay a picture / lettering with alpha (float (h,w,4) 0..1) over `face` as chunky pixels of `cell` px: hard alpha, a one-cell dark outline and (optionally) a one-cell drop shadow, snapped to the cell grid. In place; returns the covered box"""
     h, w = rgba.shape[:2]; gh, gw = max(1, h // cell), max(1, w // cell); a = cv2.resize(np.ascontiguousarray(rgba[..., 3]), (gw, gh), interpolation=cv2.INTER_AREA)
     c = cv2.resize(np.ascontiguousarray(rgba[..., :3] * rgba[..., 3:4]), (gw, gh), interpolation=cv2.INTER_AREA) / np.maximum(a, 1e-3)[..., None]; on = (a > .42)
-    pad = 2; on_p = np.pad(on, pad); c_p = np.pad(c, ((pad, pad), (pad, pad), (0, 0))); ring = cv2.dilate(on_p.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
-    if shadow: ring = ring | np.roll(np.roll(on_p, 1, 0), 1, 1) | np.roll(np.roll(on_p, 2, 0), 2, 1)
+    pad = 2; on_p = np.pad(on, pad); c_p = np.pad(c, ((pad, pad), (pad, pad), (0, 0)))
+    lt_p = on_p & ((c_p @ np.array([.299, .587, .114], np.float32)) > .3)                                            # only light lettering gets the dark outline / shadow: dark thin lettering (a subtitle) would fill its own gaps with it
+    ring = cv2.dilate(lt_p.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    if shadow: ring = ring | np.roll(np.roll(lt_p, 1, 0), 1, 1) | np.roll(np.roll(lt_p, 2, 0), 2, 1)
     lay = np.where(on_p[..., None], np.clip(c_p, 0, 1), np.asarray(dark, np.float32)); al = ring | on_p
     lay = np.repeat(np.repeat(lay, cell, 0), cell, 1); al = np.repeat(np.repeat(al, cell, 0), cell, 1)
     x0 = int(x) - pad * cell; y0 = int(y) - pad * cell; x0 -= x0 % cell; y0 -= y0 % cell; H_, W_ = face.shape[:2]
