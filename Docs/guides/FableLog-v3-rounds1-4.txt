@@ -1,0 +1,227 @@
+[Fable First Message - Fixing Strange Artwork Gates]
+
+Setting up the git repo for the Stylizer (code, docs text and small resources tracked; corpus, builds, models ignored), then a parity check before I touch the engine.
+
+Parity passes on the untouched engine and the repo is committed. Now reading every place the engine touches the hero, to make it an explicit override instead of a hidden gate.
+
+Design is settled; starting the engine edits now (hero as explicit override, Collector's single front pipeline, then the picked-family fallbacks).
+
+Collector, the hero gate and the emblem are edited; now making picked cut-out families (cutposter / atari / noirpanel) render their own design instead of silently printing `layered`.
+
+Picked families now always print as themselves (no more silent `layered`). Looking at the results to judge the no-character versions.
+
+Engine schema updated; now the sidecar: fallback reporting, per-game availability (`--options --for-job`), and pinning a family sent in `style`.
+
+The art director's draw is skewed: `layered` takes 11.8% (about 20% with the silent fallbacks) and `wrap` 9.8%, while the rarest falls to 0.3%. I'm flattening the weights next, then linting and rebaselining.
+
+All 33 families × 3 games × 3 asset modes render (297 covers, 0 failures, 0 family swaps). Rebuilding the parity baselines and committing, then the plugin side.
+
+Engine round is committed. Now the plugin: it must send `art_source: hero` when the user picks a hero, and show the engine's new fallback notes.
+
+Now the two plugin edits.
+
+Docs and handoff written; committing the Stylizer and saving the two review sheets where you can open them.
+
+Round 1 of the engine logic fixes is done in source (engine 3.0.0) and committed. No visual feature was removed. It is not frozen to an exe yet, so nothing has run inside Steam.
+
+## What changed in the engine
+
+- **Hero is no longer a gate.** Covers are made from the capsule. The hero is only used when the job says `art_source: "hero"`, and that choice now works on all 22 families that can take a hero, not 5. A hero that was downloaded but not chosen changes nothing, so the same seed and style give the same cover for everyone.
+- **Collector has one front pipeline.** The real logo, the grade and the tagline/studio print now work on the capsule. Choosing a spine colour switches the spine to the artwork colour by itself.
+- **Rental, Colour Spine, Noir and Paper Print** also print the real logo on a capsule that shows no title of its own.
+- **Picked families print as themselves.** Cut Poster, Atari and Noir Panel no longer turn into `layered`. Without a clean character they use a rougher cut-out, or a die-cut picture window. On random rolls the art director draws another family by weight instead.
+- **Nothing is silent.** Each result carries `used.fallbacks` (what was asked, what was done, why).
+- **Per-game availability.** `--options --for-job job.json` says which controls and values this game can use and which families do not suit its picture.
+- **Family bias is flatter.** Over 1,200 draws the most common family went from 11.8 % (about 20 % counting the old `layered` fallbacks) to about 7 %; the rarest from 0.3 % to 0.6 %. An even draw would be 3 %.
+- **Title.** "Plain text" now removes the logo on every family (8 ignored it before). The 80/20 logo-or-typeset draw is still there, but it is now in the returned style instead of hidden.
+
+## Checks
+
+- All 33 families × 3 games × (capsule / hero / no logo) rendered: 297 covers, no failures, no family swaps.
+- Layout lint shows only the one known accepted finding.
+- Parity passes on the rebuilt baselines; v2 seeds no longer reproduce, as agreed.
+
+## Plugin
+
+- It now sends `art_source: "hero"` when the user picks a hero source, and shows a toast from `used.fallbacks` after a run. It already fetched the logo and icon by default.
+- It type-checks and builds. The build wrote into Steam's plugin folder and restarted the live plugin; both edits are harmless with the installed 2.0.3 exe.
+- The two edited files (`stylizer.ts`, `studioState.tsx`) are uncommitted.
+
+## Things to know
+
+- **Hero crops:** on the test sheet the capsule versions look better than the hero versions for Tunic and Peak.
+- **Rough cut-outs:** a picked cut-out family on a picture with no clear character can look rough (Slay the Spire); the toast says so.
+- **Family weights are a taste call.** I square-rooted the spread; say if you want it flatter or closer to the old lean.
+
+## Not done yet
+
+- The merged control model (Spine, Picture size, plain labels, preview cases).
+- The settings panel reading the per-game availability.
+- Crop service and metric.
+- Arcs and Grid80 rework, Pixel Art.
+- Cut-out quality (the banner-behind-character miss).
+
+Files are in `D:\Code Projects\Steam Plugins\Artworks VHS Stylizer`:
+- Docs\Reviews\v3-round1\collector-capsule-vs-hero.jpg
+- Docs\Reviews\v3-round1\picked-cutout-families.jpg
+- Docs\v3-ToDo.md (section 15)
+- .agents\handoff.md
+
+---
+
+[Fable Second Message]
+
+Found your Selaco capsule in the plugin's work folder; testing the cut-out on that exact picture to see why the stripes never went behind her.
+
+Loosened the cut-out gate for the stripes-behind-character effect; checking the result on eight capsules the old gate rejected.
+
+Pin stability is in for all builders I could find (297 renders still pass); fixing the last four lazy draws, then on to Arcs and Grid80.
+
+Reworking Arcs and Grid80; one of my edits commented out part of a line, fixing that and re-rendering the comparison sheet.
+
+All checks pass (297 renders, lint clean). Looking at your Selaco case with the new cut-out before committing.
+
+Parity passes on the new baselines. Writing up round 2 in the docs and handoff, then committing.
+
+Round 2 is done in source and committed; the exe is untouched. Selaco, the case you flagged, is only partly fixed.
+
+## What changed
+
+- **Stripes behind the character (Layered).** The strict cut-out check passed only 24 of the 50 reference capsules, so the stripes had nothing to go behind on the rest. Layered now also uses a firmer cut of the rejected mask. On the eight rejected capsules I re-rendered, the stripes now go behind the subject on BioShock, Tunic, Palia, Kingdom Come and Car Mechanic.
+- **Selaco is only partly fixed.** The shipped model (U-2-Netp) finds her head and chest armour but not the dark legs. A stripe now passes behind the chest and over the legs. I tried refining the mask with GrabCut; it leaked into the background on most capsules, so I dropped it. This needs a better model.
+- **Layered logo.** It now prints the real logo on a capsule that has no title of its own.
+- **Pinning is stable in every builder.** 17 random draws in 10 builders were skipped when an option was pinned, which shifted the rest of the seed. They are now always drawn.
+- **Grid80.** The sleeve was yellow on almost every picture. It now picks from eight period inks, always at least 60° of hue away from the picture, and the inset picture is larger.
+- **Arcs.** Five grounds added (warm cream, deep navy, clay, the art-tinted one twice); the two pale greys stay. The title is heavy instead of a thin line, the rainbow rule is wider and the window slightly taller. The window shapes are unchanged, so this is a modest improvement; a different reveal shape is your call.
+
+## Checks
+
+- All 33 families × 3 games × 3 asset modes rendered: 297 covers, no failures.
+- Layout lint shows only the one known accepted finding.
+- Parity passes on the rebuilt baselines.
+
+## Still open
+
+- A better cut-out model (blocked on the download question).
+- The merged control model.
+- Crop service and metric.
+- Arcs window shape.
+- Pixel Art.
+- The plugin edits from round 1 (`stylizer.ts`, `studioState.tsx`) are still uncommitted.
+
+The model candidates are BiRefNet-lite (114 MB), EfficientSAM-Ti (20 MB, needs a box prompt) and Depth Anything V2 small (27 MB, previously judged excellent but dev-only).
+
+Files are in `D:\Code Projects\Steam Plugins\Artworks VHS Stylizer\Docs\Reviews\v3-round2`:
+- arcs-grid80-before.jpg
+- arcs-grid80-after.jpg
+- layered-stripes-behind-subject.jpg
+- selaco-layered.jpg
+- selaco-cutout-mask.jpg
+
+---
+
+[Fable Third Message]
+
+The depth model now runs in the engine and supplies the subject for Selaco, Hades, Doom Eternal, Kingdom Come and Peak. I'm fixing a crash in Noir Panel next, and the cut-out families' quality gate still calls these rough.
+
+Depth cut-outs now pass the character gate on Selaco, Doom Eternal, Kingdom Come and MGS2; looking at the rendered sheet.
+
+Checking a second sheet (10 more games, Layered + Cut-out Poster) to confirm the depth cut-outs hold up beyond the first set.
+
+Building the Pixel Art family now (pixelation effect + builder), modelled on Dot Matrix as you specified.
+
+The pixelation effect is written; adding the Pixel Art builder and registering the family now.
+
+Pixel Art now reads as real pixel art (larger cells, fewer colours, lighter dither); saving review sheets and waiting on the background smoke test.
+
+Depth now supplies the subject on 37 of 50 reference capsules (22 fully clean); chasing a mismatch where the cut-out families still report "rough" more often than the mask check says they should.
+
+Baked titles lying across the character are now painted out before the cut-out; checking the result sheet.
+
+Round 3 is in source and checked on review sheets, but not committed: the final smoke, lint and parity run is still going in the background. I'll commit when it passes.
+
+## What changed, in your priority order
+
+1. **Cut-out model.** I tested three candidates on Selaco plus the 50 reference capsules.
+   - BiRefNet-lite gave the best mask on the few capsules it finished, but takes 10 s per capsule on CPU, so I rejected it.
+   - Depth Anything V2 small (26 MB, 0.3 s) finds the whole figure where the old model found a part or nothing: Selaco, Hades, Doom Eternal, Kingdom Come, MGS2, Stalker 2, Portal 2. It is now an optional model the engine uses first, with the old one as fallback.
+2. **Depth and layering.** Layered, Cut-out Poster, Atari and Noir Panel all use the new mask.
+   - On Selaco the stripes now pass behind the whole character, legs included.
+   - Depth supplies the subject on about 40 of the 50 reference capsules; the old strict check passed 24.
+   - A baked title lying across the character (Hades, Kingdom Come, Stalker 2) is now painted out before the cut.
+   - The depth print effects no longer need a supplied depth picture.
+3. **Tape label in the notch.** The paper label now comes out from under the sleeve and stops short of the tape's outer edge.
+4. **Pixel Art.** New family, modelled on Dot Matrix as you described: the picture is redrawn in chunky cells with a small palette, light dithering and dark edge pixels. The title is laid over in finer pixels (real logo, or pixel lettering). Two controls: pixel size, and palette (the picture's own colours or three fixed retro palettes). This is a first look and needs your eye.
+5. **Flags and assets.** The asset fetching from round 1 is unchanged. The sidecar now also reports which model supplied the subject and whether the depth model is installed.
+
+I also fixed a Noir Panel crash on Doom Eternal that turned up along the way.
+
+## Known weak spots
+
+- **Mad Max:** "MAD" stays on the cut-out because the title detector misses part of it.
+- **Slay the Spire:** the title paint-out leaves junk on the figure.
+- **BioShock, Peak, Portal 2:** the mask includes floor or scenery, so they are reported as a rough cut-out.
+- **Exe:** nothing is frozen, so none of this has run through the exe or in Steam.
+
+## Sheets to look at
+
+All in `D:\Code Projects\Steam Plugins\Artworks VHS Stylizer\Docs\Reviews\v3-round3`:
+- depth-cutout-4-families.jpg
+- depth-cutout-layered-cutposter.jpg
+- title-painted-out-of-cutout.jpg
+- tape-label-after.jpg
+- pixelart-first-look.jpg
+- masks-capsule-u2netp-olddepth-newdepth-1.jpg (also -2 and -3)
+
+The earlier smoke run finished; the full verification chain (smoke, baselines, parity, lint) is still running, and I'll commit once it reports.
+
+Round 3 passed its checks and is committed (`3b1717e`); the exe is still untouched.
+
+- **Smoke:** 306 renders (34 families × 3 games × 3 asset modes) and 200 more (4 subject families × 50 games), no failures.
+- **Parity:** passes on the rebuilt baselines (max difference 0).
+- **Lint:** only the one known accepted finding.
+
+What changed is as in my last message: the depth model for whole-figure cut-outs and layering, the tape-label fix, and the Pixel Art family. The same weak spots still stand (Mad Max, Slay the Spire, floor in the mask on BioShock / Peak / Portal 2).
+
+The depth model file sits in `Models\`, which git ignores, so it is on disk but not in the commit. The plugin edits from round 1 are still uncommitted in the plugin repo.
+
+The sheets to review are in `D:\Code Projects\Steam Plugins\Artworks VHS Stylizer\Docs\Reviews\v3-round3`; Pixel Art (`pixelart-first-look.jpg`) is the one that most needs your eye.
+
+---
+
+[Fable Fourth Message - Implementing Control Model]
+
+Reading the last engine spots (cut-out sizing, title detection, the heavy model's loader), then writing the control layer.
+
+Edits are in (control layer, even-odds option, bigger figures, slow-model hook, Pixel Art sizes); now testing them.
+
+Two fixes from the sheets (huge-pixel titles unreadable; slow model keeps the baked title), then the full checks.
+
+Parity passes; running lint, then committing and updating the handoff.
+
+Round 4 is committed (`8e12da5`) and passes its checks: 150 smoke renders with no failures, parity at 0 difference, lint with only the one known finding. The exe is still untouched.
+
+## Your questions
+
+- **Pixel logos:** yes, deliberate. The logo or typeset title is redrawn as chunky pixels with a dark outline and shadow.
+- **Are the new models optional downloads?** In the engine, yes: if a model file is missing, the engine reports it and uses the standard path. The download itself is not built; the plugin agent has to add the button and host the files. The depth model (26 MB) is good enough that I would ship it inside the exe and only make the slow one a download.
+- **Original flag complaints:** yes, straightened out in rounds 1–2, as you read it.
+- **"Merged control model":** it is internal plus a UI contract, not a UI reshuffle. The engine has about 40 overlapping fields; the control model is a smaller set of player-facing controls that map onto them.
+
+## What changed
+
+- **Control model:** new `Scipts/controls.py` with 31 controls (the ToDo sketch said about 16; I kept the per-cover-type extras separate). The sidecar's `--options` now lists them and says which controls and values do anything on each cover type. A job can send `controls: {...}` instead of raw engine fields; old-style jobs still work. The plugin does not use this yet.
+- **Family curve:** new control with two values, Director's choice (default) and Even odds. Director's choice still includes my gentle fixed lean on top of the artwork fit; say if you want it purely artwork-driven.
+- **Bigger cut-outs:** figures in Cut Poster and Atari are about 10% larger.
+- **Slow cut-out model (BiRefNet):** wired in as an optional "Best (slow)" setting, about 13 s extra per cover on CPU. On the two games I tried it was not better: Hades lost its legs under the baked title, and Battlefield 1 looked the same. I would test it on more games before advertising it as best.
+- **Pixel Art:** the dark plates on the spine are gone, and there are two new sizes, Fine and Huge, used only when picked. Title pixels are capped so the title stays readable at Huge.
+
+## Not done
+
+- **Mad Max title:** I did not attempt it. The cheap fix (widening the text boxes) would damage other covers; the proper fix is locating the baked title by matching the game's logo asset against the capsule, which needs its own experiment.
+- **Free task:** I spent it on the two fixes the test sheets exposed (the Huge title and the slow model cutting out the baked title) rather than something new.
+
+Sheets are in `D:\Code Projects\Steam Plugins\Artworks VHS Stylizer\Docs\Reviews\v3-round4`:
+- `pixelart-sizes-fine-medium-huge.jpg`
+- `cutouts-bigger.jpg`
+- `cutout-standard-vs-best-hades-battlefield.jpg`
