@@ -43,7 +43,7 @@ SUBJECT_ON = os.environ.get('VHS_SUBJECT', '1') != '0'   # U-2-Netp subject mass
 FOCUS_ON = os.environ.get('VHS_FOCUS', '1') != '0'      # 0 = lint only, no avoidance (A/B tests)
 FACE_W, TITLE_W = 1.5, 1.0
 
-_LTB = {}
+_LTB = {}; _RAW = {}
 def logo_title_box(capsule, logo, tb):
     """where the game's logo is printed on the capsule: its alpha outline matched against the capsule's edges at 22 widths (half size, ~40 ms, cached). -> a normalised box, or None.
     Accepted when the text detector's boxes lie inside the match (score >= .28), or on its own at score >= .5 and at least 45 % of the width; nothing is added when the detector already covers it."""
@@ -67,9 +67,45 @@ def logo_title_box(capsule, logo, tb):
     for nx0, ny0, nx1, ny1 in tb: M[int(ny0 * ch):int(ny1 * ch), int(nx0 * cw):int(nx1 * cw)] = True
     inside = float(M[b[1]:b[3], b[0]:b[2]].sum()) / max(1., float(M.sum())) if M.any() else 0.; filled = float(M[b[1]:b[3], b[0]:b[2]].mean()) if M.any() else 0.
     LAYOUT_DBG['logo_match'] = (round(sc, 2), round(inside, 2), round(filled, 2), b)
+    _RAW[key] = (sc, (b[0] / cw, b[1] / ch, b[2] / cw, b[3] / ch), inside)
     if filled < .9 and ((inside >= .6 and sc >= .28) or (sc >= .5 and (b[2] - b[0]) >= .45 * cw)): _LTB[key] = (b[0] / cw, b[1] / ch, b[2] / cw, b[3] / ch)
     return _LTB[key]
 LAYOUT_DBG = {}
+_LOGO_GM = {}
+def _logo_gm(capsule, logo, lb, art):
+    """round 10 (owner): the capsule's baked title is the game page's own logo 95% of the time. Once logo_title_box has found where it sits, the logo's ALPHA (resized into that box) is an exact glyph mask: the text net's probability blob is only a thin band on a gradient sky (Dave the Diver). Stored in art pixels for the art look's keep step"""
+    try:
+        cw, ch = capsule.size; x0, y0, x1, y1 = int(lb[0] * cw), int(lb[1] * ch), int(lb[2] * cw), int(lb[3] * ch)
+        a = np.asarray(logo.convert('RGBA'), np.float32)[..., 3] / 255; ys, xs = np.nonzero(a > .3)
+        if len(ys) < 50 or x1 - x0 < 8 or y1 - y0 < 8: return
+        a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        try:                                                                                                          # round 12 (S4, Firewatch / Hades): the box came from a half-size match at 22 coarse widths (up to ~8 px off at the ends of a wide logo): re-fit scale (+-3.5 %) and offset at FULL size so the letter-shaped fill hole sits on the letters
+            gF = cv2.GaussianBlur(cv2.cvtColor(np.asarray(capsule.convert('RGB')), cv2.COLOR_RGB2GRAY).astype(np.float32) / 255, (0, 0), .8); EF = np.hypot(cv2.Sobel(gF, cv2.CV_32F, 1, 0), cv2.Sobel(gF, cv2.CV_32F, 0, 1)); pd = 12
+            RX0, RY0, RX1, RY1 = max(0, x0 - pd), max(0, y0 - pd), min(cw, x1 + pd), min(ch, y1 + pd); roi = EF[RY0:RY1, RX0:RX1]; best_ = (-2., (x0, y0, x1, y1)); bw, bh = x1 - x0, y1 - y0
+            for k_ in np.linspace(-.035, .035, 11):
+                tw, th = int(round(bw * (1 + k_))), int(round(bh * (1 + k_)))
+                if tw < 8 or th < 8 or tw > roi.shape[1] or th > roi.shape[0]: continue
+                ta = cv2.GaussianBlur(cv2.resize(a, (tw, th), interpolation=cv2.INTER_AREA), (0, 0), .8); te = np.hypot(cv2.Sobel(ta, cv2.CV_32F, 1, 0), cv2.Sobel(ta, cv2.CV_32F, 0, 1))
+                _, mx_, _, loc_ = cv2.minMaxLoc(cv2.matchTemplate(roi, te, cv2.TM_CCOEFF_NORMED))
+                if np.isfinite(mx_) and mx_ > best_[0]: best_ = (float(mx_), (RX0 + loc_[0], RY0 + loc_[1], RX0 + loc_[0] + tw, RY0 + loc_[1] + th))
+            x0, y0, x1, y1 = best_[1]
+        except Exception: pass
+        a = cv2.resize(a, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA); full = np.zeros((ch, cw), np.float32); full[y0:y1, x0:x1] = (a > .88)
+        oy = (unletterbox_box(capsule) or (0, 0))[0]; full = full[int(oy):int(oy) + art.height]
+        if full.shape[0] < art.height: full = np.pad(full, ((0, art.height - full.shape[0]), (0, 0)))
+        _LOGO_GM.clear(); _LOGO_GM['m'] = cv2.resize(full, (art.width, art.height), interpolation=cv2.INTER_AREA) if full.shape[1] != art.width else full; _LOGO_GM['art'] = art
+    except Exception: _LOGO_GM.clear()
+
+def _merge_logo_gm(band, lm):
+    """the logo's own glyph shape replaces the text net's band INSIDE the logo's box (the band also fills counters); a baked line the logo does not carry (Cult of the Lamb's UNHOLY ALLIANCE) keeps the text net's band"""
+    if band is None or band.shape != lm.shape: return lm
+    ys, xs = np.nonzero(lm > .3)
+    if len(ys) == 0: return band
+    m = 8; r = np.zeros(lm.shape, bool); r[max(ys.min() - m, 0):ys.max() + m, max(xs.min() - m, 0):xs.max() + m] = True
+    out = np.where(r, lm, band)
+    lr_, br_ = cv2.GaussianBlur(lm.sum(1, keepdims=True).astype(np.float32), (0, 0), 3), cv2.GaussianBlur(band.sum(1, keepdims=True).astype(np.float32), (0, 0), 3)
+    miss = (r.any(1, keepdims=True)) & (br_ > 40) & (lr_ < .3 * br_)           # rows INSIDE the logo's box where the logo carries next to nothing but the band found lettering: a subtitle line the logo asset lacks
+    return np.where(miss, np.maximum(out, band), out)
 
 def title_boxes_art(capsule, art, assets):
     """baked-title boxes in `art` pixels: from the job's scan.title (normalised 0..1 of the capsule), else found by the in-engine text detector (cached per capsule), else none"""
@@ -77,16 +113,43 @@ def title_boxes_art(capsule, art, assets):
     if not tb and TITLE_DETECT:                  # an empty scan result is 'found nothing', not 'no title': ask the in-engine detector too (the capsule is the art even when a real logo exists: its baked title still counts)
         try: tb = VS.titles_norm(np.asarray(capsule.convert('RGB')))
         except Exception: tb = []
+    cw0_, ch0_ = capsule.size
+    if tb: tb = [b_ for b_ in tb if not ((b_[2] - b_[0]) * (b_[3] - b_[1]) > .14 and (b_[2] - b_[0]) * cw0_ / max((b_[3] - b_[1]) * ch0_, 1e-6) < 1.6)]          # round 12 (Portal): a big SQUARISH 'title' (>14 % of the capsule, aspect < 1.6) is the picture's own pictogram / emblem, not lettering: keeping its pixels un-styled left a blotch of the old colours in the middle of the cover
     if a_.get('logo') is not None and TITLE_DETECT:                  # v3: the text detector misses stylised lettering (Mad Max: only 'MAX' was boxed). The game's own logo is the title's shape: find it on the capsule and add its box
         try:
             lb_ = logo_title_box(capsule, a_['logo'], tb or [])
             if lb_: tb = list(tb or []) + [lb_]
+            rw_ = _RAW.get((zlib.crc32(capsule.resize((32, 48)).tobytes()), a_['logo'].size))
+            if lb_: _logo_gm(capsule, a_['logo'], lb_, art)
+            elif rw_ and rw_[0] >= .28 and rw_[2] >= .6: _logo_gm(capsule, a_['logo'], rw_[1], art)                      # the detector already covers it, but the logo's own shape is the exact glyph mask
         except Exception: pass
     out = []; y0 = (unletterbox_box(capsule) or (0, 0))[0]; cw, ch = capsule.size
     for nx0, ny0, nx1, ny1 in (tb or []):
         b = (max(0., nx0 * cw), max(0., ny0 * ch - y0), min(float(art.width), nx1 * cw), min(float(art.height), ny1 * ch - y0))
         if b[2] - b[0] > 4 and b[3] - b[1] > 4: out.append(b)
+    if a_.get('logo') is not None and out and not _LOGO_GM.get('art') is art: out = [_logo_extent_box(art, a_['logo'], b) for b in out]
     return out
+
+def _logo_extent_box(art, logo, b):
+    """round 12 (S4, Firewatch): the text detector boxes the lettering only; the logo ASSET also carries an emblem (a shield) above / below the word that then survives the paint-out as a ghost under the printed logo. Where the half-size template match failed (a grunge-textured asset against a clean capsule), scale the asset by the word's width, align its WORD ROW on the detector's box, and take the logo's full extent as the box, but ONLY over a flat ground (a rectangle fill is invisible there; on busy art the box stays the lettering)"""
+    try:
+        a = np.asarray(logo.convert('RGBA'), np.float32)[..., 3] / 255; ys, xs = np.nonzero(a > .3)
+        if len(ys) < 50: return b
+        a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; ah, aw = a.shape; rw = (a > .3).sum(1).astype(np.float32)
+        if ah < 20 or float(rw.max()) < .5 * aw: return b
+        rows = np.nonzero(rw >= .6 * rw.max())[0]; r0, r1 = int(rows.min()), int(rows.max()); cols = np.nonzero((a[r0:r1 + 1] > .3).any(0))[0]; wx0, wx1 = int(cols.min()), int(cols.max())
+        bw, bh = b[2] - b[0], b[3] - b[1]; k = bw / max(wx1 - wx0, 1)
+        if not (.12 <= k * aw / art.width <= 1.05): return b
+        cy = (b[1] + b[3]) / 2; x0 = b[0] - wx0 * k; y0 = cy - (r0 + r1) / 2 * k; x1 = x0 + aw * k; y1 = y0 + ah * k
+        if (y1 - y0) < 1.35 * bh or (y1 - y0) > 3.2 * bh: return b
+        h_, w_ = art.height, art.width; X0, Y0, X1, Y1 = max(0, int(x0)), max(0, int(y0)), min(w_, int(x1)), min(h_, int(y1))
+        if (X1 - X0) * (Y1 - Y0) > .3 * w_ * h_: return b
+        rgb = np.asarray(art.convert('RGB')).astype(np.float32); pd = 16; RX0, RY0, RX1, RY1 = max(0, X0 - pd), max(0, Y0 - pd), min(w_, X1 + pd), min(h_, Y1 + pd); rm = np.ones((RY1 - RY0, RX1 - RX0), bool); rm[Y0 - RY0:Y1 - RY0, X0 - RX0:X1 - RX0] = False
+        if rm.sum() < 300: return b
+        rp = rgb[RY0:RY1, RX0:RX1][rm]; bg = np.median(rp, 0)
+        if float(np.sqrt(((rp - bg) ** 2).sum(1)).mean()) > 22: return b
+        return (float(min(b[0], X0)), float(min(b[1], Y0)), float(max(b[2], X1)), float(max(b[3], Y1)))
+    except Exception: return b
 
 def _po(pinned, drawn, ok=None):
     """pinned-or-drawn (v3): the random draw is ALWAYS made (it is an argument, so Python evaluates it before the call) and the user's pinned value then replaces it. `st.x or r.choice(...)` skipped the draw when x was pinned, so pinning one option moved every later choice of the seed. ok = the values this family accepts"""
@@ -229,7 +292,9 @@ def stamp(ink, im, xy, kind, mask=None, tags=(), panel=None, flush=False):
     if g is None: return None
     x, y = int(x + g[0]), int(y + g[1])
     if kind == 'spine logo' and mask is not None: im = legible_halo(ink, im, mask, x, y)
+    if kind == 'spine logo' and mask is not None: LAYOUT['spine_logo_rgb'] = np.asarray(im.convert('RGB'), np.float32)
     if kind == 'spine logo' and mask is not None: LAYOUT['spine_logo'] = (x, y, np.asarray(mask, np.float32) / 255)                                  # the final grade (black lift, fades) can squeeze a logo that was fine at print time: checked again on the finished picture
+    if mask is not None and kind in ('spine glyph', 'platform mark'): mark_mask(x, y, mask)
     ink.paste(im, (x, y), mask); return (x, y, x + im.width, y + im.height)
 
 def shift_tone(rgb, a, base, span):
@@ -242,7 +307,7 @@ def legible_halo(ink, im, mask, x, y):
     """a spine logo / title whose tone is too close to the ground under it (white on cream, pale on tan, grey on charcoal) gets a soft contrasting halo; when it is nearly the SAME tone the glyphs are pushed to the opposite extreme as well (the owner: 'make the faded items more legible, across the board'). Returns the (maybe re-toned) RGB image to paste"""
     try:
         a = np.asarray(mask, np.float32) / 255
-        if a.sum() < 40: return im
+        if a.sum() < 40 or LG.bimodal(im.convert('RGBA')): return im                                         # round 12: a light fill inside a dark outline (Undertale) carries its own contrast; averaging it against the ground turned the fill grey
         reg_ = np.asarray(ink.crop((x, y, x + im.width, y + im.height)).convert('L'), np.float32) / 255; lg_ = np.asarray(im.convert('L'), np.float32) / 255
         ring = (cv2.dilate((a > .3).astype(np.uint8), np.ones((9, 9), np.uint8)) - (a > .3).astype(np.uint8)) > 0
         if ring.sum() < 20: return im
@@ -273,18 +338,50 @@ def spine_logo_fix(out):
     if a.sum() < 40: return out
     L = (reg @ np.array([.299, .587, .114], np.float32)) / 255; ring = (cv2.dilate((a > .3).astype(np.uint8), np.ones((11, 11), np.uint8)) - (a > .3).astype(np.uint8)) > 0
     if ring.sum() < 20: return out
-    bg = float(L[ring].mean()); fg = float((L * a).sum() / a.sum()); cr = (max(bg, fg) + .05) / (min(bg, fg) + .05)
-    if cr >= 2.1: return out
-    light_ = ((1.02 / (bg + .05)) >= ((bg + .05) / .11)) if cr < 1.4 else (fg >= bg - .02); tgt = np.array((250, 246, 236) if light_ else (22, 18, 16), np.float32); k = float(np.clip((2.1 - cr) * 1.1, .45, .92)); m_ = (cv2.GaussianBlur(a, (0, 0), .6) * k)[..., None]      # near-identical tones flip to whichever extreme contrasts the ground; otherwise the logo keeps its side
+    bg = float(L[ring].mean()); fg = float((L * a).sum() / a.sum()); cr = (max(bg, fg) + .05) / (min(bg, fg) + .05); ttl = LAYOUT.get('spine_logo_kind') == 'title'
+    core_ = a > .5
+    if not ttl and core_.sum() > 300:                                                                      # round 12 (Undertale): a logo with BOTH a light fill and a dark outline averages out to the ground's tone and was flooded toward one extreme (a cream slab). Judged by its two extremes: when either one contrasts the ground it is already legible
+        lt_, dk_ = (L > .62) & core_, (L < .3) & core_
+        if lt_.sum() > .25 * core_.sum() and dk_.sum() > .08 * core_.sum():
+            lf_, df_ = float(L[lt_].mean()), float(L[dk_].mean())
+            if max((max(bg, lf_) + .05) / (min(bg, lf_) + .05), (max(bg, df_) + .05) / (min(bg, df_) + .05)) >= 2.4: return out
+    if LAYOUT.get('spine_logo_slab') is not None and not ttl:                                                 # round 9 (Disco Elysium): a logo that carries its own tile is judged by the TILE against the ground; shifting the whole tonal range washed slab and letters to grey
+        sb_ = LAYOUT['spine_logo_slab']; cs_ = (max(bg, sb_) + .05) / (min(bg, sb_) + .05)
+        if cs_ >= 1.8: return out
+    if ttl: bl_, fl_ = bg ** 2.2, fg ** 2.2; cr = (max(bl_, fl_) + .05) / (min(bl_, fl_) + .05)                 # a typeset title is judged in LINEAR light (WCAG): the gamma-space ratio called a near-black title on a mid-dark blue slab fine (3.2) when it read as dark on dark (2.2)
+    if cr >= ((3.6 if w < 48 else 2.4) if ttl else 2.1): return out                                           # round 12 (NoirPanel: red face title, WHITE spine title): a BIG spine title (letters 48 px and more across the spine) keeps its signature ink at the large-text bar (red on black is 2.8:1); small type still needs 3.6:1
+    if ttl: cl_, cd_ = (.95 ** 2.2 + .05) / (bl_ + .05), (bl_ + .05) / (.03 ** 2.2 + .05); light_ = (cl_ >= 3.6 and fg >= bg - .02) or (cl_ > cd_ and not (cd_ >= 3.6 and fg < bg)); tgt = np.array((250, 246, 236) if light_ else (22, 18, 16), np.float32); k = .94; m_ = (cv2.GaussianBlur(a, (0, 0), .6) * k)[..., None]              # a typeset title: whichever extreme contrasts the ground most (its own side when that reaches 3.2:1), nearly full strength
+    else: light_ = ((1.02 / (bg + .05)) >= ((bg + .05) / .11)) if cr < 1.4 else (fg >= bg - .02); tgt = np.array((250, 246, 236) if light_ else (22, 18, 16), np.float32); k = float(np.clip((2.1 - cr) * 1.1, .45, .92)); m_ = (cv2.GaussianBlur(a, (0, 0), .6) * k)[..., None]      # near-identical tones flip to whichever extreme contrasts the ground; otherwise the logo keeps its side
     sd_ = float(np.sqrt(max(float((((L - fg) ** 2) * a).sum() / a.sum()), 0.)))
+    lr_ = LAYOUT.get('spine_logo_rgb')
+    if not ttl and core_.sum() > 300 and lr_ is not None and lr_.shape[:2] == (h, w) and sd_ < .09 and float((lr_ @ np.array([.299, .587, .114], np.float32))[core_].std()) / 255. >= .08 and float(core_.sum()) / max(float((a > .3).sum()), 1.) > .5 and (lambda g_: float((g_ > .62 * 255).mean()) > .2 and float((g_ < .3 * 255).mean()) > .1)((lr_ @ np.array([.299, .587, .114], np.float32))[core_]):          # round 12 (owner: 'a white square round Hades / Baldur's Gate on the spine'): ONLY a truly two-sided logo (light fill AND dark outline: Undertale) is put back on a plate; a dark one-body logo (Hades, Baldur's Gate) takes the ordinary pull below. Round 12 (Undertale): the logo has real inner tone structure (black letters in a grey outline) but the re-ink / flip left it too close to the ground, and the pull below would flood it into one flat slab. It goes back as it was printed, on a plate of the opposite extreme
+        ys_, xs_ = np.nonzero(a > .3); px0, px1, py0, py1 = max(int(xs_.min()) - 9, 0), min(int(xs_.max()) + 10, w), max(int(ys_.min()) - 9, 0), min(int(ys_.max()) + 10, h); lm_ = float((lr_ @ np.array([.299, .587, .114], np.float32))[core_].mean()) / 255.
+        pm = np.zeros((h * 4, w * 4), np.uint8); cv2.rectangle(pm, (px0 * 4, py0 * 4), (px1 * 4 - 1, py1 * 4 - 1), 255, -1); pm = cv2.resize(cv2.GaussianBlur(pm, (0, 0), 3), (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.; pm = np.clip((pm - .5) * 6 + .5, 0, 1)
+        pc_ = np.array((236, 230, 214) if lm_ < .5 else (24, 22, 20), np.float32); pl_ = float(pc_ @ np.array([.299, .587, .114], np.float32)) / 255.
+        if abs(pl_ - bg) < .3: pm = pm * 0.                                                                              # the ground already IS that extreme (a cream label under dark lettering): no plate, just the logo back as printed
+        base = reg * (1 - pm[..., None]) + pc_ * pm[..., None]; out[y:y1, x:x1] = base * (1 - a[..., None]) + lr_ * a[..., None]; return out
     if sd_ >= .09:                                                                           # inner tonal structure: shift the whole tonal range (keeps the lettering's shading) instead of flooding it
         sh_ = shift_tone(reg, a, .8 if light_ else .24, .5); out[y:y1, x:x1] = reg * (1 - m_ / max(k, 1e-3)) + sh_ * (m_ / max(k, 1e-3)); return out
     out[y:y1, x:x1] = reg * (1 - m_) + tgt * m_; return out
+
+def _logo_keyline(ink, lg, cx, cy, kw):
+    """round 9 (Dave the Diver): a COLOURED logo printed on a ground of its own colour (yellow letters on a gold sleeve) loses those letters; when >22% of its pixels sit within a small colour distance of the ground under it, a hard keyline in the contrasting extreme is added (colours kept)"""
+    if kw.get('outline'): return kw
+    try:
+        x0, y0 = int(cx - lg.width / 2), int(cy - lg.height / 2); box = ink.crop((x0, y0, x0 + lg.width, y0 + lg.height))
+        if box.size != lg.size: return kw
+        g_ = np.asarray(box.convert('RGB'), np.float32); l_ = np.asarray(lg.convert('RGBA'), np.float32); w = l_[..., 3] > 200
+        if w.sum() < 300: return kw
+        bg = np.median(g_.reshape(-1, 3), 0); dist = np.sqrt(((l_[..., :3] - bg) ** 2).sum(2))
+        if float(((dist < 70) & w).sum() / w.sum()) < .22: return kw
+        gl = float(bg @ np.array([.299, .587, .114]) / 255.); kw = dict(kw); kw['outline'] = 2; kw['outline_col'] = (22, 18, 16) if gl > .38 else (246, 242, 230); return kw
+    except Exception: return kw
 
 def put_logo(ink, lg, cx, cy, **kw):
     """LG.composite through the constraint layer (one logo / title per panel, margin clamp, registered as a protected print).  False when it was a repeat"""
     g = CN.gate((cx - lg.width / 2, cy - lg.height / 2, cx + lg.width / 2, cy + lg.height / 2), kind='logo', panel='face' if cx >= CN.GEO.spine_x1 else 'spine') if CN.canvas_scale(ink) else (0., 0.)
     if g is None: return False
+    kw = _logo_keyline(ink, lg, cx + g[0], cy + g[1], kw)
     LG.composite(ink, lg, cx + g[0], cy + g[1], **kw); LAYOUT.setdefault('logo_used', []).append('face' if cx >= CN.GEO.spine_x1 else 'spine'); return True      # (the sidecar reports which panels printed the real logo)
 
 @dataclass
@@ -338,12 +435,13 @@ class Style:
     round_window: object = None # rental: rounded picture window (None = by seed)
     logo_mode: object = None # collector: 'auto' | 'orig' | 'mono' | 'accent' | 'duo' (how the real logo is recoloured)
     ground: object = None    # graphic families: cream | black | charcoal | paper (None=by seed)
-    stripes: object = None   # stripe set (arcs, ribbon, sleeve): rainbow | muted | sunset | cool
+    stripes: object = None   # stripe set (arcs, ribbon, sleeve, sunset): rainbow | muted | sunset | cool | art (the artwork's own hue)
     grid: object = None      # ribbon family: graph-paper lines
     accent: object = None    # bars / grid80 family: print colour (rgb tuple)
     invert: object = None    # bars family: accent ground instead of black
     family: str = 'auto'     # poster | budget | retro | euro | kids | auto
     pixel_size: object = None     # pixelart family: small | medium | large (None = by seed)
+    grind_fx: object = None       # grindhouse family: how heavy the photocopy screen is: faint | light | standard | heavy (None = by seed, 'standard' about two covers in three)
     pixel_palette: object = None  # pixelart family: art (the picture's own colours) | pico8 | c64 | gameboy (None = by seed)
     duo: object = None       # budget family: force one-colour duotone window (None=auto from art)
     read_down: bool = True   # spine text reads top->bottom (US VHS convention)
@@ -438,8 +536,12 @@ def fit_name(key, text, max_w, hi=16, lo=9, sp=0):
     r_ = CN.fit_text(text, max_w, hi, lo, lambda t_, s_, sp_: swidth(t_, font(key, s_), sp_), sp=sp)                    # parentheticals / initialism / first word / word-boundary cut; None = omit the label (no 'PILLBUGGAM...')
     return (font(key, r_[1]), r_[0]) if r_ else (font(key, lo), '')
 def ellipsize(text, f, max_w, sp=0):
+    t0 = text
     while text and swidth(text + '…', f, sp) > max_w: text = text[:-1]
-    return text.rstrip() + '…'
+    if ' ' in t0.strip() and text.strip() != t0.strip():                                                     # round 12 (de-slop): cut on a WORD, never in the middle of one ('THIRD-PERSON SHOOT…', 'A STUDIO MDHR ENTERTAINMENT PRODUCTI…')
+        k = text.rfind(' ')
+        if k >= max(6, len(text) * .45): text = text[:k]
+    return text.rstrip(' ,-/·*') + '…'
 
 def palette(img):
     a = np.asarray(img.convert('RGB').resize((48, 72)), np.uint8).reshape(-1, 3).astype(np.float32)
@@ -474,6 +576,8 @@ def unletterbox_box(img):
     if not (.12 * 450 <= best <= .5 * 450 and b0 > .08 * 450 and b1 < .92 * 450 and float(on.mean()) < .45): return None
     bars = np.r_[r[:max(b0 - 3, 1)], r[b1 + 3:]]
     if len(bars) and float(bars.mean()) > .5 * float(r[b0 + 3:b1 - 3].mean() + 1e-3): return None       # real letterbox bars are BLURRED copies (energy far below the band); textured bars = ordinary dark art
+    gm_ = np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)); bm_ = np.r_[gm_[:max(b0 - 3, 1)].ravel(), gm_[b1 + 3:].ravel()]
+    if len(bm_) and float(np.percentile(bm_, 99.5)) > 130.: return None                                  # round 12 (S4, Stray; also Control): a BLURRED copy has no sharp edge of its own (Google Earth VR: 72); a logo card on flat black (Stray: 545) or dark key art with lettering (Control: 246) has, and cropping to its 'sharp band' cut the cat's ears / kept only a title strip
     return int((b0 + 2) / 450 * img.height), int((b1 - 2) / 450 * img.height)        # (y0, y1) of the sharp band
 
 def surround_crop(art, boxes):
@@ -526,6 +630,9 @@ def extend_art(A, top_e, bot_e, seed, modes=('auto', 'auto')):
 
 ART_FX = {}       # per render: {'kind', 'ramp', 'seed'} = the printed-art look every large picture goes through (set by render())
 FX_FAMS = {'typecard', 'paperback', 'gigposter', 'wrap', 'layered', 'poster', 'overprint', 'collector', 'ribbon', 'grid80', 'sunset', 'arcs', 'rental', 'paperprint', 'sleeve', 'colorspine', 'cutposter', 'atari', 'frostlabel'}
+STENCIL_LOCAL = float(os.environ.get('VHS_STENCIL_LOCAL', .4))      # share of the stencil look's tone that is judged locally (0 = the old global thresholds)
+EXACT_BLEED = float(os.environ.get('VHS_EXACT_BLEED', .35)); EXACT_TEX = float(os.environ.get('VHS_EXACT_TEX', 1.0))      # round 12 (owner): the title is masked but must not look pasted on: it takes this share of the look's COLOUR and the look's own fine texture (halftone / hatch / grain) at this strength
+EXACT_KEEP = float(os.environ.get('VHS_EXACT_KEEP', 1.0)); EXACT_SOFT = float(os.environ.get('VHS_EXACT_SOFT', .6))       # an exact (logo-shaped) title mask: how much of the original the glyph pixels keep, and the edge feather in px
 FX_TITLE_KEEP = {'comic': .9, 'stencil': .85, 'pop': .75, 'engrave': .75, 'riso': .7, 'posterize': .6, 'gradmap': .55}      # how much of the ORIGINAL a baked title's glyph pixels keep (the owner's idea: ease the look off on the name, feather the edge)
 FX_FACE_KEEP = {'comic': .7, 'stencil': .88, 'pop': .65, 'engrave': .75, 'riso': .5, 'posterize': .65, 'gradmap': .35}      # a half-strength keep reads as a ghostly double exposure: the face either stays itself or the look owns it
 FX_KINDS = ['gradmap', 'posterize', 'riso', 'pop', 'stencil', 'engrave', 'comic']; FX_KIND_W = [.04, .03, .03, .025, .03, .025, .02]
@@ -546,6 +653,45 @@ def dom_ground(P, tol=.13, share=.22):
     sel = np.abs(P - P[ix == top].mean(0)).max(1) < tol
     return np.median(P[sel], 0).astype(np.float32) if sel.mean() >= share else None
 
+def mark_mask(x, y, a):
+    """round 8: the spine's printed marks (Steam badge, format glyphs, barcode) keep their own cut-out mask for the whole render (LAYOUT['mark_mask'], (H, W) 0..1) so the face-colour re-ink can treat THEM, not guess at them from pixels"""
+    mm = LAYOUT.get('mark_mask')
+    if mm is None: mm = LAYOUT['mark_mask'] = np.zeros((H, W), np.float32)
+    a = np.asarray(a, np.float32); a = a / 255. if a.max() > 1.5 else a; h_, w_ = a.shape[:2]; x0, y0 = max(int(x), 0), max(int(y), 0); x1, y1 = min(int(x) + w_, W), min(int(y) + h_, H)
+    if x1 > x0 and y1 > y0: mm[y0:y1, x0:x1] = np.maximum(mm[y0:y1, x0:x1], a[y0 - int(y):y1 - int(y), x0 - int(x):x1 - int(x)])
+
+MARK_KEEP = .6
+def spine_contrast(sp, M, flipped):
+    """round 8 (owner: 'we already have the symbols cut out - mask them, about half, so some recolour bleeds through but the mark never melts into the ground'): every printed mark (own cut-out mask, `mark_mask`; small text lines by box) is judged by the ground it sits on. (a) the ground around it kept its colour (a design panel the re-ink left alone): the mark is put back as printed; (b) the ground was re-inked and the print's light-dark order kept: the printed mark is blended back through its mask at MARK_KEEP; (c) the re-ink FLIPPED the ground: the mark goes to whichever extreme the new ground leaves room for (full strength on the mask, so it neither melts nor looks stamped: it is the ground's own hue, dark or light)"""
+    wv = np.array([.299, .587, .114], np.float32); mm = LAYOUT.get('mark_mask'); mm = np.zeros((H, W), np.float32) if mm is None else mm.copy(); h_, w_ = M.shape[:2]
+    boxes = [tuple(it_.box) for it_ in PRINT.items if it_.kind == 'text' and (it_.panel == 'spine' or it_.box[2] < 125) and it_.box[3] - it_.box[1] < 100] + list(LAYOUT.get('mark_boxes', ()))      # small printed lines on the spine (year, imprint, catalogue number, a builder's emblem): masked from their own box where the print differs from its ground; the title (tall) is not one
+    lp_ = sp @ wv
+    for bx_ in boxes:
+        x0_, y0_, x1_, y1_ = max(int(bx_[0]) - 2, 0), max(int(bx_[1]) - 2, 0), min(int(bx_[2]) + 2, w_), min(int(bx_[3]) + 2, H); pt_ = lp_[y0_:y1_, x0_:x1_]
+        if pt_.size > 20:
+            ya_, yb_, xa_, xb_ = max(y0_ - 7, 0), min(y1_ + 7, H), max(x0_ - 7, 0), min(x1_ + 7, w_); big_ = lp_[ya_:yb_, xa_:xb_]; rg_ = np.ones(big_.shape, bool); rg_[y0_ - ya_:y1_ - ya_, x0_ - xa_:x1_ - xa_] = False
+            ref_ = float(np.median(big_[rg_])) if rg_.sum() > 20 else float(np.median(pt_))                          # round 12 (Dave the Diver): the GROUND is read from the ring round the line, not the median of the box: a bold line fills over half its box, its median is the INK, and the whole ground became the 'mark' (a dark rectangle with faint letters in it)
+            mm[y0_:y1_, x0_:x1_] = np.maximum(mm[y0_:y1_, x0_:x1_], (np.abs(pt_ - ref_) > .1).astype(np.float32))
+    m0 = mm[:, :w_]
+    if not m0.any(): return M
+    out = M.copy(); lm = M @ wv; k3 = np.ones((3, 3), np.uint8); grp = cv2.dilate((m0 > .3).astype(np.uint8), np.ones((9, 9), np.uint8))
+    n_, lab = cv2.connectedComponents(grp, connectivity=8)
+    for c in range(1, n_):
+        reg = lab == c; core = reg & (m0 > .05); ys_, xs_ = np.nonzero(reg)
+        if len(ys_) == 0 or not core.any(): continue
+        y0_, y1_, x0_, x1_ = max(ys_.min() - 12, 0), min(ys_.max() + 13, H), max(xs_.min() - 12, 0), min(xs_.max() + 13, w_)
+        sub = np.zeros((y1_ - y0_, x1_ - x0_), np.uint8); sub[(reg[y0_:y1_, x0_:x1_])] = 1; ring = (cv2.dilate(sub, np.ones((15, 15), np.uint8)) > 0) & (cv2.dilate(sub, np.ones((5, 5), np.uint8)) == 0)
+        if ring.sum() < 30: continue
+        gM = float(np.median(lm[y0_:y1_, x0_:x1_][ring])); gS = float(np.median(lp_[y0_:y1_, x0_:x1_][ring])); kk = cv2.GaussianBlur(m0[y0_:y1_, x0_:x1_], (0, 0), .5)[..., None]
+        sl = (slice(y0_, y1_), slice(x0_, x1_)); cS = float(np.median(lp_[sl][core[sl]])) - gS; cM = float(np.median(lm[sl][core[sl]])) - gM
+        if abs(gM - gS) < .06: out[sl] = M[sl] + (sp[sl] - M[sl]) * kk                                                                         # (a) the ground around it kept its colour: the mark is as printed
+        elif abs(cS) < .08 or (cS * cM > 0 and abs(cM) >= min(.22, .5 * abs(cS))): out[sl] = M[sl] + (sp[sl] - M[sl]) * (kk * MARK_KEEP)                                          # (b) re-inked ground, light-dark order kept
+        else:                                                                                                                                  # (c) the ground flipped, or the re-ink left the mark under half its printed contrast (a light year on a light ground): it goes to the extreme the new ground leaves room for
+            g3 = np.median(M[sl][ring], 0); tg = np.clip(g3 * .3 + .7, 0, 1) if gM < .5 else g3 * .22; out[sl] = M[sl] + (tg - M[sl]) * (np.clip(kk * 1.4, 0, 1) * .88)
+    return np.clip(out, 0, 1)
+
+SPINE_SAME_PALETTE = {'bars'}      # families whose spine is drawn in the very inks of the face (checked per cover against the colours, below): no re-ink
+
 def spine_match(T, style, seed, art):
     """(drawn 50/50 match vs contrast when the style leaves it open: owner call 2026-11-01) T: float ink sheet (H,W,3) 0..1. Re-ink the spine strip in the FACE's colourway (a gradient map of its luminance through the picture's dark / mid / light), keeping the spine's own light-dark order so every label stays as legible as before"""
     mode = style.spine_match
@@ -563,7 +709,11 @@ def spine_match(T, style, seed, art):
         if lo is not None and l_ < lo: c = c * (lo / max(l_, 1e-3)) if l_ > .02 else np.full(3, lo, np.float32)
         if hi is not None and l_ > hi: c = c * (hi / l_)
         return np.clip(c, 0, 1)
-    sp = T[:, :x0]; ys = np.clip(sp @ np.array([.299, .587, .114], np.float32), 0, 1)[..., None]
+    sp = T[:, :x0]; ys = np.clip(sp @ np.array([.299, .587, .114], np.float32), 0, 1)[..., None]; ys0_ = ys[..., 0].copy()
+    sq_ = np.clip((sp[40:H - 40].reshape(-1, 3) * 7.99).astype(np.int32), 0, 7); ix_ = sq_[:, 0] * 64 + sq_[:, 1] * 8 + sq_[:, 2]; cnt_ = np.bincount(ix_, minlength=512); P_ = sp[40:H - 40].reshape(-1, 3)
+    cols_ = [P_[ix_ == b_].mean(0) for b_ in np.nonzero(cnt_ >= .10 * len(ix_))[0]]
+    dm_ = dom_ground(des) if bx is not None and fm.mean() > .14 else None                                                              # the face design's own main colour must be one of the spine's (a black spine under an orange face is NOT a match)
+    if style.family in SPINE_SAME_PALETTE and cols_ and dm_ is not None and any(np.abs(c_ - dm_).max() < .12 for c_ in cols_) and all((np.abs(des - c_).max(1) < .12).mean() >= .08 for c_ in cols_): return T                          # round 8 (owner: 'the top is black on the face, the spine's top went grey-white - find the real fix'): a spine whose big colours ARE already colours of the face DESIGN (the part round the picture window, never a full-bleed picture; Bars: black and tan on both) speaks the face's colourway; re-inking it through a gradient map only turned its black band grey
     gl_ = LAYOUT.get('ground'); gy = np.tile(np.asarray(gl_, np.float32) / 255., (H, 1)) if gl_ is not None else None                  # 1. the family's registered ground
     dom_ = None
     if gy is None and bx is not None and fm.mean() > .14 and len(des) > 4000:                                           # 2. the DOMINANT colour of the design round the picture window (Arcs' charcoal, Bars' / Memphis' black, Gigposter's pink): the edge strips below reach into a picture that starts at the margin and read a mix of its pixels (Bars: a grey-lavender spine beside a black face)
@@ -578,9 +728,28 @@ def spine_match(T, style, seed, art):
         lo_ = c0 + (G3 - c0) * np.clip(ys / yg, 0, 1); hi_ = G3 + (c2 - G3) * np.clip((ys - yg) / (1. - yg), 0, 1); gr = np.where(ys < yg, lo_, hi_).astype(np.float32); ch_ = (sp.max(2) - sp.min(2)); wc_ = np.clip((ch_ - .12) / .18, 0, 1)[..., None]
         sg_ = dom_ground(sp[40:H - 40].reshape(-1, 3))                                                                  # the spine's OWN ground colour (Arcs' brown): chromatic, so it used to pass as a stripe accent and survive; it is re-inked unless the face wears that colour too (Brandblock's yellow frame) - then it is the colourway
         if sg_ is not None and (np.abs(des - sg_).max(1) < .15).mean() < .04: wc_ = wc_ * (1 - np.clip(1.4 - np.abs(sp - sg_).max(2) / .11, 0, 1))[..., None]
-        T = T.copy(); T[:, :x0] = np.clip((gr * .94 + sp * .06) * (1 - wc_) + sp * wc_, 0, 1); return T                  # the design's own colour accents (the stripe stacks) keep their colour: only the neutral ground is re-inked
+        flipped = bool(abs(Lg - float(np.median(ys0_[40:H - 40]))) > .3)
+        M = np.clip((gr * .94 + sp * .06) * (1 - wc_) + sp * wc_, 0, 1)
+        xa_, xb_ = 8, min(x0 - 8, 110); wcb_ = (wc_[:, xa_:xb_, 0] > .5).astype(np.float32); vld_ = np.ones_like(wcb_); sl_ = LAYOUT.get('spine_logo')
+        if sl_ is not None:                                                                                                      # round 10 (Dave the Diver): the spine's own title / logo is not 'design ground': a saturated logo spanning the label width made every letter row count as a kept coloured band and its black ground stayed as black bars
+            lx_, ly_, la_ = sl_; lm_ = np.zeros((H, x0), np.uint8); ys_, xs_ = max(ly_, 0), max(lx_, 0); sub_ = la_[:H - ys_, :x0 - xs_] if la_.shape[0] and la_.shape[1] else la_; lm_[ys_:ys_ + sub_.shape[0], xs_:xs_ + sub_.shape[1]] = (sub_ > .05)
+            vld_ = 1. - cv2.dilate(lm_, np.ones((7, 7), np.uint8))[:, xa_:xb_].astype(np.float32)
+        if sl_ is not None:                                                                                                      # round 12: a logo on its own plate, or one with BOTH dark and light parts (Undertale's black letters in a grey outline), keeps its printed tones: the re-ink / flip mapped its dark letters through the ground ramp and the whole logo came out one cream slab
+            lx_, ly_, la_ = sl_; pm_ = np.zeros((H, x0), bool); ys_, xs_ = max(ly_, 0), max(lx_, 0); sub_ = la_[:H - ys_, :x0 - xs_]; pm_[ys_:ys_ + sub_.shape[0], xs_:xs_ + sub_.shape[1]] = sub_ > .5
+            if pm_.sum() > 300:
+                lg_ = ys0_[pm_]; bim_ = float((lg_ < .3).mean()) > .12 and float((lg_ > .42).mean()) > .25
+                if LAYOUT.get('spine_logo_plate') or bim_: M = np.where(pm_[..., None], sp, M)
+        pv_ = np.zeros((H, x0), np.uint8)                                                                                        # round 12 (Dave the Diver): every printed thing on the spine (emblem, glyphs, title) is excluded from the 'kept coloured band' row test with a wide margin; a coloured emblem or logo halo made whole rows read as design bands and the blue-grey ground was kept across the logo and the emblem
+        for it_ in PRINT.items:
+            if it_.panel == 'spine' or it_.box[2] < 125: pv_[max(int(it_.box[1]) - 8, 0):max(int(it_.box[3]) + 9, 0), max(int(it_.box[0]) - 8, 0):max(int(it_.box[2]) + 9, 0)] = 1
+        for eb_ in LAYOUT.get('emb', ()): pv_[max(int(eb_[1]) - 8, 0):max(int(eb_[3]) + 9, 0), max(int(eb_[0]) - 8, 0):max(int(eb_[2]) + 9, 0)] = 1                              # the round emblem is pasted straight on the picture (not registered)
+        vld_ = vld_ * (1. - pv_[:, xa_:xb_].astype(np.float32))
+        rows_ = ((wcb_ * vld_).sum(1) / np.maximum(vld_.sum(1), 1.) > .5) & (vld_.sum(1) >= 12)
+        rk = cv2.medianBlur(rows_.astype(np.uint8)[:, None] * 255, 41)[:, 0] > 127                  # rows whose design ground kept its colour (the tan lower panel of Bars): the WHOLE band stays as printed, title and marks with it (the title is a minority of the row, so the row's median is still the ground). Per-pixel keeping left the panel blotched round the lettering
+        M = np.where(rk[:, None, None], sp, M)
+        T = T.copy(); T[:, :x0] = spine_contrast(sp, M, flipped); return T                  # the design's own colour accents (the stripe stacks) keep their colour: only the neutral ground is re-inked
     c1 = at(md, .25, .62); c0, c2 = at(.35 * dk + .65 * c1 * .3, hi=.15), at(lt, lo=.80)
-    rm = np.where(ys < .45, c0 + (c1 - c0) * (ys / .45), c1 + (c2 - c1) * ((ys - .45) / .55)); T = T.copy(); T[:, :x0] = np.clip(rm * .9 + sp * .1, 0, 1); return T
+    rm = np.where(ys < .45, c0 + (c1 - c0) * (ys / .45), c1 + (c2 - c1) * ((ys - .45) / .55)); T = T.copy(); T[:, :x0] = spine_contrast(sp, np.clip(rm * .9 + sp * .1, 0, 1), False); return T
 
 def set_art_fx(style, seed, art, soft_only=False):
     """choose this cover's printed-art look (deterministic, own RNG stream): the picture is graded INTO the design's inks instead of the design matching the picture"""
@@ -635,8 +804,16 @@ def art_look(A):
         return np.clip(out, 0, 1)
     if k == 'stencil':                               # three flat inks, cut-paper edges: hard thresholds with a wobbled boundary, speckle removed
         rng_ = np.random.RandomState(ART_FX['seed'] % 2 ** 31); nz = cv2.GaussianBlur(rng_.rand(h, w).astype(np.float32), (0, 0), 2.2); nz = (nz - nz.mean()) / max(nz.std(), 1e-3)
-        tc = cv2.createCLAHE(2.2, (4, 6)).apply((t * 255).astype(np.uint8)).astype(np.float32) / 255; tt = cv2.GaussianBlur(tc, (0, 0), 1.0) + nz * .03; q1, q2 = np.percentile(tt, (30, 70)); lv = (tt > q1).astype(np.uint8) + (tt > q2).astype(np.uint8); lv = cv2.medianBlur(lv * 120, 5).astype(np.int32) // 120
+        tc = cv2.createCLAHE(2.2, (4, 6)).apply(cv2.bilateralFilter(cv2.bilateralFilter((t * 255).astype(np.uint8), 9, 28, 7), 9, 28, 7)).astype(np.float32) / 255; t0_ = cv2.GaussianBlur(tc, (0, 0), 1.0); tt = t0_ + nz * .03
+        if STENCIL_LOCAL > 0:                                                                                  # round 12 (Doom: 'looks like the things melted'): global thresholds turn a dark figure into ONE black blob. Where the picture has real local structure (armour folds, hair, cloth) part of the tone is judged against its own neighbourhood and keeps them as the middle ink; flat areas (a cartoon's ground, a sky) keep the global thresholds
+            tl_ = cv2.GaussianBlur(t0_, (0, 0), 26); dv_ = t0_ - tl_; sr_ = np.sqrt(cv2.GaussianBlur(dv_ * dv_, (0, 0), 26)); wl_ = cv2.GaussianBlur(np.clip((sr_ - .03) / .05, 0, 1), (0, 0), 6)
+            loc_ = cv2.GaussianBlur(np.clip(.5 + dv_ / (4. * (sr_ + .035)) * .9, 0, 1), (0, 0), 1.8); tt = tt + (loc_ - t0_) * STENCIL_LOCAL * wl_
+        q1, q2 = _off_plateau(tt, np.percentile(tt, (30, 70))); lv = (tt > q1).astype(np.uint8) + (tt > q2).astype(np.uint8); lv = cv2.medianBlur(lv * 120, 5).astype(np.int32) // 120
         cols = np.stack([c0, c1, c2]).astype(np.float32); out = np.clip(cols[np.clip(lv, 0, 2)] * .92 + A * .08, 0, 1)
+        lb_ = cv2.cvtColor(cv2.GaussianBlur(A, (0, 0), 1.5), cv2.COLOR_RGB2LAB); gm_ = np.zeros((h, w), np.float32)
+        for ci_, sc_ in ((0, 1 / 100.), (1, .8 / 128.), (2, .8 / 128.)): c_ = lb_[..., ci_] * sc_; gm_ += cv2.Sobel(c_, cv2.CV_32F, 1, 0) ** 2 + cv2.Sobel(c_, cv2.CV_32F, 0, 1) ** 2
+        gm_ = np.sqrt(gm_); ln_ = cv2.GaussianBlur(np.clip((gm_ - np.percentile(gm_, 90)) / max(np.percentile(gm_, 99) - np.percentile(gm_, 90), 1e-4), 0, 1), (0, 0), .6)[..., None]      # round 9: ink linework along every strong edge of tone OR colour: a figure the flat thresholds merge into its ground (Celeste's jacket on green) stays drawn
+        out = out * (1 - .7 * ln_) + c0 * .7 * ln_
         kp = _keep_mask(h, w)                                                                             # a baked title keeps its lettering: soft gradient-map there instead of flat cut-outs
         return out * (1 - kp) + np.clip(ramp(cv2.GaussianBlur(t, (0, 0), .6)) * .93 + A * .07, 0, 1) * kp
     if k == 'engrave':                               # single-ink line engraving, lines swell with tone, cross-hatch in the deepest shadows
@@ -658,15 +835,75 @@ def art_look(A):
     m1 = cv2.GaussianBlur(np.clip((np.clip(D * 1.25, 0, 1) - (1 - screen(15, 6.2)) * .9) * 10, 0, 1), (0, 0), .5); m2 = cv2.GaussianBlur(np.clip((np.clip((D - .32) * 1.7, 0, 1) - (1 - screen(75, 6.2)) * .9) * 10, 0, 1), (0, 0), .5)
     out = c2 * (1 - m1[..., None]) + c1 * m1[..., None]; return np.clip(out * (1 - m2[..., None]) + c0 * m2[..., None], 0, 1)
 
-def ink_treat(A, n, strong=False):
+def _off_plateau(tt, qs, bins=100, dense=.02):
+    """round 12 (Cuphead: a flat yellow ground that is 70 % of the picture): a percentile threshold that lands INSIDE a big flat tone splits it by noise into a speckled marble. The threshold moves to the nearer edge of the dense run of tones round it, so the plateau is one flat ink"""
+    lo_, hi_ = float(tt.min()), float(tt.max()); span = max(hi_ - lo_, 1e-6); hst, _ = np.histogram(tt, bins=bins, range=(lo_, hi_)); fr = hst / float(tt.size); out = []
+    for q in qs:
+        k = int(np.clip((q - lo_) / span * bins, 0, bins - 1))
+        if fr[k] < dense * 2: out.append(float(q)); continue
+        a_ = k
+        while a_ > 0 and fr[a_ - 1] >= dense: a_ -= 1
+        b_ = k
+        while b_ < bins - 1 and fr[b_ + 1] >= dense: b_ += 1
+        up = lo_ + (b_ + 1.6) * span / bins; dn = lo_ + (a_ - .6) * span / bins
+        out.append(float(up if (up - q) <= (q - dn) else dn))
+    return out[0], out[1]
+
+def window_gmask(bw, bh):
+    """glyph mask of the capsule's baked title in the coordinates of a picture window bw x bh (the logo's own alpha when it was found on the capsule, else the text net's band), through the crop / fit that built the window. Cached per render in FOCUS. Direct ink_treat callers (frostlabel, noirpanel, wrap ...) never went through treat_art, so a gradmap / engrave look ate the title there (Dave the Diver, round 10)"""
+    if not (FOCUS_ON and FOCUS and FOCUS.get('title') and FOCUS.get('maps') and ART_FX): return None
+    art = FOCUS.get('art'); c_ = FOCUS.get('_gm')
+    if c_ is None:
+        try:
+            g0 = VS.glyph_mask(np.asarray(art.convert('RGB')), list(FOCUS['title']), grow=3); ex = False
+            if _LOGO_GM.get('art') is art and _LOGO_GM['m'].shape == (art.height, art.width):
+                lm_ = _LOGO_GM['m']; g0 = _merge_logo_gm(g0, lm_); ex = True
+        except Exception: g0, ex = None, False
+        c_ = FOCUS['_gm'] = (g0, ex)
+    if c_[0] is None: return None
+    m = mask_to_window(np.asarray(c_[0], np.float32), bw, bh)
+    if m is None or float(m.max()) <= 0: return None
+    ART_FX['exact'] = c_[1]; return m
+
+def _glyph_contrast(A, gm, need=.24):
+    """glyph pixels (mask gm) must stand off the ring around them by `need` luminance, else they are lifted / sunk toward that"""
+    m = (gm > .5).astype(np.uint8)
+    if m.sum() < 60: return A
+    L = A.mean(2)
+    n, lab = cv2.connectedComponents(cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_RECT, (25, 9))))      # one component per line of lettering
+    out = A.copy()
+    for i in range(1, n):
+        reg = lab == i
+        gl = reg & (m > 0)
+        if gl.sum() < 60: continue
+        ys, xs = np.where(reg); y0, y1, x0, x1 = max(ys.min() - 14, 0), ys.max() + 15, max(xs.min() - 14, 0), xs.max() + 15
+        mm = m[y0:y1, x0:x1]; Ls = L[y0:y1, x0:x1]
+        ring = (cv2.dilate(mm, np.ones((19, 19), np.uint8)) - cv2.dilate(mm, np.ones((7, 7), np.uint8))) > 0
+        g2 = gl[y0:y1, x0:x1]
+        if ring.sum() < 60: continue
+        lr, lg = float(np.median(Ls[ring])), float(np.median(Ls[g2]))
+        if abs(lr - lg) >= need: continue
+        tgt = float(np.clip(lr + need * 1.15 if lr < .6 else lr - need * 1.15, .04, .97))      # lighter on a mid / dark ground, darker on a pale one
+        w = (cv2.GaussianBlur(g2.astype(np.float32), (0, 0), 1.0) * .9)[..., None]
+        sub = A[y0:y1, x0:x1]
+        out[y0:y1, x0:x1] = np.clip(out[y0:y1, x0:x1] * (1 - w) + np.clip(sub + (tgt - lg), 0, 1) * w, 0, 1)
+    return out
+
+
+def ink_treat(A, n, strong=False, gm=None, gm_pad=0):
     """float art (h,w,3) -> 'ink': bleed, capped desat, lifted blacks, whites -> paper, misregistration, grain"""
     h, w = A.shape[:2]
     if ART_FX and h >= 400 and w >= 300:
-        A0 = A; A = art_look(A); gm = ART_FX.pop('gmask', None)
+        A0 = A; A = art_look(A); gm_ = ART_FX.pop('gmask', None)
+        if gm is not None and gm_pad: gm = np.pad(gm, ((0, 0), (gm_pad, 0)))                    # the mask of the front panel, left-padded to the picture that also carries the extended spine side
+        elif gm is None: gm = gm_ if gm_ is not None else window_gmask(w, h)
         m0_, m1_ = float(A0.mean()), float(A.mean())
         if m0_ < .34 and m1_ > m0_ + .06: A = np.clip(A * ((m0_ + .06) / m1_), 0, 1)                    # a dark picture must stay dark: the look may not wash it out into a pale blob (Outer Wilds in riso: the campfire scene became a white smear)
         if gm is not None and gm.shape == A.shape[:2]:               # soft, feathered blend: glyph pixels keep (1 - strength) of the look, edges melt into the styled picture
-            g_ = cv2.GaussianBlur(cv2.dilate(gm, np.ones((3, 3), np.uint8)), (0, 0), 1.5)[..., None] * FX_TITLE_KEEP.get(ART_FX['kind'], .6); A = A * (1 - g_) + A0 * g_
+            ex_ = ART_FX.pop('exact', False); g_ = (cv2.GaussianBlur(gm, (0, 0), EXACT_SOFT) if ex_ else cv2.GaussianBlur(cv2.dilate(gm, np.ones((3, 3), np.uint8)), (0, 0), 1.5))[..., None] * (EXACT_KEEP if ex_ else FX_TITLE_KEEP.get(ART_FX['kind'], .6))
+            if ex_ and (EXACT_BLEED > 0 or EXACT_TEX > 0): LA_ = A.mean(2); T0_ = A0 * (1 - EXACT_BLEED) + A * EXACT_BLEED + (LA_ - cv2.GaussianBlur(LA_, (0, 0), 2.5))[..., None] * EXACT_TEX; A = A * (1 - g_) + T0_ * g_                 # the glyph keeps its own colours, with a slice of the look's colour and all of its texture
+            else: A = A * (1 - g_) + A0 * g_
+            A = _glyph_contrast(A, gm)                              # a baked name the look flattened (olive on olive) is pushed off its surround
         fm = ART_FX.pop('fmask', None)
         if fm is None and FOCUS_ON:                                  # generic: faces (YuNet) of whatever crop / fit built this window (prot_win maps them), as soft ovals
             fm = np.zeros((h, w), np.float32)
@@ -698,6 +935,8 @@ def treat_art(art, n, plan, seed):
         if ART_FX['keep']:
             try:                                                     # the title's own glyph pixels (text net), mapped onto the treated picture: the look is eased off there so the name stays readable
                 g0 = VS.glyph_mask(np.asarray(art.convert('RGB')), [b for b, _, k_ in focus_prot(art) if k_ == 'title'], grow=3)
+                if _LOGO_GM.get('art') is art and _LOGO_GM['m'].shape == (art.height, art.width):
+                    lm_ = _LOGO_GM['m']; g0 = _merge_logo_gm(g0, lm_); ART_FX['exact'] = True                        # the logo's own shape, when it was found on the capsule
                 if g0 is not None:
                     gh = max(int(round(art.height * s_)), 1); g1 = cv2.resize(g0, (A.shape[1], gh), interpolation=cv2.INTER_AREA); gm = np.zeros(A.shape[:2], np.float32); r0 = max(int(round(ty_)), 0); r1 = min(r0 + gh, A.shape[0])
                     if r1 > r0: gm[r0:r1] = g1[:r1 - r0]; ART_FX['gmask'] = gm
@@ -715,10 +954,19 @@ def vtext(d_img, text, f, fill, cx, cy, down=True, sp=0):
         g_ = CN.gate((cx - f.size * .375, cy - (tw - 8) / 2, cx + f.size * .375, cy + (tw - 8) / 2), text, size=f.size)               # vertical run: ~cap height wide, as long as the text
         if g_ is None: return
         cx += g_[0]; cy += g_[1]
-    px_, py_ = int(cx - t.width / 2), int(cy - t.height / 2)
+    bb_ = t.split()[3].getbbox()
+    ox_ = (t.width - (bb_[0] + bb_[2])) / 2 if bb_ and isinstance(d_img, Image.Image) and cx < 130 and d_img.size == (W, H) else 0.             # spine type: centre the INK (caps sit off the font's em-middle), not the line box
+    px_, py_ = int(cx - t.width / 2 + ox_), int(cy - t.height / 2)
     if isinstance(d_img, Image.Image) and cx < 130 and d_img.size == (W, H):                                  # spine type: same contrast guard as the spine logos
         rgb_ = legible_halo(d_img, t.convert('RGB'), t.split()[3], px_, py_); t = Image.merge('RGBA', (*rgb_.split(), t.split()[3]))
+    if isinstance(d_img, Image.Image) and cx < 130 and d_img.size == (W, H) and text.upper().strip() == ASSETS.get('_title', ''): reg_spine_title(t, px_, py_)
     d_img.paste(t, (px_, py_), t)
+
+def reg_spine_title(t, px, py):
+    """round 7 (owner): a typeset spine title (rotated RGBA `t` pasted at px, py) gets the same final-picture legibility check the logo does (spine_logo_fix): the colourway re-ink / sun fade left it pale on pale or dark on dark (Gigposter, Grindhouse, Typecard, Bars)"""
+    if 'spine_logo' in LAYOUT: return
+    m_ = np.asarray(t.split()[3], np.float32) / 255; ys_, xs_ = np.nonzero(m_ > .05)
+    if len(xs_): LAYOUT['spine_logo'] = (px + int(xs_.min()), py + int(ys_.min()), m_[ys_.min():ys_.max() + 1, xs_.min():xs_.max() + 1]); LAYOUT['spine_logo_kind'] = 'title'
 
 def initials(title): return ''.join(w[0] for w in re.findall(r'[A-Za-z0-9]+', title)[:2]).upper() or 'V'
 def fit_dev_short(dev, n=18):
@@ -731,11 +979,19 @@ def smart_title(t):
     """str.title() that keeps roman numerals and digit words intact (II stays II, 3D stays 3D)"""
     return ' '.join(w.upper() if re.fullmatch(r'[IVXivx]{2,5}[:,.!?]*', w) or any(c.isdigit() for c in w) else w.title() for w in t.split(' '))
 def catno(m): return m.catno or initials(m.title) + '-001'
+def an(name):
+    """round 12 (de-slop): the right article for a printed company name: 'AN ATLUS PRODUCTION', 'A VALVE PRODUCTION' (it printed 'A ATLUS', 'A ASKIISOFT', 'A ARSI')"""
+    w = (name or '').strip().upper().lstrip('"\'(')
+    if not w: return 'A'
+    if w.startswith(('UN', 'UM', 'UP')) and not w.startswith(('UNI', 'UNITY', 'UNREAL')): return 'AN'
+    if w[0] in 'AEIO' or w.startswith(('HONEST', 'HOUR')): return 'AN'
+    return 'A'
+
 def credit(m, max_w, hi=15, lo=10, sp=2):
     """'PUBLISHER PRESENTS . A DEV PRODUCTION' that always fits: falls back to dev-only, then ellipsis. returns (text, font)"""
-    d_ = m.dev.upper(); cands = ([f'{m.publisher.upper()} PRESENTS  \u00b7  A {d_} PRODUCTION'] if m.publisher else []) + [f'A {d_} PRODUCTION']
+    d_ = m.dev.upper(); cands = ([f'{m.publisher.upper()} PRESENTS  \u00b7  {an(d_)} {d_} PRODUCTION'] if m.publisher else []) + [f'{an(d_)} {d_} PRODUCTION', f'{d_} PRESENTS', d_]
     for t in cands:
-        f, ok = fit_font('med', t, max_w, hi, lo, sp)
+        f, ok = fit_font('med', t, max_w, hi + 1, lo + 1, sp)                                               # round 10 (owner): the credit lines read a hair small; +1 px, no more
         if ok: return t, f
     return ellipsize(cands[-1], f, max_w, sp), f
 
@@ -792,6 +1048,9 @@ def tagline(m, max_w, hi=36, lo=20):
     for k in range(len(tags), 0, -1):
         s = ' // '.join(tags[:k]); f, ok = fit_font('bebas', s, max_w, hi, lo, 3)
         if ok: return s, f
+    for t in sorted(tags, key=len):                                                                       # round 12: the shortest whole tag that fits beats a cut-off long one
+        f, ok = fit_font('bebas', t, max_w, hi, lo, 3)
+        if ok: return t, f
     f = font('bebas', lo); return ellipsize(tags[0], f, max_w, 3), f
 
 def spine_bone(ink, d, m, st, pal):
@@ -950,7 +1209,7 @@ def barcode(d, x, y, w, h, col, seed):
 def build_budget(art, m, st, pal, plan, n, seed):
     """one-colour black budget release (Helldivers After refs): slogan header, framed window crop, re-inked wordmark, accent spine."""
     hue, conc, msat = hue_stats(art); duo = st.duo if st.duo is not None else (conc > .80 and msat > .30)
-    ac = one_colour_ink(hue); ink = Image.new('RGB', (W, H), BLACK); d = ImageDraw.Draw(ink); logo = find_logo(art)
+    ac = one_colour_ink(hue); LAYOUT['label_ink'] = ac; ink = Image.new('RGB', (W, H), BLACK); d = ImageDraw.Draw(ink); logo = find_logo(art)            # (round 12: the face's symbols print in the same single ink as its lettering)
     # spine
     d.ellipse([27, 22, 89, 84], outline=ac, width=4); d.ellipse([34, 29, 82, 77], outline=ac, width=1); d.text((58, 54), initials(m.title), font=font('black', 22), fill=ac, anchor='mm')
     LAYOUT['vhs_rect'] = (22, 788, 94, 820); d.rectangle([22, 788, 94, 820], outline=ac, width=2); spaced(d, (58, 804), 'VHS', font('black', 18), ac, 2, 'm'); barcode(d, 22, 834, 72, 36, ac, zlib.crc32(m.title.encode()))
@@ -980,16 +1239,16 @@ def build_budget(art, m, st, pal, plan, n, seed):
     ink.paste(Image.fromarray((A * 255).astype(np.uint8)), (wx, y0))
     # wordmark zone
     if use_real:
-        al = np.asarray(rl.split()[3], np.float32) / 255; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (max(1, int(al.shape[1] * sc)), max(1, int(al.shape[0] * sc))), interpolation=cv2.INTER_AREA); (paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2) if not LG.mixed(rl) else ink.paste(rl.resize((al.shape[1], al.shape[0]), Image.LANCZOS).convert('RGB'), (int(362 - al.shape[1] / 2), int(790 - al.shape[0] / 2)), rl.resize((al.shape[1], al.shape[0]), Image.LANCZOS).split()[3]))   # a multi-colour logo (LEGO's red tile) keeps its colours instead of flooding into one block
+        al = np.asarray(rl.split()[3], np.float32) / 255; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (max(1, int(al.shape[1] * sc)), max(1, int(al.shape[0] * sc))), interpolation=cv2.INTER_AREA); reg('logo', (362 - al.shape[1] / 2, 790 - al.shape[0] / 2, 362 + al.shape[1] / 2, 790 + al.shape[0] / 2)); (paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2) if not LG.mixed(rl) else ink.paste(rl.resize((al.shape[1], al.shape[0]), Image.LANCZOS).convert('RGB'), (int(362 - al.shape[1] / 2), int(790 - al.shape[0] / 2)), rl.resize((al.shape[1], al.shape[0]), Image.LANCZOS).split()[3]))   # a multi-colour logo (LEGO's red tile) keeps its colours instead of flooding into one block
     elif real_logo_only:
-        al = np.asarray(rl.split()[3], np.float32) / 255; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (max(1, int(al.shape[1] * sc)), max(1, int(al.shape[0] * sc))), interpolation=cv2.INTER_AREA); paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2)
+        al = np.asarray(rl.split()[3], np.float32) / 255; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (max(1, int(al.shape[1] * sc)), max(1, int(al.shape[0] * sc))), interpolation=cv2.INTER_AREA); reg('logo', (362 - al.shape[1] / 2, 790 - al.shape[0] / 2, 362 + al.shape[1] / 2, 790 + al.shape[0] / 2)); paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2)
     elif logo:
         al = logo['alpha']; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (int(al.shape[1] * sc), int(al.shape[0] * sc)), interpolation=cv2.INTER_AREA)
-        paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2)
+        reg('logo', (362 - al.shape[1] / 2, 790 - al.shape[0] / 2, 362 + al.shape[1] / 2, 790 + al.shape[0] / 2)); paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2)
     else:
         ls, f = wrap2(m.title.upper(), 'black', 430, 76, 26); lh = int(f.size * 1.02); ty = 790 - (len(ls) - 1) * lh / 2
         for i, l in enumerate(ls): d.text((362, ty + i * lh), l, font=f, fill=ac, anchor='mm')
-        yb = ty + (len(ls) - 1) * lh / 2 + f.size * .62; d.rectangle([150, yb, 574, yb + 3], fill=ac); d.rectangle([150, 706, 574, 709], fill=ac)
+        reg('title', (362 - 215, ty - lh / 2, 362 + 215, ty + (len(ls) - .5) * lh)); yb = ty + (len(ls) - 1) * lh / 2 + f.size * .62; d.rectangle([150, yb, 574, yb + 3], fill=ac); d.rectangle([150, 706, 574, 709], fill=ac)
     ct, f3 = credit(m, 430, 12, 9, 3); spaced(d, (362, 876), ct, f3, tuple(int(c * .6) for c in ac), 3, 'm')
     LAYOUT['box'] = (wx, y0, wx + ww, y1); return ink
 
@@ -1018,11 +1277,12 @@ def build_euro(art, m, st, pal, plan, n, seed):
     d.line([108, 0, 108, H], fill=DK, width=1)
     vspine_text(ink, m.title, 'med', 40, 20, DK, 56, 450, 600, 8)
     d.rectangle([44, 40, 68, 64], fill=ac); LAYOUT['vhs_rect'] = (26, 80, 86, 118); spaced(d, (56, 96), 'VHS', font('semi', 16), DK, 3, 'm'); spaced(d, (56, 868), str(m.year), font('med', 15), DK, 2, 'm')
-    aw = 392; a = art.convert('RGB').resize((aw, round(aw * art.height / art.width)), Image.LANCZOS); a = a.crop((0, 0, aw, min(a.height, 600))); note_map('fit', aw / a.height, focus_prot(art), s=aw / art.width, ty=0, sw=aw)
-    A = ink_treat(np.asarray(a, np.float32) / 255, n); ax, ay = 168, 84; ink.paste(Image.fromarray((A * 255).astype(np.uint8)), (ax, ay)); by = ay + A.shape[0] + 26
-    d.line([ax, by, ax + aw, by], fill=DK, width=1); spaced(d, (ax, by + 24), m.title.upper(), font('semi', 20), DK, 4); spaced(d, (ax + aw - swidth(str(m.year), font('med', 14), 3), by + 26), str(m.year), font('med', 14), DK, 3)
-    spaced(d, (ax, by + 52), ' / '.join(t.upper() for t in m.tags[:3]), font('med', 13), (100, 98, 100), 3); spaced(d, (ax + aw / 2, 40), 'VIDEO CASSETTE   NTSC   HI-FI STEREO', font('med', 12), (100, 98, 100), 3, 'm')
-    d.rectangle([ax, 856, ax + 18, 874], fill=ac); spaced(d, (ax + 30, 865), m.dev.upper(), font('med', 13), DK, 3)
+    aw = 428; a = art.convert('RGB').resize((aw, round(aw * art.height / art.width)), Image.LANCZOS); a = a.crop((0, 0, aw, min(a.height, 650))); note_map('fit', aw / a.height, focus_prot(art), s=aw / art.width, ty=0, sw=aw)               # round 12 (owner): the picture was 392 wide with a lot of paper left: bigger, still with a margin all round; the room that is left goes to the title
+    A = ink_treat(np.asarray(a, np.float32) / 255, n); ax, ay = 148, 80; ink.paste(Image.fromarray((A * 255).astype(np.uint8)), (ax, ay)); by = ay + A.shape[0] + 26
+    yw_ = swidth(str(m.year), font('med', 15), 3); ft_, _ = fit_font('semi', m.title.upper(), aw - yw_ - 28, 30, 18, 4); room_ = 836 - (by + 22 + ft_.size)                                    # the title takes the room the picture left: as big as it can be on one line
+    d.line([ax, by, ax + aw, by], fill=DK, width=1); spaced(d, (ax, by + 22 + ft_.size * .5), m.title.upper(), ft_, DK, 4, 'lm'); spaced(d, (ax + aw - yw_, by + 22 + ft_.size * .5), str(m.year), font('med', 15), DK, 3, 'lm')
+    spaced(d, (ax, by + 30 + ft_.size * 1.5), ' / '.join(t.upper() for t in m.tags[:3]), font('med', 14), (100, 98, 100), 3); spaced(d, (ax + aw / 2, 40), 'VIDEO CASSETTE   NTSC   HI-FI STEREO', font('med', 12), (100, 98, 100), 3, 'm')
+    d.rectangle([ax, 856, ax + 18, 874], fill=ac); spaced(d, (ax + 30, 865), m.dev.upper(), font('med', 13), DK, 3); reg('text', (ax, 856, ax + 30 + swidth(m.dev.upper(), font('med', 13), 3), 874))
     LAYOUT['box'] = (ax, ay, ax + aw, ay + A.shape[0]); return ink
 
 def corner_pick(cands, size, ox, oy, bw, bh):
@@ -1074,7 +1334,8 @@ def build_kids(art, m, st, pal, plan, n, seed):
             x += w_
         return im
     lh = int(f.size * .94); y0_ = zc - 6 - (len(ls) - 1) * lh / 2
-    for i_, l in enumerate(ls):
+    LTk = logo_title(ink, st, 140, 580, zc - 4, max(46, 2 * hb - 26), WH, .3, False, .8)           # the real logo (white, hard shadow) on the wavy band when the cover prints one
+    for i_, l in ([] if LTk else enumerate(ls)):
         bi = bouncy(l)
         if bi.width > 470: bi = bi.resize((470, int(bi.height * 470 / bi.width)), Image.LANCZOS)
         ink.paste(bi, (int(360 - bi.width / 2), int(y0_ + i_ * lh - bi.height / 2)), bi)
@@ -1104,13 +1365,34 @@ def emblem(kind, text, col, size=60):
 
 EMBLEMS = ('ring', 'shield', 'hex', 'star', 'globe')
 
-def rating_box(text, size=52):
+def rating_box(text, size=52, col=None):
+    """round 12 (owner): printed ON the cover like an ESRB mark, not stuck on: no black backing, just an outline box with the age and the descriptor in ink (`col`, the cover's own lettering colour), and a shorter box"""
     num = re.search(r'\d+', text); age = int(num.group(0)) if num else 0; sub = 'ALL AGES' if not age else 'MATURE' if age >= 17 else 'TEEN' if age >= 12 else 'EVERYONE'
-    S = size * 3; im = Image.new('RGBA', (S, int(S * 1.15)), (0, 0, 0, 0)); d = ImageDraw.Draw(im); w, h = im.size; cr = (236, 228, 206, 255)
-    d.rectangle([0, 0, w - 1, h - 1], fill=(18, 18, 20, 255), outline=cr, width=S // 24)
-    f, _ = fit_font('black', text, w * .7, int(S * .5), 20); d.text((w / 2, h * .42), text, font=f, fill=cr, anchor='mm')
-    d.line([w * .14, h * .72, w * .86, h * .72], fill=cr, width=max(2, S // 50)); d.text((w / 2, h * .86), sub, font=font('semi', int(S * .12)), fill=cr, anchor='mm')
-    return im.resize((size, int(size * 1.15)), Image.LANCZOS)
+    cr = tuple(col) + (255,) if col is not None else (236, 228, 206, 255); S = size * 3; hh = int(S * .94); im = Image.new('RGBA', (S, hh), (0, 0, 0, 0)); d = ImageDraw.Draw(im); w, h = im.size
+    d.rectangle([0, 0, w - 1, h - 1], outline=cr, width=max(3, S // 26))
+    f, _ = fit_font('black', text, w * .66, int(S * .44), 20); d.text((w / 2, h * .40), text, font=f, fill=cr, anchor='mm')
+    d.line([w * .16, h * .70, w * .84, h * .70], fill=cr, width=max(2, S // 56)); d.text((w / 2, h * .85), sub, font=font('semi', int(S * .115)), fill=cr, anchor='mm')
+    return im.resize((size, int(size * .94)), Image.LANCZOS)
+
+def label_col(ink, rc, over=None):
+    """ink colour for a printed symbol at rect rc: the cover's own lettering colour (LAYOUT['label_ink'] / `over`) when it reads on what is under it, else cream on a dark ground / near-black on a light one"""
+    bg = LG.bg_luminance(ink, tuple(int(v_) for v_ in rc)); c = over if over is not None else LAYOUT.get('label_ink')
+    if c is not None and abs(lum(c) - bg) >= .25: return tuple(int(v_) for v_ in c)
+    return (240, 232, 210) if bg < .5 else (24, 22, 20)
+
+def meld(im, ink, x, y, k=.2):
+    """round 12 (owner: 'a very moderate to light percentage of tint, just enough to cut the harsh contrast'): a printed symbol takes a slice of the ground colour under it"""
+    try:
+        a = np.asarray(im.convert('RGBA'), np.float32); x, y = int(x), int(y); box = np.asarray(ink.crop((x, y, x + im.width, y + im.height)).convert('RGB'), np.float32)
+        if box.shape[:2] != a.shape[:2]: return im
+        g = cv2.GaussianBlur(box, (0, 0), 7); a[..., :3] = a[..., :3] * (1 - k) + g * k; return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
+    except Exception: return im
+
+def with_halo(im, col, k=.55, r=3):
+    """a soft halo in the opposite extreme under thin printed lettering / outline marks (rating box): legible on any busy art without a backing plate"""
+    a = im.split()[3]; pad = r * 3; big = Image.new('L', (im.width + pad * 2, im.height + pad * 2), 0); big.paste(a, (pad, pad))
+    h = big.filter(ImageFilter.MaxFilter(r * 2 + 1)).filter(ImageFilter.GaussianBlur(r * .8)).point(lambda v_: int(v_ * k))
+    out = Image.new('RGBA', big.size, ((16, 14, 12) if lum(col) > .5 else (244, 238, 224)) + (0,)); out.putalpha(h); fg = Image.new('RGBA', big.size, (0, 0, 0, 0)); fg.paste(im, (pad, pad)); out.alpha_composite(fg); return out
 
 def ribbon_colors(pal, dark):
     """(fill, text) for the corner ribbon taken from the cover's own accent, so it sits in the palette instead of a stock yellow / black; falls back to the stock pair for a grey cover"""
@@ -1125,26 +1407,57 @@ def new_ribbon(text, col, box, L=150, wd=26, txt=(24, 22, 20), ang=45):
     f, _ = fit_font('bebas', text, L * .8, 20, 10); spaced(d, (L / 2, wd / 2 + 1), text, f, txt + (255,), 2, 'm')
     return im.rotate(ang, expand=True, resample=Image.BICUBIC)
 
-def score_stamp(score, col, size=74):
-    """round review-score stamp: big number, small caption. col = print colour of the ring"""
-    num, _, lab = score.partition('|'); S = size * 3; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = S / 2; cr = (240, 232, 210, 255)
-    d.ellipse([2, 2, S - 3, S - 3], fill=(18, 18, 20, 235)); d.ellipse([S * .06, S * .06, S * .94, S * .94], outline=col + (255,), width=S // 26); d.ellipse([S * .12, S * .12, S * .88, S * .88], outline=cr, width=max(2, S // 70))
+def score_stamp(score, col, size=74, ang=0, ground=None):
+    """round review-score stamp: big number, small caption. col = print colour of the ring. round 12: upright by default, and the disc takes the cover's own ground (a dark disc on dark art, a cream one on a light cover) instead of a pasted black button"""
+    num, _, lab = score.partition('|'); S = size * 3; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = S / 2
+    gl_ = None if ground is None else float(np.asarray(ground, np.float32) @ np.array([.299, .587, .114], np.float32) / 255.); light = gl_ is not None and gl_ > .55
+    if light: cr = (28, 26, 24, 255); fill = tuple(int(.5 * 246 + .5 * g_) for g_ in ground) + (236,)
+    else: cr = (240, 232, 210, 255); fill = ((18, 18, 20) if ground is None else tuple(int(.7 * 18 + .3 * g_) for g_ in ground)) + (232,)
+    d.ellipse([2, 2, S - 3, S - 3], fill=fill); d.ellipse([S * .06, S * .06, S * .94, S * .94], outline=tuple(col) + (255,), width=S // 26); d.ellipse([S * .12, S * .12, S * .88, S * .88], outline=cr, width=max(2, S // 70))
     f, _ = fit_font('bebas', num, S * .56, int(S * .42), 20); d.text((c, c * .86), num, font=f, fill=cr, anchor='mm')
-    for i, w_ in enumerate(lab.split()[:2]): d.text((c, c * 1.28 + i * S * .1), w_, font=font('semi', int(S * .1)), fill=col + (255,), anchor='mm')
-    return im.resize((size, size), Image.LANCZOS).rotate(8, expand=True, resample=Image.BICUBIC)
+    for i, w_ in enumerate(lab.split()[:2]): d.text((c, c * 1.28 + i * S * .1), w_, font=font('semi', int(S * .1)), fill=tuple(col) + (255,), anchor='mm')
+    im = im.resize((size, size), Image.LANCZOS)
+    return im.rotate(ang, expand=True, resample=Image.BICUBIC) if ang else im
 
 def _corners(w, h):
     """top-left positions of a w x h sticker in each corner / mid-edge of the visible art box, kept MARGIN px (~4%) off the panel edges"""
-    x0, y0, x1, y1 = LAYOUT['box']; ix0, ix1, iy0, iy1 = max(x0 + 10, FRONT0 + MARGIN), min(x1 - 10, W - MARGIN), max(y0 + 10, MARGIN), min(y1 - 10, H - MARGIN)
+    x0, y0, x1, y1 = LAYOUT.get('_cbox') or LAYOUT['box']; ix0, ix1, iy0, iy1 = max(x0 + 10, FRONT0 + MARGIN), min(x1 - 10, W - MARGIN), max(y0 + 10, MARGIN), min(y1 - 10, H - MARGIN)
     return {'tl': (ix0, iy0), 'tr': (ix1 - w, iy0), 'bl': (ix0, iy1 - h), 'br': (ix1 - w, iy1 - h), 'tm': ((ix0 + ix1 - w) / 2, iy0), 'bm': ((ix0 + ix1 - w) / 2, iy1 - h), 'ml': (ix0, (iy0 + iy1 - h) / 2), 'mr': (ix1 - w, (iy0 + iy1 - h) / 2), 'ul': (ix0, iy0 + (iy1 - iy0 - h) * .3), 'ur': (ix1 - w, iy0 + (iy1 - iy0 - h) * .3), 'll': (ix0, iy0 + (iy1 - iy0 - h) * .7), 'lr': (ix1 - w, iy0 + (iy1 - iy0 - h) * .7)}
 
 def slot(w, h, prefs, drop_at=.2, kind='sticker'):
+    """round 7 (owner: stickers / badges / marks were all packed onto the little picture of an inset-window cover; the face and the picture are ONE unit): a family whose picture sits inside a card tries the corners of the WHOLE face first (a sticker may straddle the picture's frame, never more than 55 % of it on the picture), the picture's own corners second"""
+    if LAYOUT.get('inset') and not LAYOUT.get('unit_off') and not LAYOUT.get('_slotting'):
+        LAYOUT['_slotting'] = True; LAYOUT['_cbox'] = (FRONT0, 0, W, H)                                                  # (only the corner grid changes: the protected-box / subject maps stay keyed to the picture box)
+        try: r_ = _slot_box(w, h, prefs, drop_at, kind)
+        finally: LAYOUT['_cbox'] = None; LAYOUT['_slotting'] = False
+        if r_ is not None: return r_
+    return _slot_box(w, h, prefs, drop_at, kind)
+
+def pic_stickers(win):
+    """how many stickers / marks already printed sit mostly (> 30 %) on the picture window"""
+    return sum(1 for n_, r_ in LAYOUT.get('rects', []) if (n_ in ('burst', 'tape', 'studio mark', 'rating box', 'emblem', 'score stamp') or n_.startswith('extra')) and _ov(r_, tuple(win)) > .3 * max(_area(r_), 1.))
+
+SYMBOL_KINDS = ('rating box', 'score stamp', 'emblem', 'studio mark', 'burst')
+def _clear_of_type(rect, lim=.06):
+    """round 12: pixel check for a SYMBOL spot on the flat card (outside the picture): the pixels already printed there (labels run on the finished face, before the wear passes) must not carry small print / rules / barcode bars. Picture / full-bleed spots are exempt (art detail is the art; baked titles are the registry's job)"""
+    ink = LAYOUT.get('_ink_ref'); box = LAYOUT.get('box')
+    if ink is None or box is None: return True
+    if _ov(rect, tuple(box)) > .3 * max(_area(rect), 1.): return True
+    x0, y0, x1, y1 = (int(round(v_)) for v_ in rect); x0, y0, x1, y1 = max(x0 - 4, FRONT0), max(y0 - 4, 0), min(x1 + 4, W), min(y1 + 4, H)
+    if x1 - x0 < 8 or y1 - y0 < 8: return True
+    return corner_detail(ink, (x0, y0, x1, y1)) < lim
+
+def _slot_box(w, h, prefs, drop_at=.2, kind='sticker'):
     """rect of a w x h sticker: the preferred corner (or explicit (x, y)) that buries the least face / baked title / printed element; None when even the best buries more than drop_at of itself"""
-    cs = _corners(w, h); best = None; bx0, by0, bx1, by1 = LAYOUT['box']
+    cs = _corners(w, h); best = None; bx0, by0, bx1, by1 = LAYOUT.get('_cbox') or LAYOUT['box']; win_ = LAYOUT.get('pic') or LAYOUT.get('win')
     for rank, p_ in enumerate(prefs):
         x, y = cs[p_] if isinstance(p_, str) else p_; rect = (x, y, x + w, y + h)
+        if LAYOUT.get('_slotting') and win_ is not None and _ov(rect, tuple(win_)) > .55 * max(_area(rect), 1.): continue
+        if LAYOUT.get('inset') and win_ is not None and _ov(rect, tuple(win_)) > .3 * max(_area(rect), 1.) and pic_stickers(win_) >= 2: continue                 # an inset-window cover carries at most two stickers / marks ON the little picture: the rest take free card or are left off                 # (unit mode) mostly on the picture: that is what the picture's own corners are for
         if not isinstance(p_, str) and (x + w > min(bx1 - 10, W - MARGIN) or y + h > min(by1 - 10, H - MARGIN) or x < max(bx0 + 10, FRONT0 + MARGIN) or y < max(by0 + 10, MARGIN)): continue      # explicit spot would leave the margins
         if not PRINT.can_place(kind, rect, panel='face', physical=bool(LAYOUT.get('phys')), allow=('margin', 'cover', 'sticker', 'seam'))[0]: continue         # duplicate cap: a studio / rating / badge / emblem / score is printed once per cover
+        if LAYOUT.get('phys') and any(it_.panel == 'face' and it_.kind in ('text', 'logo', 'label box') and _ov(rect, it_.box) > 0 for it_ in PRINT.items): continue      # round 12 (S9, Cuphead pixel art): a careless sticker job may cross the ART, never the printed title / credit line
+        if kind in SYMBOL_KINDS and not _clear_of_type(rect): continue                # round 12 (owner, Sekiro gigposter): a symbol never lands on the card's own small print (ticket stub, barcode, credit line, header), whether or not the family registered that print
         pen = obstacle_pen(rect) + rank * .01; rk = pen + (.3 * subject_cov(rect) if kind not in ('studio mark', 'rating box', 'score stamp', 'emblem') else 0.)      # the preferred corner still wins unless it sits on the character; the DROP test below uses the plain penalty
         if best is None or rk < best[0]: best = (rk, rect, pen)
     return best[1] if best and best[2] < (drop_at if (LAYOUT.get('phys') and LAYOUT.get('sloppy')) else min(drop_at, .06)) else None             # a PRINTED sticker never buries a title / logo / baked title / face (<= 6 %); only the stuck-on tape may (sloppy covers)
@@ -1249,6 +1562,11 @@ def composite_over_film(out, lay):
 
 def apply_labels(ink, m, st, pal):
     if not st.labels or 'box' not in LAYOUT: return
+    LAYOUT['_ink_ref'] = ink
+    try: _apply_labels(ink, m, st, pal)
+    finally: LAYOUT.pop('_ink_ref', None)
+
+def _apply_labels(ink, m, st, pal):
     x0, y0, x1, y1 = LAYOUT['box']; ac = pal['raw_accent']; acr = pal['accent']
     if st.family == 'bars': st = replace(st, labels=tuple(l for l in st.labels if l in ('rating', 'score', 'emblem'))[:2])             # bars already carry their own chips / badges in the foot: only small corner marks may ride on the picture
     if x1 - x0 < 340:                                                                                   # small picture window: big stickers would bury it
@@ -1295,7 +1613,7 @@ def apply_labels(ink, m, st, pal):
     rrc = None                                                                                          # bottom row, left->right: rating, emblem.  bottom-right: score
     if 'rating' in st.labels and PRINT.once('rating'):
         b = rating_box(m.rating or 'ALL'); zr_ = LAYOUT.get('label_zone', {}).get('rating'); rrc = (zr_[0], min(zr_[1], H - 20 - b.height / 2) - b.height / 2, zr_[0] + b.width, min(zr_[1], H - 20 - b.height / 2) + b.height / 2) if zr_ else slot(b.width, b.height, ['bl', 'br', 'tl'], kind='rating box')      # a family may park its rating / score in a band of its own (paperback: the foot band) instead of on the picture
-        if rrc: ink.paste(b, (int(rrc[0]), int(rrc[1])), b); reg('rating box', rrc)
+        if rrc: rcol_ = label_col(ink, rrc); b = with_halo(meld(rating_box(m.rating or 'ALL', 52, rcol_), ink, rrc[0], rrc[1], .10), rcol_); ink.paste(b, (int(rrc[0]) - 9, int(rrc[1]) - 9), b); reg('rating box', rrc)
     if 'emblem' in st.labels and not LAYOUT.get('label_zone') and PRINT.once('emblem'):
         k = m.emblem or EMBLEMS[zlib.crc32((m.dev or m.title).encode()) % len(EMBLEMS)]
         if st.family == 'grid80' and k == 'ring': k = 'hex'                                             # grid80's spine already shows ring logos
@@ -1304,10 +1622,15 @@ def apply_labels(ink, m, st, pal):
         if rc:
             ex, ey = int(rc[0]), int(rc[1]); disc = Image.new('L', (66, 66), 0); ImageDraw.Draw(disc).ellipse([0, 0, 65, 65], fill=215); ink.paste(Image.new('RGB', (66, 66), (18, 18, 20)), (ex, ey), disc); ink.paste(e.convert('RGB'), (ex + 6, ey + 6), e); reg('emblem', rc)
     if 'score' in st.labels and m.score and PRINT.once('score'):
-        b = score_stamp(m.score, ac); zs_ = LAYOUT.get('label_zone', {}).get('score'); rc = (zs_[0] - b.width, min(zs_[1], H - 20 - b.height / 2) - b.height / 2, zs_[0], min(zs_[1], H - 20 - b.height / 2) + b.height / 2) if zs_ else slot(b.width, b.height, ['br', 'bl', 'tr'], kind='score stamp')
-        if rc: ink.paste(b, (int(rc[0]), int(rc[1])), b); reg('score stamp', rc)
+        cant_ = (8 if zlib.crc32(m.title.encode()) % 3 == 0 else -6) if st.family in ROUGH_FAMS and zlib.crc32((m.title + 'sc').encode()) % 4 == 0 else 0                                    # round 12 (owner): only rough, busy covers wear it crooked
+        b = score_stamp(m.score, ac, ang=cant_); zs_ = LAYOUT.get('label_zone', {}).get('score'); rc = (zs_[0] - b.width, min(zs_[1], H - 20 - b.height / 2) - b.height / 2, zs_[0], min(zs_[1], H - 20 - b.height / 2) + b.height / 2) if zs_ else slot(b.width, b.height, ['br', 'bl', 'tr'], kind='score stamp')
+        if rc:
+            lc_ = LAYOUT['label_ink'] if LAYOUT.get('label_ink') is not None else label_col(ink, rc, ac); g_ = np.asarray(ink.crop(tuple(int(v_) for v_ in rc)).convert('RGB'), np.float32).reshape(-1, 3).mean(0) if rc[2] > rc[0] and rc[3] > rc[1] else None
+            b = meld(score_stamp(m.score, tuple(int(v_) for v_ in lc_), ang=cant_, ground=g_), ink, rc[0], rc[1], .16); ink.paste(b, (int(rc[0]), int(rc[1])), b); reg('score stamp', rc)
 
-EXTRA_W = {'vhsbox': 76, 'credits': 330, 'price': 96, 'seal': 84, 'holo': 82, 'laurel': 118, 'barcode': 98, 'hifi': 96, 'strip': 150, 'stamp': 150, 'banner': 150, 'diamond': 78, 'ntsc': 66, 'lowprice': 108, 'tagband': 340, 'tile': 70, 'globe': 88, 'gridbadge': 104}
+MELD_K = {'diamond': .24, 'seal': .16, 'holo': .1, 'laurel': .14, 'hifi': .14, 'vhsbox': .12, 'ntsc': .14, 'tile': .18, 'globe': .14, 'gridbadge': .18, 'stamp': .1, 'price': .08, 'lowprice': .08}      # how much ground colour each printed sticker takes
+ROUGH_FAMS = {'grindhouse', 'horror', 'rental', 'budget', 'kids', 'memphis', 'atari', 'gigposter', 'cutposter'}      # families that may carry a crooked score stamp
+EXTRA_W = {'vhsbox': 76, 'credits': 330, 'price': 96, 'seal': 84, 'holo': 82, 'laurel': 118, 'barcode': 98, 'hifi': 74, 'strip': 150, 'stamp': 150, 'banner': 150, 'diamond': 78, 'ntsc': 66, 'lowprice': 108, 'tagband': 340, 'tile': 70, 'globe': 88, 'gridbadge': 104}
 FACE_BASE = {'atari': 1.3, 'bars': .7}                                   # round 6: per-family multiplier on the number of face stickers at a given busy (free space / what looks good); 1 = the general default
 EXTRA_PHYS = {'price', 'holo', 'barcode', 'strip', 'lowprice', 'seal'}                       # stuck-on stickers (ride above the plastic on a wrapped copy); the rest are printed on the card
 EXTRA_PREF = {'vhsbox': ['bl', 'br'], 'credits': ['bm'], 'price': ['tr', 'tl', 'br'], 'seal': ['tr', 'tl'], 'holo': ['bl', 'br', 'tr'], 'laurel': ['bl', 'br', 'bm'], 'barcode': ['br', 'bl'], 'hifi': ['bl', 'br'], 'strip': ['tl', 'tr', 'bm'], 'stamp': ['tm', 'bm', 'tr'], 'banner': ['bm', 'tm'], 'diamond': ['tr', 'br', 'tl'], 'ntsc': ['tl', 'tr', 'bl'], 'lowprice': ['tr', 'tl'], 'tagband': ['bm', 'tm'], 'tile': ['tr', 'br', 'tl'], 'globe': ['bl', 'br', 'tl'], 'gridbadge': ['tr', 'bl', 'br']}
@@ -1324,12 +1647,12 @@ def vhs_box(col):
 
 def credits_block(m, col):
     """a small condensed credits strip along the foot (real VHS sleeves: 'A ... PRODUCTION', rating, runtime)"""
-    S = 3; lines = [t for t in (f"A {(m.dev or m.publisher).upper()} PRODUCTION" if (m.dev or m.publisher) else '', f"{(m.publisher or '').upper()} PRESENTS" if m.publisher and m.publisher != m.dev else '', f"RATED {m.rating.upper()}  ·  {m.year}" if m.rating and m.year else (m.year or '')) if t][:2] or ['HI-FI STEREO']
-    f = font('semi', 11 * S); im = Image.new('RGBA', (330 * S, (len(lines) * 15 + 6) * S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    S = 3; lines = [t for t in (f"{an(m.dev or m.publisher)} {(m.dev or m.publisher).upper()} PRODUCTION" if (m.dev or m.publisher) else '', f"{(m.publisher or '').upper()} PRESENTS" if m.publisher and m.publisher != m.dev else '', f"RATED {m.rating.upper()}  ·  {m.year}" if m.rating and m.year else (m.year or '')) if t][:2] or ['HI-FI STEREO']
+    f = font('semi', 12 * S); im = Image.new('RGBA', (330 * S, (len(lines) * 15 + 6) * S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     for i, t in enumerate(lines): spaced(d, (165 * S, (9 + i * 15) * S), ell(t, f, 320 * S, 2), f, col + (255,), 2, 'm')
     return im.resize((330, len(lines) * 15 + 6), Image.LANCZOS)
 
-TAGBAND_LINES = ['WATCH IT AGAIN AND AGAIN', 'THE ONE EVERYONE IS TALKING ABOUT', 'NOW PLAYING ON YOUR SCREEN', 'PLAY IT LOUD', 'BE KIND, REWIND', 'ONE LAST ADVENTURE', 'FROM THE HOME OF GREAT GAMES', 'FIRST TIME ON VIDEO']
+TAGBAND_LINES = ['BE KIND, REWIND', 'FIRST TIME ON VIDEO', 'NOW ON VIDEO', 'HI-FI STEREO', 'VIDEO CASSETTE']                                  # round 12 (de-slop): only lines a tape sleeve really carries; the invented hype ('THE ONE EVERYONE IS TALKING ABOUT', 'ONE LAST ADVENTURE', 'FROM THE HOME OF GREAT GAMES', 'PLAY IT LOUD' ...) is gone
 def tagband(m, col, rr):
     """a slim tagline band across the foot (23% of the fan covers carry one): the store's slogan, else a tag list, else a stock line; dark strip, spaced caps, end ticks"""
     S = 3; txt = (m.slogan.upper() if m.slogan else '  *  '.join(t.upper() for t in m.tags[:3]) if rr.random() < .6 and m.tags else rr.choice(TAGBAND_LINES)); f, _ = fit_font('semi', txt, 300 * S, 15 * S, 9 * S, 3 * S)
@@ -1367,11 +1690,12 @@ def place_extras(ink, m, st, pal):
     if x1 - x0 < 440 or y1 - y0 < .8 * H: boxes_ = [(CN.GEO.face_x0 + 6, 6, W - 6, H - 6), box0_]; ex = ex[:2 if (st.busy or 0.) < .8 else 3]         # round 6: an inset-window family tries the corners of the whole FACE first (flat card around the picture), the little picture second                # v3 (owner: every family carries the stickers; `busy` decides how many): an inset-window family takes up to two - slot() keeps them off its type
     if False: return                                    # an inlaid picture window (budget / bars / ribbon ...): extras would be squeezed onto the little picture - full-art covers only for now
     col_l = (244, 238, 222); film = PROFILES[st.profile].get('film', 0) > 0; ac = pal['raw_accent']; rr = random.Random(zlib.crc32(m.title.encode()) + 17)
+    _g = np.asarray(ink.crop((int(x0), int(y0), int(x1), int(y1))).resize((48, 72)), np.float32).reshape(-1, 3); _gm = _g.mean(0); _gs = _g[_g.max(1) - _g.min(1) > 30]; _gm = _gs.mean(0) if len(_gs) > 200 else _gm; ground_dark = tuple(int(c * .40 + 6) for c in _gm)          # round 12: stickers with a fixed blue ground take a deep shade of THE COVER's own hue (a blue diamond on a purple Portal looked pasted on)
     for k in ex:
         if not PRINT.once('extra ' + k): continue
         fn = {'price': lambda: SK.price_sticker(rr.choice(['$3.99', '$4.99', '$9.99', '$14.99', '$19.99']), seed=rr.randint(0, 99)), 'seal': lambda: SK.gold_seal(rr.choice(['SPECIAL EDITION', "COLLECTOR'S", 'LIMITED']), seed=rr.randint(0, 99)), 'holo': lambda: SK.hologram_sticker(rr.choice(['OFFICIAL', 'GENUINE', 'LICENSED']), seed=rr.randint(0, 99)),
               'laurel': lambda: SK.laurel_badge(rr.choice(['GAME OF THE YEAR', "CRITICS' CHOICE", 'BEST SELLER']), (m.year if str(m.year).isdigit() else ''), col=(240, 232, 210), seed=rr.randint(0, 99)), 'barcode': lambda: SK.barcode_sticker(seed=rr.randint(0, 999)), 'hifi': lambda: SK.hifi_box(), 'strip': lambda: SK.rewind_strip(seed=rr.randint(0, 99)),
-              'stamp': lambda: SK.promo_stamp(rr.choice(['PROMO COPY - NOT FOR RESALE', 'PREVIEW COPY', 'RENTAL ONLY']), col=rr.choice([(176, 40, 40), (40, 56, 130)]), seed=rr.randint(0, 99)), 'banner': lambda: SK.banner_ribbon(rr.choice(["COLLECTOR'S EDITION", 'LIMITED RUN', "DIRECTOR'S CUT"]), col=ac, seed=rr.randint(0, 99)), 'diamond': lambda: SK.diamond_badge('HQ', 'HIGH GRADE'),
+              'stamp': lambda: SK.promo_stamp(rr.choice(['PROMO COPY - NOT FOR RESALE', 'PREVIEW COPY', 'RENTAL ONLY']), col=rr.choice([(176, 40, 40), (40, 56, 130)]), seed=rr.randint(0, 99)), 'banner': lambda: SK.banner_ribbon(rr.choice(["COLLECTOR'S EDITION", 'LIMITED RUN', "DIRECTOR'S CUT"]), col=ac, seed=rr.randint(0, 99)), 'diamond': lambda: SK.diamond_badge('HQ', 'HIGH GRADE', col=ground_dark),
               'ntsc': lambda: SK.ntsc_corner('NTSC'), 'tile': lambda: SK.retro_tile(initials(m.title)[:1], seed=rr.randint(0, 99)), 'globe': lambda: SK.wire_globe(rr.choice(['VIDEO SYSTEM', 'HI-FI VIDEO', 'WORLD WIDE']), seed=rr.randint(0, 99)), 'gridbadge': lambda: SK.grid_badge(rr.choice(['HI-FI', 'STEREO', 'VIDEO']), rr.choice(['VIDEO SYSTEM', 'HIGH GRADE', 'PLAY BACK']), seed=rr.randint(0, 99)), 'lowprice': lambda: SK.new_lower_price(seed=rr.randint(0, 99))}.get(k)
         if k in ('vhsbox', 'credits', 'tagband'): fn = (lambda k=k: vhs_box(col_l) if k == 'vhsbox' else credits_block(m, col_l) if k == 'credits' else tagband(m, ac if lum(ac) > .25 else (236, 206, 90), rr))
         try: im = fn()
@@ -1393,8 +1717,8 @@ def place_extras(ink, m, st, pal):
         rc = None; used = [r_ for n_, r_ in LAYOUT.get('rects', []) if n_ in ('ribbon', 'burst', 'tape', 'rental', 'rating box', 'emblem', 'score stamp', 'logo') or n_.startswith('extra')]
         for sj_ in (.22, 2.):                                                                                      # first corner that is free, not crowded by another label, not sitting on in-art detail and (first pass) not on the character; the second pass accepts the character
             for bx_, pref in [(b_, p_) for b_ in boxes_ for p_ in EXTRA_PREF[k] + (['mr', 'ml', 'ur', 'ul', 'lr', 'll'] if sj_ < 1 and im.width <= 160 and k in EXTRA_PHYS else [])]:      # round 6: corners taken -> a STUCK-ON sticker (price, barcode, seal ...) may sit on a side edge, never on the character; printed marks keep to the corners
-                LAYOUT['box'] = bx_; rc0 = slot(im.width, im.height, [pref], kind='extra ' + k, drop_at=.12)
-                if rc0 and not any(_ov((rc0[0] - 12, rc0[1] - 12, rc0[2] + 12, rc0[3] + 12), u) > 0 for u in used) and corner_detail(ink, rc0) < (.16 if bx_ is box0_ else .07) and (bx_ is box0_ or _ov(rc0, tuple(v_ + o_ for v_, o_ in zip(LAYOUT.get('win', box0_), (-14, -14, 14, 14)))) == 0) and subject_cov(rc0) < sj_: rc = rc0; break
+                LAYOUT['_cbox'] = bx_; LAYOUT['unit_off'] = True; rc0 = slot(im.width, im.height, [pref], kind='extra ' + k, drop_at=.12); LAYOUT['unit_off'] = False; LAYOUT['_cbox'] = None
+                if rc0 and not any(_ov((rc0[0] - 12, rc0[1] - 12, rc0[2] + 12, rc0[3] + 12), u) > 0 for u in used) and corner_detail(ink, rc0) < (.16 if bx_ is box0_ else .07) and (bx_ is box0_ or _ov(rc0, tuple(LAYOUT.get('win', box0_))) <= .55 * _area(rc0)) and subject_cov(rc0) < sj_: rc = rc0; break
             if rc: break
         LAYOUT['phys'] = False; LAYOUT['box'] = box0_
         if not rc: continue
@@ -1402,12 +1726,17 @@ def place_extras(ink, m, st, pal):
         if gname:                                                                                                   # a pooled logo is one ink: cream on a dark patch, near-black on a light one (+ a faint halo when the patch is mid-tone)
             lp_ = float(np.asarray(ink.crop((x, y, x + im.width, y + im.height)).convert('L'), np.float32).mean()) / 255; im = glyph_mark(gname, (24, 20, 20) if lp_ > .5 else (246, 240, 224), w=im.width)
         if k in ('laurel', 'credits') or (k == 'vhsbox' and not gname):                                           # round 6 (placement critique): cream one-ink prints vanished on a cream card - near-black there
-            if float(np.asarray(ink.crop((x, y, x + im.width, y + im.height)).convert('L'), np.float32).mean()) > 150: im = Image.merge('RGBA', (*[Image.new('L', im.size, c_) for c_ in (30, 26, 24)], im.split()[3]))
+            gl_ = np.asarray(ink.crop((x, y, x + im.width, y + im.height)).convert('L'), np.float32) / 255; am_ = np.asarray(im.split()[3], np.float32) > 40; under_ = gl_[am_] if am_.any() else gl_.ravel()          # round 9: judge by the pixels the lettering really covers, not the box mean (Celeste's credit line sat half on pale blotches, half on dark green)
+            cs_ = [(float((np.abs(under_ - lc_) > .32).mean()), c_) for lc_, c_ in ((.1, (30, 26, 24)), (.93, (244, 238, 222)))]; best_ = max(cs_, key=lambda t_: t_[0])
+            im = Image.merge('RGBA', (*[Image.new('L', im.size, c_) for c_ in best_[1]], im.split()[3]))
+            if best_[0] < .75:                                                                                      # neither ink reads everywhere: a thin contrasting keyline
+                ha_ = im.split()[3].filter(ImageFilter.MaxFilter(3)); hl_ = Image.new('RGBA', im.size, ((244, 238, 222) if best_[1][0] < 100 else (30, 26, 24)) + (0,)); hl_.putalpha(ha_.point(lambda v_: int(v_ * .85))); hl_.alpha_composite(im); im = hl_
         a_ = im.split()[3]
         if film and phys:
             ol = LAYOUT.get('over_film') or Image.new('RGBA', ink.size, (0, 0, 0, 0)); ol.alpha_composite(im, (x, y)); LAYOUT['over_film'] = ol
         else:
             if phys: sh_ = Image.new('L', (im.width + 12, im.height + 12), 0); sh_.paste(a_, (6, 6)); sh_ = sh_.filter(ImageFilter.GaussianBlur(1.6)).point(lambda v_: int(v_ * .38)); ink.paste(Image.new('RGB', sh_.size, (0, 0, 0)), (x - 6 + 1, y - 6 + 2), sh_)
+            if k in MELD_K: im = meld(im.convert('RGBA'), ink, x, y, MELD_K[k]); a_ = im.split()[3] if a_.size == im.size and a_.getextrema()[1] > 0 and k not in ('barcode',) else a_             # round 12 (owner): printed symbols take a light slice of the ground colour under them
             ink.paste(im.convert('RGB'), (x, y), a_)
         reg('extra ' + k, rc); fgr_ |= kg_ if k in ('vhsbox', 'hifi') else set()
     LAYOUT['face_glyphs'] = LAYOUT['glyphs'][gl0_:]; del LAYOUT['glyphs'][gl0_:]
@@ -1438,11 +1767,36 @@ def fit_extend_raw(art, sw, sh_max, seed, max_ext=None):
 def fit_extend(art, sw, sh_max, n, seed, max_ext=None): return ink_treat(fit_extend_raw(art, sw, sh_max, seed, max_ext), n)
 
 def blood(d, x0, x1, y0, rng, n_drips=9, col=(150, 10, 16)):
-    d.rectangle([x0, y0, x1, y0 + 9], fill=col)
-    for _ in range(n_drips):
-        x = int(rng.integers(x0 + 8, x1 - 8)); w = int(rng.integers(5, 13)); ln = int(rng.integers(24, 110)); d.rounded_rectangle([x, y0, x + w, y0 + ln], w // 2, fill=col); d.ellipse([x - 2, y0 + ln - w // 2, x + w + 2, y0 + ln + w // 2 + 4], fill=col)
-        d.line([x + 2, y0 + 6, x + 2, y0 + ln - 4], fill=(205, 40, 44), width=1)
-    for _ in range(40): x, y, r = int(rng.integers(x0, x1)), int(rng.integers(y0, y0 + 150)), int(rng.integers(1, 4)); d.ellipse([x - r, y - r, x + r, y + r], fill=col)
+    """blood running down from the top edge (y0 should be the real edge). Round 10 (owner: 'looks like paint that dried running down a wall'): the mask is a THICKNESS field, not flat columns. Wet blood is dark and nearly black where it is thick and a clearer red toward its thin edges (translucent: the picture shows through), with a sharp specular glint along each rounded edge, a soft shadow on the picture, uneven stream widths with teardrop ends, hair-thin runs, merged pools under the top edge and spatter. Drawn 3x"""
+    k = 3; Wd = int(x1 - x0); Hh = 200; im = d._image; yb = int(y0)
+    M = np.zeros((Hh * k, Wd * k), np.uint8); xs = np.arange(Wd * k); ph1, ph2, ph3 = rng.uniform(0, 6.28, 3)
+    band = (11 + 5 * np.sin(xs / (k * 11.) + ph1) + 3.5 * np.sin(xs / (k * 4.1) + ph2) + 2 * np.sin(xs / (k * 1.9) + ph3)) * k                  # the pooled edge under the sleeve's top
+    for x in range(Wd * k): M[:int(band[x]), x] = 255
+    def run(c, w, ln, drop):
+        ys = np.linspace(0, ln, max(int(ln * k), 2)); nz = np.convolve(rng.normal(0, 1, len(ys) + 40), np.ones(25) / 25, 'same')[20:-20] * 3.2
+        wv = np.clip(w * (1 - .32 * (ys / ln) ** .9) * (1 + nz * .5), w * .45, w * 1.5); cx = c + rng.uniform(-.06, .06) * ys + 1.0 * np.sin(ys / 17. + c) + np.cumsum(rng.normal(0, .03, len(ys)))
+        for yv, cx_, ww in zip(ys, cx, wv): cv2.circle(M, (int(cx_ * k), int((yv + 8) * k)), max(1, int(ww * k / 2)), 255, -1)
+        if drop:                                                                                                                  # teardrop at the end: heavier, longer than wide
+            bw = w * .72 + 1.2; cv2.ellipse(M, (int(cx[-1] * k), int((ys[-1] + 8 + bw * .55) * k)), (int(bw * k * .8), int(bw * k * 1.25)), 0, 0, 360, 255, -1)
+    cols_ = sorted(rng.choice(np.arange(8, Wd - 8), size=min(n_drips, max(Wd // 14, 1)), replace=False).tolist())
+    for c in cols_:
+        run(c + rng.uniform(-3, 3), float(rng.uniform(4.5, 11)), float(rng.choice([rng.uniform(22, 55), rng.uniform(55, 120), rng.uniform(95, 165)], p=[.4, .4, .2])), rng.random() < .8)
+    for _ in range(max(4, n_drips)):                                                                                              # hair-thin runs
+        run(float(rng.uniform(4, Wd - 4)), float(rng.uniform(1.6, 3.0)), float(rng.uniform(18, 90)), rng.random() < .5)
+    for _ in range(16):                                                                                                           # spatter: small ovals, some with a tail
+        x, y, r = rng.uniform(4, Wd - 4), rng.uniform(24, 150), rng.uniform(.7, 2.6); a_ = rng.uniform(-30, 30)
+        cv2.ellipse(M, (int(x * k), int(y * k)), (int(r * k), int(r * k * rng.uniform(.8, 1.5))), a_, 0, 360, 255, -1)
+    M = cv2.GaussianBlur(M, (0, 0), .6 * k); Mf = np.asarray(Image.fromarray(M).resize((Wd, Hh), Image.LANCZOS), np.float32) / 255
+    T = cv2.distanceTransform((Mf > .5).astype(np.uint8), cv2.DIST_L2, 3); T = cv2.GaussianBlur(T, (0, 0), .7)                      # thickness (px from the nearest edge)
+    ht = cv2.GaussianBlur(np.minimum(T, 5.5), (0, 0), 1.1); gx = cv2.Sobel(ht, cv2.CV_32F, 1, 0) / 8; gy_ = cv2.Sobel(ht, cv2.CV_32F, 0, 1) / 8
+    spec = np.clip(-(gx * .75 + gy_ * .65) * 2.4 - .22, 0, 1) ** 1.6 * (T > 1.7) * np.clip((T - 1.7) / 1.5, 0, 1)                                                    # light from the upper left: a glint on the rounded edges facing it
+    core = np.clip(T / 4.5, 0, 1)[..., None]; edge_c = np.array((150, 14, 18), np.float32); core_c = np.array((78, 3, 7), np.float32) * (np.array(col, np.float32) / np.array((150, 10, 16), np.float32)) ** .35
+    lay = edge_c * (1 - core) + core_c * core; lay = lay * (.94 + .12 * cv2.GaussianBlur(rng.random((Hh, Wd)).astype(np.float32), (0, 0), 2.2)[..., None])
+    lay = lay + np.array((255, 205, 200), np.float32) * (spec * .6)[..., None]
+    al = Mf * np.clip(.7 + .3 * np.clip(T / 2.4, 0, 1), 0, 1)                                                                      # thin edges let the picture through
+    y1_ = min(Hh, im.height - yb); reg_ = np.asarray(im.crop((int(x0), yb, int(x1), yb + y1_)), np.float32)
+    sh_ = np.roll(np.roll(cv2.GaussianBlur(Mf, (0, 0), 2.2), 3, 0), 2, 1)[:y1_, :, None] * .38; reg_ = reg_ * (1 - sh_)                # soft shadow cast on the picture
+    mm = al[:y1_, :, None]; im.paste(Image.fromarray(np.clip(reg_ * (1 - mm) + lay[:y1_] * mm, 0, 255).astype(np.uint8)), (int(x0), yb))
 
 def build_horror(art, m, st, pal, plan, n, seed):
     """horror: art at full height, crushed toward black/red, blood drips from the top, bottom-weighted Creepster title, typewriter tagline"""
@@ -1451,7 +1805,7 @@ def build_horror(art, m, st, pal, plan, n, seed):
     g = A.mean(2, keepdims=True); A = g + (A - g) * .55; A = np.clip((A - .5) * 1.18 + .46, 0, 1) * np.array([1.0, .9, .88], np.float32)   # desaturate, harsher contrast, cold-red cast
     yy_, xx_ = np.mgrid[0:h, 0:w].astype(np.float32); vig = 1 - .62 * np.clip(np.hypot((xx_ - w / 2) / (w * .62), (yy_ - h * .45) / (h * .62)), 0, 1) ** 2.2
     bot = 1 - .88 * np.clip((yy_ - (h - 250)) / 250, 0, 1) ** 1.3; A = A * (vig * bot)[..., None]
-    ink.paste(Image.fromarray((np.clip(A, 0, 1) * 255).astype(np.uint8)), (AX0, 8)); blood(d, AX0, AX1, 8, rg)
+    ink.paste(Image.fromarray((np.clip(A, 0, 1) * 255).astype(np.uint8)), (AX0, 0)); blood(d, AX0, AX1, 0, rg)      # the art starts at the sleeve's top edge, and so does the blood (was 8 px lower, leaving a black strip)
     ls, f = wrap2(m.title.upper(), 'creep', 440, 92, 34, 2); lh = int(f.size * .95); ty = 790 - (len(ls) - 1) * lh / 2
     for i, l in enumerate(ls):
         for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3), (3, 3), (-3, 3)): d.text((360 + ox, ty + i * lh + oy), l, font=f, fill=(10, 0, 0), anchor='mm')
@@ -1529,9 +1883,10 @@ def text_shadow(ink, xy, text, f, fill, shadow=(0, 0, 0), blur_r=3, off=(1, 2), 
         xy = (xy[0] + g_[0], xy[1] + g_[1])
     ink.paste(L, (int(xy[0] - L.width / 2), int(xy[1] - L.height / 2)), L)
 
-def frosted_spine(S, sigma, target=.30, gain=(.45, 1.7), n=None, seed=1):
+def frosted_spine(S, sigma, target=.30, gain=(.45, 1.7), n=None, seed=1, chroma=0.):
     """turn the art strip under the spine into a frosted-glass panel: blurred, pulled to a mid-dark tone so white type is always legible, soft vertical sheen"""
-    S = cv2.GaussianBlur(S, (0, 0), sigma); L = float(S.mean()); S = S * float(np.clip(target / max(L, 1e-3), *gain))
+    S = cv2.GaussianBlur(S, (0, 0), sigma); L = float(S.mean()); g_ = float(np.clip(target / max(L, 1e-3), *gain)); S = S * g_
+    if chroma and g_ < 1: gy_ = S.mean(2, keepdims=True); S = gy_ + (S - gy_) * (1 - chroma * (1 - g_)); hv_ = cv2.cvtColor(np.clip(S, 0, 1).astype(np.float32), cv2.COLOR_RGB2HSV); hh_ = hv_[..., 0]; hv_[..., 0] = hh_ - 24. * chroma * (1 - g_) * np.exp(-((hh_ - 62.) / 22.) ** 2); S = cv2.cvtColor(hv_, cv2.COLOR_HSV2RGB)                  # darkened yellow reads olive: its hue drifts back toward gold / ochre as it dims; round 10 (FrostLabel review): a bright saturated strip pulled down to the spine tone turns olive / khaki (Cyberpunk's acid yellow, Cuphead's gold); frost scatters light, so the darker pane carries less chroma
     h, w = S.shape[:2]; yy_ = np.linspace(0, 1, h)[:, None, None]; S = S * (.86 + .26 * np.exp(-((yy_ - .5) / .28) ** 2))      # brighter belt behind the title
     S = S * (.92 + .08 * np.linspace(1, .6, w)[None, :, None]); return np.clip(S, 0, 1)
 
@@ -1545,7 +1900,7 @@ def build_wrap(art, m, st, pal, plan, n, seed):
         full = ink_treat(fit_extend_raw(art, W, H, seed), n)
         spine = frosted_spine(full[:, :SPW + 40], 16, target=st.spine_tone)[:, :SPW]
     else:
-        front = fit_extend_raw(art, W - SPW, H, seed); left = XL.extend_side(front, SPW, seed + 5, 'left', 'auto'); full = ink_treat(np.concatenate([left, front], 1), n)
+        front = fit_extend_raw(art, W - SPW, H, seed); left = XL.extend_side(front, SPW, seed + 5, 'left', 'auto'); full = ink_treat(np.concatenate([left, front], 1), n, gm=window_gmask(W - SPW, H), gm_pad=SPW)
         spine = frosted_spine(full[:, :SPW], 4, target=st.spine_tone)
     full = full.copy(); full[:, :SPW] = spine
     ink = Image.fromarray((np.clip(full, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(ink)
@@ -1575,8 +1930,12 @@ def hsv_hue(rgb): return float(cv2.cvtColor(np.uint8([[rgb]]), cv2.COLOR_RGB2HSV
 
 def stripe_set(name, pal):
     if name == 'art':
-        h = hsv_hue(pal['raw_accent']); return [hsv_to_rgb((h + o) % 360, .86, .96) for o in (-64, -32, 0, 32, 64)]
+        h = hsv_hue(pal['raw_accent']); return [hsv_to_rgb((h + o) % 360, s_, v_) for o, s_, v_ in ((-26, .55, .98), (-13, .76, .96), (0, .88, .90), (13, .92, .74), (26, .86, .52))]          # round 7 (owner): hue-matched to the picture = ONE colour family stepped pale -> deep (it was a full rainbow centred on the hue, which matched nothing)
     return STRIPES[name]
+
+def sunset_art_ramp(pal):
+    """four sunset-stair stripes in the artwork's own hue: pale tint, light, mid, deep (the setting-sun order, same as STRIPES['sunset'] but taken from the art's accent)"""
+    h = hsv_hue(pal['raw_accent']); return [hsv_to_rgb(h, .30, .98), hsv_to_rgb((h + 14) % 360, .70, .96), hsv_to_rgb((h - 6) % 360, .86, .72), hsv_to_rgb((h - 14) % 360, .92, .42)]
 
 def ell(text, f, max_w, sp=0): return text if swidth(text, f, sp) <= max_w else ellipsize(text, f, max_w, sp)
 
@@ -1610,18 +1969,18 @@ def split_title(d, x, y, text, f, c1, c2, sp=0):
     spaced(d, (x, y), a, f, c1, sp); spaced(d, (x + wa, y), b, f, c2, sp)
 
 def vspine_text(ink, text, key, size_hi, size_lo, color, cx, cy, max_len, sp=0):
-    lg = ASSETS.get('logo') if ASSETS.get('_lt') else None
+    lg = ASSETS.get('logo') if ASSETS.get('_lt') and LAYOUT.get('fam') not in SPINE_TYPESET_FAMS else None          # round 7 (owner, Doom Eternal): a family whose FACE prints a typeset title keeps a typeset spine title (the logo on the spine next to a lettered face was two different titles)
     if lg is not None and text.upper() == ASSETS.get('_title', ''):             # the real logo replaces the typeset spine title
         lg = LG.crisp(lg)
-        sl, rot = LG.fit_spine(lg, max_len, min(92 if size_hi > 40 else 70, CN.GEO.spine_label_w)); sl = LG.recolor(sl, color) if ASSETS.get('_mono') and not LG.mixed(sl) else LG.spine_ready(sl, .08 if lum(color) > .4 else .9, color)
-        stamp(ink, sl.convert('RGB'), (cx - sl.width / 2, cy - sl.height / 2), 'spine logo', sl.split()[3], panel='spine'); return                 # the spine logo is the spine's title: once, inside the 91 px label width
+        sl, rot = LG.fit_spine(lg, max_len, min(92 if size_hi > 40 else 70, CN.GEO.spine_label_w)); n_pl = LG.PLATES[0]; sl = LG.recolor(sl, color) if ASSETS.get('_mono') and not LG.mixed(sl) else LG.spine_ready(sl, .08 if lum(color) > .4 else .9, color, ground=LG.bg_color(ink, (int(cx - 40), int(cy - max_len / 2), int(cx + 40), int(cy + max_len / 2))))
+        stamp(ink, sl.convert('RGB'), (cx - sl.width / 2, cy - sl.height / 2), 'spine logo', sl.split()[3], panel='spine'); LAYOUT['spine_logo_slab'] = LG.has_slab(sl); LAYOUT['spine_logo_plate'] = LG.PLATES[0] != n_pl; return                 # the spine logo is the spine's title: once, inside the 91 px label width
     f, _ = fit_font(key, text, max_len, size_hi, size_lo, sp); vtext(ink, text, f, color, cx, cy, True, sp)
 
-def logo_title(ink, st, x_left, x_right, y_center, max_h, col, bg_lum, mir=False, shadow=0.):
-    """real logo instead of the typeset front title (graphic families). Returns True when drawn."""
+def logo_title(ink, st, x_left, x_right, y_center, max_h, col, bg_lum, mir=False, shadow=0., center=False):
+    """real logo instead of the typeset front title (graphic families). Returns True when drawn. center: on the middle of the span instead of its left / right edge"""
     lg = ASSETS.get('logo') if ASSETS.get('_lt') else None
     if lg is None: return False
-    lgf = LG.fit(lg, x_right - x_left, max_h); lgf = LG.spine_ready(lgf, bg_lum, col); cx = (x_right - lgf.width / 2) if mir else (x_left + lgf.width / 2)
+    lgf = LG.fit_head(lg, x_right - x_left, max_h); lgf = LG.spine_ready(lgf, bg_lum, col); cx = (x_left + x_right) / 2 if center else ((x_right - lgf.width / 2) if mir else (x_left + lgf.width / 2))
     put_logo(ink, lgf, cx, y_center, shadow=shadow, blur=3, off=(2, 3)); return True
 
 def paste_masked(ink, A, x, y, maskfn, k=3):
@@ -1658,7 +2017,11 @@ def code_chip(d, xy, text, fkey, size, fg, bg, pad=(12, 7), rad=7, outline=None)
 
 def barcode_v(d, x, y, h, w, col, seed):
     rg = np.random.default_rng(seed); cy = y
-    while cy < y + h: bh = int(rg.integers(1, 4)); d.rectangle([x, cy, x + w, cy + bh - 1], fill=col); cy += bh + int(rg.integers(1, 4))
+    bm_ = np.zeros((h + 1, w + 1), np.float32)
+    while cy < y + h: bh = int(rg.integers(1, 4)); d.rectangle([x, cy, x + w, cy + bh - 1], fill=col); bm_[cy - y:cy - y + bh, :] = 1.; cy += bh + int(rg.integers(1, 4))
+    mark_mask(x, y, bm_)
+    PRINT.add('barcode', (x, y, x + w, y + h), panel='spine', tags=('barcode',))
+                      # round 8 (owner): a spine mark landed against the bars barcode - it was never in the registry, so nothing kept clear of it
 
 # ---------------------------------------------------------------- template chips (recording-time table, ULTRA COLOR, HQ) + seed sub-variants for the graphic families
 def rec_mins(m): return int(re.sub(r'\D', '', m.runtime) or 120)
@@ -1797,7 +2160,7 @@ def build_bars(art, m, st, pal, plan, n, seed):
     else: rec_table(d, 130 if mir else 340, 836, 250, rec_mins(m), BG, FG, 'grid' if tail == 'table' else 'pills', title=False)
     if tail == 'badges':
         d.text((473 + bx, 850), 'VHS', font=font('mont9', 20), fill=FG, anchor='mm'); d.text((543 + bx, 850), 'HQ', font=font('mont9', 20), fill=FG, anchor='mm')
-    d.rectangle([0, 0, 112, H], fill=BG); d.rectangle([112, 0, 115, H], fill=(60, 60, 60)); put(ink, ss_layer(lambda dd, k: rings_logo(dd, k, 44, 50, 10, FG, 2.6))); d = ImageDraw.Draw(ink)
+    d.rectangle([0, 0, 112, H], fill=BG); d.rectangle([112, 0, 115, H], fill=(60, 60, 60)); LAYOUT.setdefault('mark_boxes', []).append((18, 36, 100, 86)); put(ink, ss_layer(lambda dd, k: rings_logo(dd, k, 57, 50, 10, FG, 2.6))); d = ImageDraw.Draw(ink)
     f2, _ = fit_font('mont9', m.title.upper(), 520, 60, 24); lw = int(swidth(m.title.upper(), f2, 0)) + 16
     if low:
         split = 250; d.rectangle([0, split, 112, H], fill=FG); barcode_v(d, 40, 110, 110, 40, FG, seed); tcol = BG; tcy = split + 30 + lw / 2
@@ -1805,7 +2168,7 @@ def build_bars(art, m, st, pal, plan, n, seed):
     else:
         tcy = 96 + lw / 2; split = int(min(tcy + lw / 2 + 34, 690)); d.rectangle([0, split, 112, H], fill=FG); barcode_v(d, 40, max(split + 24, 740), 120, 40, BG, seed); tcol = TX
     T = Image.new('RGBA', (lw, f2.size + 30), (0, 0, 0, 0)); spaced(ImageDraw.Draw(T), (8, (f2.size + 30) // 2), m.title.upper(), f2, tcol + (255,), 0); T = T.rotate(-90, expand=True)
-    ink.paste(T, (int(58 - T.width / 2), int(tcy - T.height / 2)), T); return ink
+    reg_spine_title(T, int(58 - T.width / 2), int(tcy - T.height / 2)); ink.paste(T, (int(58 - T.width / 2), int(tcy - T.height / 2)), T); return ink
 
 def grid80_spine(ink, m, GR, BK, gl, grid_on, nstripe):
     d = ImageDraw.Draw(ink); d.rectangle([0, 0, 115, H], fill=GR)
@@ -1877,11 +2240,26 @@ def build_grid80(art, m, st, pal, plan, n, seed):
     else: spaced(d, (572 - swidth('VIDEO', fv, 1), 850), 'VIDEO', fv, (250, 248, 240), 1); spaced(d, (572 - swidth(ct, fc, 2), 878), ct, fc, GR, 2)
     grid80_spine(ink, m, GR, BK, gl, grid_on, nstripe); return ink
 
+def sunset_cut(seed, stack):
+    """round 7 (owner): how the stripe stairs end at the spine seam. One straight cut through the whole stack on BOTH panels, the two parallel (A px of run across the stack; 0 = square ends). Was a sawtooth of different wedges on the face against flat ends on the spine"""
+    t = random.Random(seed * 37 + 3).choices([0., .5, .8], [.3, .4, .3])[0]; return int(round(min(t * stack, 90)))
+
+def sunset_stripes(ink, cols, ys, bh, slant, A, panel):
+    """the stripe stairs of a sunset cover on one panel ('face' | 'spine'), antialiased; both panels share slant and A so the cut reads as one diagonal"""
+    K = len(cols); stk = float(K * bh)
+    xf = lambda u: 119 + A * ((1 - u) if slant > 0 else u); xs = lambda u: 112 - A * (u if slant > 0 else (1 - u))
+    def draw(dd, k):
+        for i, c in enumerate(cols):
+            y0, y1 = ys + i * bh, ys + (i + 1) * bh; u0, u1 = i * bh / stk, (i + 1) * bh / stk
+            pts = [(xf(u0), y0), (W + 20, y0), (W + 20, y1), (xf(u1), y1)] if panel == 'face' else [(-20, y0), (xs(u0), y0), (xs(u1), y1), (-20, y1)]
+            dd.polygon([(x * k, y * k) for x, y in pts], fill=tuple(c) + (255,))
+    put(ink, ss_layer(draw))
+
 def sunset_spine(ink, m, G, cols, OC, code, ys, bh, mins):
     d = ImageDraw.Draw(ink); d.rectangle([112, 0, 115, H], fill=(70, 70, 74))
     put(ink, ss_layer(lambda dd, k: boxed(dd, k, (24, 30, 92, 100), G['ink'], 2.2, rad=12))); d = ImageDraw.Draw(ink); spaced(d, (58, 65), 'HQ', font('mont9', 26), G['ink'], 1, 'm')
     cc = code + '-' + str(100 + zlib.crc32(m.title.encode()) % 80); vspine_text(ink, m.title.upper(), 'mont9', 50, 20, G['ink'], 58, 300, 330); spaced(d, (58, 120), cc, font('orb', 13), PAPER_CREAM, 0, 'm')
-    for i, c in enumerate(cols): d.rectangle([0, ys + i * bh, 111, ys + (i + 1) * bh - 1], fill=c)
+    sl_, A_ = LAYOUT.get('sun_cut', (1, 0)); sunset_stripes(ink, cols, ys, bh, sl_, A_, 'spine'); PRINT.add('plate', (0, ys - 4, 112, ys + len(cols) * bh + 4), tags=('flush', 'bleed')); d = ImageDraw.Draw(ink)          # the stripes are a registered print: pooled marks (Dolby / VHS ...) used to land ON them
     d.rounded_rectangle([20, 560, 96, 664], 10, outline=OC, width=2); fmn, _ = fit_font('mont9', f'{mins} min', 80, 30, 12, 1); vtext(ink, f'{mins} min', fmn, OC, 58, 612, True, 1)
 
 def build_sunset_full(art, m, st, pal, plan, n, seed, r, G, cols, TC, OC, slant, scan, mir):
@@ -1891,12 +2269,13 @@ def build_sunset_full(art, m, st, pal, plan, n, seed, r, G, cols, TC, OC, slant,
     paste_arr(ink, A, 119, 0); d = ImageDraw.Draw(ink); d.rectangle([119, 0, 599, 899], outline=PAPER_CREAM, width=5)
     spaced(d, (360, 30), 'SUPER HIGH QUALITY VHS', font('mont5', 15), PAPER_CREAM, 3, 'm')
     ls, f = wrap2(m.title.upper(), 'mont9', 430, 76, 30, 0); lh = int(f.size * 1.02); ty = 78 + f.size // 2
-    LT = logo_title(ink, st, 140, 586, ty + (len(ls) - 1) * lh / 2, max(40, lh * len(ls)), PAPER_CREAM, .3, mir, .6)
-    for i, l in ([] if LT else list(enumerate(ls))):
+    baked_ = bool(FOCUS_ON and FOCUS.get('title') and not LAYOUT.get('hero_used'))             # the picture still carries its own title (no title-free hero): the cover says it once, in the art
+    LT = None if baked_ else logo_title(ink, st, 140, 586, ty + (len(ls) - 1) * lh / 2, max(40, lh * len(ls)), PAPER_CREAM, .3, mir, .6)
+    for i, l in ([] if (LT or baked_) else list(enumerate(ls))):
         x_l = 586 - swidth(l, f, 0) - 6 if mir else 140; yy_ = ty + i * lh
         d.text((x_l + 6, yy_ + 6), l, font=f, fill=OC, stroke_width=3, stroke_fill=OC, anchor='lm'); d.text((x_l, yy_), l, font=f, fill=TC, stroke_width=3, stroke_fill=PAPER_CREAM, anchor='lm')
     code = vhs_code(m); mins = rec_mins(m); ys = 722; bh = 44; K = len(cols); bh = 178 // K
-    for i, c in enumerate(cols): top = ys + i * bh; sh_ = (K - 1 - i) * 22 if slant > 0 else i * 22; d.polygon([(119 + sh_, top), (600, top), (600, top + bh), (119, top + bh)], fill=c)
+    A_ = sunset_cut(seed, K * bh); LAYOUT['sun_cut'] = (slant, A_); sunset_stripes(ink, cols, ys, bh, slant, A_, 'face'); d = ImageDraw.Draw(ink)
     d.rectangle([119, ys - 6, 600, ys - 3], fill=PAPER_CREAM)
     bxs = 140 if not mir else 600 - 140 - 156; put(ink, ss_layer(lambda dd, k: boxed(dd, k, (bxs, ys + 8, bxs + 156, ys + 66), (230, 224, 210), 2, rad=12, fill=G['bg'] + (255,)))); d = ImageDraw.Draw(ink)
     d.text((bxs + 78, ys + 38), code, font=font('mont9', 28), fill=OC, anchor='mm')
@@ -1904,10 +2283,19 @@ def build_sunset_full(art, m, st, pal, plan, n, seed, r, G, cols, TC, OC, slant,
     LAYOUT['box'] = (131, 170, 589, ys - 30); LAYOUT['no_ribbon'] = True; sunset_spine(ink, m, G, cols, OC, code, ys, bh, mins); return ink
 
 # ---- sunset: charcoal ground, outlined title with colour offset, retro stripe stairs (80's MEMORIES / E-120 sleeves). mirror = picture on the left, text column on the right
+def slats_collide(WA, y0, y1):
+    """True when the foot band (rows y0..y1) of a window picture holds a face or a busy figure the horizon slats would cut through"""
+    WA = (np.clip(np.asarray(WA), 0, 1) * 255).astype(np.uint8); band = WA[max(0, y0):y1]
+    if band.size == 0: return False
+    g = cv2.cvtColor(band, cv2.COLOR_RGB2GRAY); busy = float(np.abs(cv2.Laplacian(g, cv2.CV_32F)).mean())
+    fc = [b for b in VS.faces(WA) if b[1] + b[3] > y0]
+    SLAT_DBG.append(round(busy, 1)); return bool(fc) or busy > SLAT_BUSY
+SLAT_BUSY = 8.5; SLAT_DBG = []
+
 def build_sunset(art, m, st, pal, plan, n, seed):
     import random
     r = random.Random(seed * 29 + 11); G = dict(GROUNDS['charcoal']); ac_ = np.asarray(pal['raw_accent'], np.float32); ac_ = ac_ / max(float(ac_.max()), 1.) * 255.; G['bg'] = tuple(int(c * .84 + a * .15) for c, a in zip(G['bg'], ac_)); G['line'] = tuple(int(c * .84 + a * .15) for c, a in zip(G['line'], ac_)); LAYOUT['ground'] = G['bg']          # the charcoal carries a breath of the art's own hue, so the spine and the picture belong together
-    scheme = r.choice(['sunset', 'sunset', 'cool', 'art']); cols = {'sunset': STRIPES['sunset'], 'cool': [(240, 244, 230), (120, 226, 220), (40, 170, 220), (30, 90, 190)], 'art': stripe_set('art', pal)[:4]}[scheme]
+    scheme = _po(st.stripes, r.choice(['sunset', 'sunset', 'cool', 'art']), ('sunset', 'cool', 'art')); cols = {'sunset': STRIPES['sunset'], 'cool': [(240, 244, 230), (120, 226, 220), (40, 170, 220), (30, 90, 190)], 'art': sunset_art_ramp(pal)}[scheme]
     TC = {'sunset': (126, 18, 72), 'cool': (24, 60, 150), 'art': tuple(int(c * .55) for c in cols[-1])}[scheme]; OC = cols[1]
     slant = r.choice([1, -1]); scan = r.random() < .7; tail = r.choice(['minutes', 'minutes', 'chips', 'table']); mir, full = layout_flags(st, r)
     if full: return build_sunset_full(art, m, st, pal, plan, n, seed, r, G, cols, TC, OC, slant, scan, mir)
@@ -1920,22 +2308,26 @@ def build_sunset(art, m, st, pal, plan, n, seed):
     # ---- round 6 overhaul (PROTOTYPE): the picture is the SUN - a big arch window sitting on the striped horizon, slats cut through its foot (the retro setting sun), title above, one slim info row under the stripes. (v2 - a 276 px window beside an info column - is in git before round 6)
     FX0_ = CN.GEO.face_x0; K = len(cols); ys = 724; bh = 108 // K; code = vhs_code(m); mins = rec_mins(m); slats = r.random() < .65
     ct, fc = credit(m, 400, 12, 9, 1); spaced(d, (360, 57), ell(ct, fc, 400, 1), fc, G['soft'], 1, 'm')
-    ls, f = wrap2(m.title.upper(), 'mont9', 440, 70, 30, 0); lh = int(f.size * 1.02); ty = 96 + f.size // 2; tb_ = ty + (len(ls) - 1) * lh / 2 + max(40, lh * len(ls)) / 2
-    aw = r.choice([360, 384, 404]); ax = FX0_ + (W - FX0_ - aw) // 2; ay = max(196, min(int(tb_) + 24, 300)); ah = ys + 6 - ay
-    LT = logo_title(ink, st, 140, 586, ty + (len(ls) - 1) * lh / 2, max(40, lh * len(ls)), PAPER_CREAM, .18, mir, .6); d = ImageDraw.Draw(ink)
+    ls, f = wrap2(m.title.upper(), 'mont9', 450, 84, 32, 0); lh = int(f.size * 1.02); ty = 82 + f.size // 2; tb_ = ty + (len(ls) - 1) * lh / 2 + max(40, lh * len(ls)) / 2
+    aw = r.choice([360, 384, 404]); ax = FX0_ + (W - FX0_ - aw) // 2; ay = max(196, min(int(tb_) + 22, 300)); ah = ys + 6 - ay
+    LT = logo_title(ink, st, 134, 586, ty + (len(ls) - 1) * lh / 2, max(40, lh * len(ls)), PAPER_CREAM, .18, mir, .6, center=True); d = ImageDraw.Draw(ink)       # round 7 (owner): the title is centred on the arch (it used to hug the left or the right edge, a different one on every seed)
     for i, l in ([] if LT else list(enumerate(ls))):
-        x_l = 586 - swidth(l, f, 0) - 6 if mir else 140
+        x_l = FX0_ + (W - FX0_) / 2 - swidth(l, f, 0) / 2 - 2
         d.text((x_l + 5, ty + i * lh + 5), l, font=f, fill=OC, stroke_width=3, stroke_fill=OC, anchor='lm'); d.text((x_l, ty + i * lh), l, font=f, fill=TC, stroke_width=3, stroke_fill=PAPER_CREAM, anchor='lm')
     def arch(dd, k, o, **kw): dd.ellipse([(ax - o) * k, (ay - o) * k, (ax + aw + o) * k, (ay + aw + o) * k], **kw); dd.rectangle([(ax - o) * k, (ay + aw / 2) * k, (ax + aw + o) * k, (ay + ah) * k], **kw)
     put(ink, ss_layer(lambda dd, k: (arch(dd, k, 20, fill=OC + (255,)), arch(dd, k, 17, fill=G['bg'] + (255,)), arch(dd, k, 6, fill=PAPER_CREAM + (255,)))))                           # a thin sun ring, then the cream mat
     mk = Image.new('L', (aw * 3, ah * 3), 0); md = ImageDraw.Draw(mk); md.ellipse([0, 0, aw * 3 - 1, aw * 3 - 1], fill=255); md.rectangle([0, aw * 3 // 2, aw * 3 - 1, ah * 3], fill=255); mk = mk.resize((aw, ah), Image.LANCZOS)
-    paste_arr(ink, window_art(art, aw, ah, n, seed), ax, ay, mk); d = ImageDraw.Draw(ink)
+    WA_ = window_art(art, aw, ah, n, seed); paste_arr(ink, WA_, ax, ay, mk); d = ImageDraw.Draw(ink)
+    if slats and slats_collide(WA_, ah - 130, ah): slats = False; LAYOUT['box'] = None
     if slats:
-        for j, gh in enumerate((15, 10, 6)): d.rectangle([ax - 22, ys - 22 - j * 34 - gh, ax + aw + 22, ys - 22 - j * 34], fill=G['bg'])
-    for i, c in enumerate(cols):
-        top = ys + i * bh; sh_ = (K - 1 - i) * 22 if slant > 0 else i * 22; d.polygon([(119 + sh_, top), (600, top), (600, top + bh), (119, top + bh)], fill=c)
+        for j, gh in enumerate((15, 10, 6)): d.rectangle([ax, ys - 22 - j * 34 - gh, ax + aw - 1, ys - 22 - j * 34], fill=G['bg'])
+    A_ = sunset_cut(seed, K * bh); LAYOUT['sun_cut'] = (slant, A_); sunset_stripes(ink, cols, ys, bh, slant, A_, 'face'); d = ImageDraw.Draw(ink)
     d.rectangle([119, ys - 6, 600, ys - 3], fill=PAPER_CREAM); fy = ys + K * bh + 26
-    d.text((141, fy), code, font=font('mont9', 28), fill=OC, anchor='lm'); f7 = font('mont7', 15); t0 = (m.tags[0] if m.tags else 'VHS').upper(); spaced(d, (322, fy), ell(t0, f7, 124, 1), f7, G['ink'], 1, 'm')
+    d.text((141, fy), code, font=font('mont9', 28), fill=OC, anchor='lm'); fc_ = font('mont9', 28); tx_ = 141 + swidth(code, fc_, 0) + 16; tl_ = {'minutes': W - 130, 'table': W - 190}.get(tail, W - 204) - 12; t0 = (m.tags[0] if m.tags else 'VHS').upper()
+    for sz_ in (15, 13, 12, 11):
+        f7 = font('mont7', sz_)
+        if swidth(t0, f7, 1) <= tl_ - tx_: break
+    spaced(d, (tx_, fy), ell(t0, f7, tl_ - tx_, 1), f7, G['ink'], 1)
     if tail == 'minutes': d.rounded_rectangle([W - 22 - 108, fy - 17, W - 22, fy + 17], 8, fill=(176, 56, 50)); d.text((W - 22 - 54, fy), f'{mins} MIN', font=font('mont9', 17), fill=(250, 240, 224), anchor='mm')
     elif tail == 'table':
         for i, (lab, v_) in enumerate((('SP', mins), ('LP', mins * 2), ('EP', mins * 3))):
@@ -2108,18 +2500,23 @@ def art_spine_panel(Aedge, n, target=.28, Aglobal=None):
     P = np.repeat(np.clip(rgb, 0, 1)[:, None, :], 119, 1); xs = np.linspace(0, 1, 119)[None, :, None]; P = P * (.94 + .10 * np.sin(xs * np.pi) - .04 * xs)
     return np.clip(P + (n.hf(95, .8)[:, :119, None] - .5) * .05, 0, 1)
 
-def subject_crop(img, size_frac=.36, avoid_top=.2, avoid_bot=.24):
+def subject_crop(img, size_frac=.36, avoid_top=.2, avoid_bot=.24, avoid=(), fg=None):
     """most salient square window of the (title-free) key art, away from the bands where logos print; returns RGB square"""
     im = img.convert('RGB'); sm = np.asarray(im.resize((160, max(1, round(160 * im.height / im.width)))), np.float32); h, w = sm.shape[:2]
     g = cv2.GaussianBlur(cv2.cvtColor(sm.astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32), (0, 0), 1.2)
     sal = np.abs(cv2.Sobel(g, cv2.CV_32F, 1, 0)) + np.abs(cv2.Sobel(g, cv2.CV_32F, 0, 1)) + 1.4 * np.abs(sm - sm.reshape(-1, 3).mean(0)).sum(2); sal = cv2.GaussianBlur(sal, (0, 0), 6)
-    sq = max(8, int(min(w, h) * size_frac * 1.9 if im.height > im.width else w * size_frac)); sq = min(sq, w, h); ii = cv2.integral(sal)
-    best, pos = -1, (0, 0); y_hi = max(0, min(h - sq, int(h * (1 - avoid_bot)) - sq)); y_lo = min(int(h * avoid_top), y_hi)
-    for y in range(y_lo, y_hi + 1, 3):
-        for x in range(0, w - sq + 1, 3):
-            v = ii[y + sq, x + sq] - ii[y, x + sq] - ii[y + sq, x] + ii[y, x]
-            c = 1 - .35 * abs((x + sq / 2) / w - .5)
-            if v * c > best: best, pos = v * c, (x, y)
+    if fg is not None: f_ = cv2.resize(np.asarray(fg, np.float32), (w, h), interpolation=cv2.INTER_AREA); sal = sal * (.35 + .65 * np.clip(cv2.GaussianBlur(f_, (0, 0), 3), 0, 1))                # round 8 (owner: 'a character's face, avoiding the title'): the depth foreground (the subject) counts for more
+    for bx_ in avoid:                                                                                                                   # baked title / logo boxes (picture px): a crop never takes lettering (the spine emblems showed 'JADE', 'ETERNAL', 'MAD')
+        sx_, sy_ = w / im.width, h / im.height; sal[max(int(bx_[1] * sy_) - 4, 0):int(bx_[3] * sy_) + 5, max(int(bx_[0] * sx_) - 4, 0):int(bx_[2] * sx_) + 5] = -1e6
+    sq0 = max(8, int(min(w, h) * size_frac * 1.9 if im.height > im.width else w * size_frac)); sq0 = min(sq0, w, h); ii = cv2.integral(sal); best, pos, sq = -1e18, (0, 0), sq0
+    for sc_ in ((1., .8, .64, .5) if avoid else (1.,)):                                                                                    # with lettering to avoid: the window shrinks (and may start at the very top) until one clean of every title box exists
+        sq_ = max(8, int(sq0 * sc_)); y_hi = max(0, min(h - sq_, int(h * (1 - avoid_bot)) - sq_)); y_lo = min(int(h * (avoid_top if sc_ == 1. else 0.)), y_hi); b_, p_ = -1e18, (0, 0)
+        for y in range(y_lo, y_hi + 1, 3):
+            for x in range(0, w - sq_ + 1, 3):
+                v = ii[y + sq_, x + sq_] - ii[y, x + sq_] - ii[y + sq_, x] + ii[y, x]; c = 1 - .35 * abs((x + sq_ / 2) / w - .5)
+                if v * c > b_: b_, p_ = v * c, (x, y)
+        best, pos, sq = b_, p_, sq_
+        if best > -1e5: break
     k = im.width / w; x, y = pos; return im.crop((int(x * k), int(y * k), int((x + sq) * k), int((y + sq) * k)))
 
 def make_emblem(art, m, kind, size=66):
@@ -2138,7 +2535,7 @@ def make_emblem(art, m, kind, size=66):
             gl = float((np.asarray(ic.convert('L'), np.float32) * (al / 255.)).sum() / max((al / 255.).sum(), 1)) / 255.
             im = Image.new('RGB', (S, S), (24, 22, 24) if gl > .45 else (236, 230, 214)); im.paste(ic.convert('RGB'), (0, 0), ic.split()[3])
         else: im = ic.convert('RGB')
-    elif kind == 'subject': im = subject_crop(pic).resize((S, S), Image.LANCZOS)
+    elif kind == 'subject': im = subject_crop(pic, avoid=(FOCUS.get('title') or []) if pic is art else (), fg=FOCUS.get('fg') if pic is art else None).resize((S, S), Image.LANCZOS)
     else:
         a = np.asarray(art.convert('RGB').resize((32, 48)), np.float32).reshape(-1, 3).mean(0); bg = tuple(int(c * .55) for c in a); im = Image.new('RGB', (S, S), bg); d = ImageDraw.Draw(im)
         f, _ = fit_font('bebas', initials(m.title), S * .62, int(S * .55), 20); d.text((S / 2, S / 2 + S * .02), initials(m.title), font=f, fill=(244, 238, 220), anchor='mm')
@@ -2245,16 +2642,16 @@ def build_collector(art, m, st, pal, plan, n, seed):
     put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([7 * k, 7 * k, (SPW - 7) * k, (H - 7) * k], 12 * k, outline=SACC + (200,), width=int(1.6 * k)))); d = ImageDraw.Draw(ink)
     cx = SPW // 2 + 1; y = 20
     ring = SACC if lum(SACC) > .12 else CR; em = make_emblem(art, m, st.emblem_src or 'auto', 66); put_xy = (cx - 33, y + 6)
-    ink.paste(em.convert('RGB'), put_xy, em.split()[3]); put(ink, ss_layer(lambda dd, k: dd.ellipse([(cx - 37) * k, (y + 2) * k, (cx + 37) * k, (y + 76) * k], outline=ring + (255,), width=int(2.6 * k)))); d = ImageDraw.Draw(ink); y = 112
+    ink.paste(em.convert('RGB'), put_xy, em.split()[3]); LAYOUT.setdefault('emb', []).append((put_xy[0], put_xy[1], put_xy[0] + em.width, put_xy[1] + em.height)); put(ink, ss_layer(lambda dd, k: dd.ellipse([(cx - 37) * k, (y + 2) * k, (cx + 37) * k, (y + 76) * k], outline=ring + (255,), width=int(2.6 * k)))); d = ImageDraw.Draw(ink); y = 112
     thumb_on = _po(st.spine_thumb, r.random() < .65 and not FOCUS.get('title'))                   # the thumbnail is the art: with a baked title in it the spine would show the title twice
-    top_logo, bot_thumb, bot_chip, bot_studio, bot_vhs = y, (560 if thumb_on else 688), 700, 770, 806
+    top_logo, bot_thumb, bot_chip, bot_studio, bot_vhs = y, (560 if thumb_on else 688), 700, 762, 808
     if logo is not None:
         sl, rot = LG.fit_spine(logo, bot_thumb - 12 - top_logo, min(92, CN.GEO.spine_label_w)); sl = LG.spine_ready(sl, .9, CR, None if lmode in ('auto', 'orig') else lmode, SACC) if lum(CR) < .3 else LG.prepare(sl, .05, 'auto' if lmode in ('auto', 'orig') else lmode, SACC)
-        put_logo(ink, sl, cx, (top_logo + bot_thumb - 12) / 2, shadow=0, outline=0)
+        sl = sl.convert('RGBA'); stamp(ink, sl.convert('RGB'), (cx - sl.width / 2, (top_logo + bot_thumb - 12) / 2 - sl.height / 2), 'spine logo', sl.split()[3], panel='spine'); LAYOUT.setdefault('logo_used', []).append('spine')       # round 12 (S8, Firewatch): registered like every other spine logo, so the legibility pass on the FINISHED picture can re-tone it (the spine re-ink moved the ground under a logo that was prepared for a dark one)
     else: vspine_text(ink, m.title, fbig, 74, 24, CR, cx, (top_logo + bot_thumb - 12) / 2, bot_thumb - 12 - top_logo - 10)
     d = ImageDraw.Draw(ink)
-    if thumb_on: th = rounded_thumb(art, 78, 117, 7); put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([(cx - 44) * k, (bot_thumb - 4) * k, (cx + 44) * k, (bot_thumb + 128) * k], 10 * k, outline=SACC + (255,), width=int(2.2 * k), fill=(6, 6, 6, 255))))
-    if thumb_on: ink.paste(th.convert('RGB'), (cx - 39, bot_thumb + 2), th.split()[3])
+    if thumb_on: th = rounded_thumb(art, 78, 117, 7); put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([(cx - 44) * k, (bot_thumb - 4) * k, (cx + 44) * k, (bot_thumb + 128) * k], 10 * k, outline=SACC + (255,), width=int(2.2 * k))))                     # round 12 (owner: 'a weird black background behind the capsule on the spine'): no solid black card behind the thumbnail, the spine's own ground shows round it
+    if thumb_on: ink.paste(th.convert('RGB'), (cx - 39, bot_thumb + 2), th.split()[3]); LAYOUT.setdefault('emb', []).append((cx - 44, bot_thumb - 4, cx + 44, bot_thumb + 128)); PRINT.add('plate', (cx - 44, bot_thumb - 4, cx + 44, bot_thumb + 128), panel='spine', tags=('flush', 'bleed'))      # round 12: the framed thumbnail is a printed thing, not a 'coloured design band' (its yellow made the whole row band keep the old black ground)
     d = ImageDraw.Draw(ink)
     tags = [t for t in m.tags[:4]]; cy_ = bot_chip; made = 0
     for t in tags:
@@ -2266,9 +2663,9 @@ def build_collector(art, m, st, pal, plan, n, seed):
         put(ink, ss_layer(lambda dd, k, cy_=cy_, hh=hh: dd.rounded_rectangle([(cx - 42) * k, cy_ * k, (cx + 42) * k, (cy_ + hh) * k], 6 * k, outline=SACC + (230,), width=int(1.8 * k)))); d = ImageDraw.Draw(ink)
         for i, l in enumerate(ls): d.text((cx, cy_ + 9 + f.size // 2 + i * (f.size + 1)), l, font=f, fill=SACC if lum(SACC) > .2 else CR, anchor='mm')
         cy_ += hh + 6; made += 1
-    if PRINT.once('studio'): sm_ = studio_mark(m, CR, 90, 34, .9 if lum(CR) < .3 else .1, st.studio_style); stamp(ink, sm_.convert('RGB'), (int(cx - sm_.width / 2), int(bot_studio + 2)), 'studio mark', sm_.split()[3], panel='spine')
+    if PRINT.once('studio'): sm_ = studio_mark(m, CR, 90, 30, .9 if lum(CR) < .3 else .1, st.studio_style); stamp(ink, sm_.convert('RGB'), (int(cx - sm_.width / 2), int(bot_studio + 2 + (30 - sm_.height) // 2)), 'studio mark', sm_.split()[3], panel='spine')
     put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([(cx - 38) * k, bot_vhs * k, (cx + 38) * k, (bot_vhs + 44) * k], 6 * k, outline=CR + (255,), width=int(2.2 * k)))); d = ImageDraw.Draw(ink)
-    LAYOUT['vhs_rect'] = (cx - 40, bot_vhs + 3, cx + 40, bot_vhs + 68); d.text((cx, bot_vhs + 23), 'VHS', font=font('bebas', 32), fill=CR, anchor='mm'); spaced(d, (cx, bot_vhs + 58), 'HI-FI STEREO', font('semi', 11), CR, 1, 'm')
+    LAYOUT['vhs_rect'] = (cx - 40, bot_vhs + 3, cx + 40, bot_vhs + 68); d.text((cx, bot_vhs + 23), 'VHS', font=font('bebas', 32), fill=CR, anchor='mm'); spaced(d, (cx, bot_vhs + 62), 'HI-FI STEREO', font('semi', 11), CR, 1, 'm')
     if use_logo_front: LAYOUT['logo_band'] = place
     LAYOUT['box'] = (FX0 + 16, 16, W - 16, H - 16 - (240 if place == 'foot' and use_logo_front else 0)); return ink
 
@@ -2360,18 +2757,18 @@ def build_rental(art, m, st, pal, plan, n, seed):
     ct, fc = credit(m, 430, 14, 9, 2); spaced(d, (FX0 + FW / 2, 850), ell(ct, fc, 430, 2), fc, INK, 2, 'm')
     # ---- spine
     d.rectangle([119, 0, 122, H], fill=INK if scheme == 'black' else (70, 50, 30))
-    mk = (12, 18, 98, 80); d.rectangle(list(mk), fill=RED); fm, _ = fit_font('black', 'TSR', 70, 30, 10, 2)
-    if mark == 'TSR VHS': spaced(d, (55, 36), 'TSR', fm, (250, 240, 222), 2, 'm'); spaced(d, (55, 64), 'VHS', font('black', 24), (250, 240, 222), 2, 'm')
-    else: spaced(d, (55, 49), 'VHS', font('black', 30), (250, 240, 222), 2, 'm')
+    mk = (15, 18, 101, 80); d.rectangle(list(mk), fill=RED); fm, _ = fit_font('black', 'TSR', 70, 30, 10, 2)                      # round 12 (owner: 'is the rental spine centred?'): the red blocks sat 1-4 px left of the 58 px axis every other spine print uses; all three are centred on it now
+    if mark == 'TSR VHS': spaced(d, (58, 36), 'TSR', fm, (250, 240, 222), 2, 'm'); spaced(d, (58, 64), 'VHS', font('black', 24), (250, 240, 222), 2, 'm')
+    else: spaced(d, (58, 49), 'VHS', font('black', 30), (250, 240, 222), 2, 'm')
     tc = INK if scheme == 'parchment' else CARD
     if logo is not None:
         sl, rot = LG.fit_spine(logo, 470, 84); sl = LG.spine_ready(sl, lum(BG), tc, st.logo_mode, RED)
         ink.paste(sl.convert('RGB'), (int(58 - sl.width / 2), int(360 - sl.height / 2)), sl.split()[3])
     else: vspine_text(ink, m.title, fbig, 78, 26, tc, 58, 360, 470)
     stud = (m.publisher or m.dev).upper(); fz, stud = fit_name('semi', stud, 90, 16, 9, 1); spaced(d, (58, 628), ell(stud, fz, 92, 1), fz, tc, 1, 'm')
-    label_box(ink, (14, 660, 100, 724), 'RENTAL', 'black', (250, 240, 222), RED, tc, 26, double=False, sp=1)
+    label_box(ink, (15, 660, 101, 724), 'RENTAL', 'black', (250, 240, 222), RED, tc, 26, double=False, sp=1)
     d.line([20, 748, 96, 748], fill=tc, width=2); spaced(d, (58, 768), str(m.year), font('bebas', 26), tc, 2, 'm'); spaced(d, (58, 788), catno(m), font('med', 13), tc, 1, 'm')
-    LAYOUT['vhs_rect'] = (14, 806, 100, 868); d.rectangle([14, 806, 100, 868], fill=RED); d.rectangle([20, 812, 94, 862], outline=(250, 240, 222), width=2); spaced(d, (57, 837), 'VHS', font('black', 30), (250, 240, 222), 2, 'm'); return ink
+    LAYOUT['vhs_rect'] = (15, 806, 101, 868); d.rectangle([15, 806, 101, 868], fill=RED); d.rectangle([21, 812, 95, 862], outline=(250, 240, 222), width=2); spaced(d, (58, 837), 'VHS', font('black', 30), (250, 240, 222), 2, 'm'); return ink
 
 def spine_colour(art, pal, soft=False):
     """a saturated, mid-dark spine colour taken from the art's own accent"""
@@ -2434,10 +2831,10 @@ def build_noir(art, m, st, pal, plan, n, seed):
     d.rectangle([0, 0, 119, H], fill=(9, 9, 10)); d.rectangle([119, 0, 122, H], fill=(3, 3, 4)); d = ImageDraw.Draw(ink)
     TXC = (238, 232, 218)
     if logo is not None:
-        sl, rot = LG.fit_spine(logo, 540, 70); sl = LG.spine_ready(sl, .05, TXC); stamp(ink, sl.convert('RGB'), (int(46 - sl.width / 2), int(358 - sl.height / 2)), 'spine logo', sl.split()[3], panel='spine')
-    else: vspine_text(ink, m.title, fbig, 64, 26, TXC, 46, 358, 540)
+        sl, rot = LG.fit_spine(logo, 540, 84); sl = LG.spine_ready(sl, .05, TXC); stamp(ink, sl.convert('RGB'), (int(58 - sl.width / 2), int(358 - sl.height / 2)), 'spine logo', sl.split()[3], panel='spine')       # centred on the spine (58 like the studio mark / emblem / VHS box), not parked at 46
+    else: vspine_text(ink, m.title, fbig, 70, 26, TXC, 58, 358, 540)
     if PRINT.once('studio'): sm_ = studio_mark(m, TXC, 92, 40, .06); stamp(ink, sm_.convert('RGB'), (int(58 - sm_.width / 2), 22), 'studio mark', sm_.split()[3], panel='spine')
-    em = make_emblem(art, m, st.emblem_src or 'auto', 44); ink.paste(em.convert('RGB'), (36, 780), em.split()[3]); put(ink, ss_layer(lambda dd, k: dd.ellipse([34 * k, 778 * k, 82 * k, 826 * k], outline=TXC + (255,), width=int(2 * k)))); d = ImageDraw.Draw(ink)
+    em = make_emblem(art, m, st.emblem_src or 'auto', 44); ink.paste(em.convert('RGB'), (36, 768), em.split()[3]); LAYOUT.setdefault('emb', []).append(((36, 768)[0], (36, 768)[1], (36, 768)[0] + em.width, (36, 768)[1] + em.height)); put(ink, ss_layer(lambda dd, k: dd.ellipse([34 * k, 766 * k, 82 * k, 814 * k], outline=TXC + (255,), width=int(2 * k)))); d = ImageDraw.Draw(ink)
     LAYOUT['vhs_rect'] = (16, 836, 100, 878); put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([16 * k, 836 * k, 100 * k, 878 * k], 6 * k, outline=TXC + (255,), width=int(2.2 * k)))); d = ImageDraw.Draw(ink); d.text((58, 858), 'VHS', font=font('bebas', 30), fill=TXC, anchor='mm')
     LAYOUT['box'] = (FX0 + 12, 12, W - 12, H - 220); return ink
 
@@ -2459,17 +2856,17 @@ def build_sleeve(art, m, st, pal, plan, n, seed):
     """real-tape-sleeve language (Recoton numerals, JVC fans, Hitachi rings) wrapped round the game: motif zone up top, title band, rounded picture window, credits; spine = ground + stripe stack"""
     import random
     r = random.Random(seed * 71 + 37); logo = ASSETS.get('logo'); hero = ASSETS.get('hero'); fsub, fbig = MOOD_FONTS[mood_of(m)]
-    motif = _po(st.motif, r.choice(['numeral', 'fan', 'ring'])); gname = _po(st.ground, r.choice(['cream', 'black', 'paper', 'cream']), GROUNDS); G = dict(GROUNDS[gname]); G['ink'] = tuple(int(c * .80 + b * .20) for c, b in zip(G['ink'], G['bg'])); LAYOUT['ground'] = G['bg']        # soft ink: the type sits in the paper instead of cutting it
+    motif = _po(st.motif, r.choice(['numeral', 'fan', 'ring'])); gname = _po(st.ground, r.choice(['cream', 'black', 'paper', 'cream']), GROUNDS); G = dict(GROUNDS[gname]); G['ink'] = tuple(int(c * (.80 if lum(G['bg']) > .3 else .95) + b * (.20 if lum(G['bg']) > .3 else .05)) for c, b in zip(G['ink'], G['bg'])); LAYOUT['ground'] = G['bg']        # soft ink: the type sits in the paper instead of cutting it
     cols = stripe_set(_po(st.stripes, r.choice(['rainbow', 'rainbow', 'muted', 'art', 'sunset', 'cool'])), pal); K = len(cols); FX0 = CN.GEO.face_x0; FW = W - FX0; mins = rec_mins(m)
     ink = Image.new('RGB', (W, H), G['bg']); rr = r.choice([20, 34, 46])
     tn_ = np.linspace(-1, 1, H, dtype=np.float32)[:, None, None] * (3. if gname == 'black' else -5.); ink = Image.fromarray(np.clip(np.asarray(ink, np.float32) + (n.hf(97, 1.0)[..., None] - .5) * (10 if gname == 'black' else 6) + tn_, 0, 255).astype(np.uint8))
     cx0, cy0, mw, mh = FX0 + 20, 22, FW - 40, 430
     if motif == 'numeral':
-        d = ImageDraw.Draw(ink); spaced(d, (cx0, 46), 'VIDEO CASSETTE', font('mont9', 16), G['ink'], 3)
+        d = ImageDraw.Draw(ink); spaced(d, (cx0, 38), 'VIDEO CASSETTE', font('mont9', 16), G['ink'], 3)
         num = str(mins if mins >= 100 else 120); sz = 118 if len(num) <= 3 else 100
-        stripes_text(ink, num, 'mont9', sz, W - 30 - .31 * sz * len(num), 92, cols, G['bg'], top_col=G['ink']); d = ImageDraw.Draw(ink)
-        spaced(d, (cx0, 76), 'ULTRA COLOR', font('mont7', 15), G['ink'], 3); spaced(d, (cx0, 98), 'HIGH GRADE TAPE', font('mont7', 15), G['ink'], 3)
-        d.rectangle([cx0, 116, cx0 + 118, 142], outline=G['soft'], width=2); spaced(d, (cx0 + 59, 129), 'HQ RATED', font('mont7', 13), G['soft'], 2, 'm')
+        stripes_text(ink, num, 'mont9', sz, W - 30 - .31 * sz * len(num), 84, cols, G['bg'], top_col=G['ink']); d = ImageDraw.Draw(ink)
+        spaced(d, (cx0, 67), 'ULTRA COLOR', font('mont7', 15), G['ink'], 3); spaced(d, (cx0, 88), 'HIGH GRADE TAPE', font('mont7', 15), G['ink'], 3)
+        d.rectangle([cx0, 105, cx0 + 118, 129], outline=G['soft'], width=2); spaced(d, (cx0 + 59, 117), 'HQ RATED', font('mont7', 13), G['soft'], 2, 'm')
     elif motif == 'fan':
         def fan(dd, k):
             ox, oy = FX0 - 40, 152; sw_ = 34
@@ -2479,32 +2876,35 @@ def build_sleeve(art, m, st, pal, plan, n, seed):
         lay = ss_layer(fan); mk = Image.new('L', (W, H), 0); ImageDraw.Draw(mk).rectangle([FX0, 0, W, 152], fill=255); ink.paste(lay.convert('RGB'), (0, 0), Image.fromarray(np.minimum(np.asarray(lay.split()[3]), np.asarray(mk))))
         d = ImageDraw.Draw(ink); d.rectangle([FX0, 0, W, 6], fill=G['ink']); f1 = font('mont9', 58); hq_ = ink_on(ink, (W - 130, 24, W - 20, 120), G['ink'], G['bg']); spaced(d, (W - 24 - swidth('HQ', f1, 2), 56), 'HQ', f1, hq_, 2); spaced(d, (W - 24 - swidth(f'{mins} MIN', font('mont7', 18), 3), 100), f'{mins} MIN', font('mont7', 18), hq_, 3)
     else:
-        d = ImageDraw.Draw(ink); R_ = 66; cx_, cy_ = FX0 + FW / 2, 86
+        d = ImageDraw.Draw(ink); R_ = 60; cx_, cy_ = FX0 + FW / 2, 82 + max(0, K - 5) * 4                                   # a tall stripe set needs the ring lower so the free part under the stripes still holds 'VHS'
         def ring(dd, k):
             dd.ellipse([(cx_ - R_) * k, (cy_ - R_) * k, (cx_ + R_) * k, (cy_ + R_) * k], fill=G['bg'] + (255,), outline=G['ink'] + (255,), width=int(5 * k))
         put(ink, ss_layer(ring)); disc = Image.new('L', (W * 3, H * 3), 0); ImageDraw.Draw(disc).ellipse([(cx_ - R_ + 14) * 3, (cy_ - R_ + 14) * 3, (cx_ + R_ - 14) * 3, (cy_ + R_ - 14) * 3], fill=255); disc = disc.resize((W, H), Image.LANCZOS)
-        bands = Image.new('RGB', (W, H), G['bg']); bd = ImageDraw.Draw(bands); y0b = cy_ - R_ + 14; hb = (2 * R_ - 28) / (K + 1)
-        for i, c in enumerate(cols): bd.rectangle([0, y0b + hb * (i + 1), W, y0b + hb * (i + 2)], fill=c)
-        ink.paste(bands, (0, 0), disc); d = ImageDraw.Draw(ink); spaced(d, (cx_, cy_ - R_ * .46), 'VHS', font('mont9', 22), ink_on(ink, (cx_ - 60, cy_ - R_ * .46 - 26, cx_ + 60, cy_ - R_ * .46 + 26), G['ink'], G['bg']), 3, 'm'); spaced(d, (cx0, 86), 'HIGH QUALITY', font('mont7', 14), G['ink'], 3); spaced(d, (W - 20 - swidth('VIDEO CASSETTE', font('mont7', 14), 3), 86), 'VIDEO CASSETTE', font('mont7', 14), G['ink'], 3)
+        bands = Image.new('RGB', (W, H), G['bg']); bd = ImageDraw.Draw(bands)
+        for i, c in enumerate(cols): bd.rectangle([0, 18 + i * 12, W, 18 + (i + 1) * 12 - 1], fill=c)                    # round 12 (owner): the stripes in the ring are the SPINE's stripes carried across (same rows, same height), seen through the round window
+        ink.paste(bands, (0, 0), disc); d = ImageDraw.Draw(ink); fy0_, fy1_ = max(18 + K * 12, cy_ - R_ + 14) + 4, cy_ + R_ - 14 - 3; vs_ = int(min(22, (fy1_ - fy0_) * .9)); vy_ = (fy0_ + fy1_) / 2          # 'VHS' sits in the free part of the ring, under the stripes (it used to straddle the top stripe and lose its top)
+        if vs_ >= 12: spaced(d, (cx_, vy_), 'VHS', font('mont9', vs_), G['ink'], 3, 'm')
+        else: spaced(d, (cx_, cy_ + R_ * .5), 'VHS', font('mont9', 14), ink_on(ink, (cx_ - 40, cy_ + R_ * .5 - 14, cx_ + 40, cy_ + R_ * .5 + 14), G['ink'], G['bg']), 2, 'm')
+        spaced(d, (cx_, cy_ + R_ + 16), '', font('mont7', 1), G['ink'], 0, 'm'); spaced(d, (cx0, 82), 'HIGH QUALITY', font('mont7', 12), G['ink'], 2); spaced(d, (W - 22 - swidth('VIDEO CASSETTE', font('mont7', 12), 2), 82), 'VIDEO CASSETTE', font('mont7', 12), G['ink'], 2)          # round 7: 14 px / 3 px tracking ran under the ring (the V was hidden)
     # ---- title band
-    ty0 = 158; lgf = None; reg('text', (FX0 + 10, 14, W - 10, 228)); LAYOUT['win'] = (FX0 + 14, 234, W - 14, 806)                               # round 6 overhaul (PROTOTYPE): the motif zone is a 150 px header and the picture is the hero (window 316 -> 562 px tall); v2 had a 430 px motif over a letterbox window
-    if logo is not None: lgf = LG.spine_ready(LG.fit(logo, FW - 60, 42), lum(G['bg']), G['ink'])
-    if lgf is not None: ink.paste(lgf.convert('RGB'), (int(FX0 + FW / 2 - lgf.width / 2), int(ty0 + 24 - lgf.height / 2)), lgf.split()[3])
+    ty0 = 154 if motif == 'numeral' else 160; lgf = None; reg('text', (FX0 + 10, 14, W - 10, 236)); LAYOUT['win'] = (FX0 + 14, 240, W - 14, 806)                               # round 6 overhaul (PROTOTYPE): the motif zone is a 150 px header and the picture is the hero (window 316 -> 562 px tall); v2 had a 430 px motif over a letterbox window
+    if logo is not None: lgf = LG.spine_ready(LG.fit_head(logo, FW - 56, 64), lum(G['bg']), G['ink'])
+    if lgf is not None: ink.paste(lgf.convert('RGB'), (int(FX0 + FW / 2 - lgf.width / 2), int(ty0 + 32 - lgf.height / 2)), lgf.split()[3])
     else:
-        tt_ = m.title.upper(); spaced(ImageDraw.Draw(ink), (FX0 + FW / 2, ty0 + 26), tt_, fit_font('mont9', tt_, FW - 40, 44, 20, 1)[0], G['ink'], 1, 'm')
+        tt_ = m.title.upper(); spaced(ImageDraw.Draw(ink), (FX0 + FW / 2, ty0 + 32), tt_, fit_font('mont9', tt_, FW - 36, 58, 20, 1)[0], G['ink'], 1, 'm')
     # ---- rounded picture window
-    sy0 = 820 if K <= 5 else 800; wx, wy, ww, wh = FX0 + 18, 238, FW - 36, sy0 - 18 - 238; A = window_art(art, ww, wh, n, seed)
+    sy0 = 820 if K <= 5 else 800; wx, wy, ww, wh = FX0 + 18, 244, FW - 36, sy0 - 18 - 244; A = window_art(art, ww, wh, n, seed)
     mk = Image.new('L', (ww * 3, wh * 3), 0); ImageDraw.Draw(mk).rounded_rectangle([0, 0, ww * 3 - 1, wh * 3 - 1], rr * 3, fill=255); mk = mk.resize((ww, wh), Image.LANCZOS)
     shd_ = np.zeros((H, W), np.float32); shd_[wy + 8:wy + 8 + wh, wx + 3:wx + 3 + ww] = np.asarray(mk, np.float32) / 255; shd_ = cv2.GaussianBlur(shd_, (0, 0), 8); ink = Image.fromarray(np.clip(np.asarray(ink, np.float32) * (1 - .30 * shd_[..., None]), 0, 255).astype(np.uint8))
     paste_arr(ink, A, wx, wy, mk)
     put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([(wx - 3) * k, (wy - 3) * k, (wx + ww + 3) * k, (wy + wh + 3) * k], (rr + 3) * k, outline=G['soft'] + (255,), width=int(2. * k)))); d = ImageDraw.Draw(ink)
-    ct, fc = credit(m, FW - 40, 12, 9, 2); spaced(d, (FX0 + FW / 2, ty0 + 57), ell(ct, fc, FW - 40, 2), fc, G['soft'], 2, 'm')
+    ct, fc = credit(m, FW - 40, 12, 9, 2); spaced(d, (FX0 + FW / 2, ty0 + 72), ell(ct, fc, FW - 40, 2), fc, G['soft'], 2, 'm')
     # ---- spine
     d.rectangle([0, 0, 112, H], fill=G['bg']); d.rectangle([112, 0, 115, H], fill=G['soft']); d.line([116, 0, 116, H], fill=G['ink'], width=1)
     for i, c in enumerate(cols): d.rectangle([0, 18 + i * 12, 111, 18 + (i + 1) * 12 - 1], fill=c)
     for i, c in enumerate(cols): d.rectangle([0, 820 + i * 10, 111, 820 + i * 10 + 6], fill=c) if K <= 5 else d.rectangle([0, 800 + i * 8, 111, 800 + i * 8 + 4], fill=c)
     for i, c in enumerate(cols): d.rectangle([117, 820 + i * 10, W, 820 + i * 10 + 6], fill=c) if K <= 5 else d.rectangle([117, 800 + i * 8, W, 800 + i * 8 + 4], fill=c)
-    y_top = 24 + K * 12 + 14; vspine_text(ink, m.title.upper(), 'mont9', 54, 22, G['ink'], 58, (y_top + 790) / 2, 790 - y_top - 20)
+    y_top = 24 + K * 12 + 14; vspine_text(ink, m.title.upper(), 'mont9', 68, 22, G['ink'], 58, (y_top + 790) / 2, 790 - y_top - 20)
     LAYOUT['box'] = (wx + 8, wy + 8, wx + ww - 8, wy + wh - 8); return ink
 
 # ---------------------------------------------------------------- paperprint (Metal Gear / Prototype references): art printed straight onto bright paper, bold colour spine with a giant outlined logo
@@ -2516,6 +2916,7 @@ def edge_feather(h, w, px, sides=('l', 't', 'b', 'r')):
 
 def outlined(logo, col, outline_col, px=3, keep=False, bg=None):
     """RGBA logo recoloured to `col` with a hard `outline_col` outline px wide (reads on any colour)"""
+    if not keep and LG.logo_stats(logo)['tone_sd'] > .2: logo = LG.plates(logo)                    # a flat one-ink print of a logo with a dark plate behind its lettering (Doom's ETERNAL banner) was a solid blob: only the lettering is kept
     a = logo.split()[3]; aa_ = np.asarray(a, np.uint8); dt_ = cv2.distanceTransform((aa_ > 128).astype(np.uint8), cv2.DIST_L2, 3); core_ = dt_[dt_ > 1.]
     stroke_ = 2. * float(np.percentile(core_, 75)) if core_.size else 8.; px = int(max(1, min(px, round(stroke_ / 2.6))))
     if bg is not None and stroke_ < 9. and not keep:                                                                                          # thin lettering: no keyline at all - it prints in whichever of the two inks contrasts more with the ground
@@ -2545,10 +2946,12 @@ def build_paperprint(art, m, st, pal, plan, n, seed):
     # ---- spine: bold colour, giant outlined logo, emblem, disc / VHS boxes, barcode
     d = ImageDraw.Draw(ink); d.rectangle([0, 0, 119, H], fill=acc); d.rectangle([119, 0, 122, H], fill=tuple(int(c * .6) for c in acc))
     noise = (n.hf(98, .8)[:, :119, None] - .5) * 16; sp = np.asarray(ink, np.float32); sp[:, :119] += noise; ink = Image.fromarray(np.clip(sp, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(ink)
-    em = make_emblem(art, m, st.emblem_src or 'auto', 56); ink.paste(em.convert('RGB'), (31, 16), em.split()[3]); put(ink, ss_layer(lambda dd, k: dd.ellipse([29 * k, 14 * k, 89 * k, 74 * k], outline=AINK + (255,), width=int(2.4 * k)))); d = ImageDraw.Draw(ink)
+    em = make_emblem(art, m, st.emblem_src or 'auto', 56); ink.paste(em.convert('RGB'), (31, 16), em.split()[3]); LAYOUT.setdefault('emb', []).append(((31, 16)[0], (31, 16)[1], (31, 16)[0] + em.width, (31, 16)[1] + em.height)); put(ink, ss_layer(lambda dd, k: dd.ellipse([29 * k, 14 * k, 89 * k, 74 * k], outline=AINK + (255,), width=int(2.4 * k)))); d = ImageDraw.Draw(ink)
     top_y, bot_y = 92, 700
     if logo is not None:
-        sl, rot = LG.fit_spine(logo, bot_y - top_y, min(104, CN.GEO.spine_label_w)); sl = outlined(sl, AINK, (16, 14, 14) if lum(acc) < .3 else (250, 246, 238), 3, keep=LG.mixed(sl) or LG.logo_stats(sl)['sat'] > .33, bg=acc)
+        sl, rot = LG.fit_spine(LG.crisp(logo), bot_y - top_y, min(104, CN.GEO.spine_label_w))
+        if LG.logo_stats(sl)['sat'] > .5 and LG.near_ground(sl, acc): sl = LG.plated(sl, lum(acc)); LAYOUT['spine_logo_slab'] = LG.has_slab(sl) or (.08 if lum(acc) >= .5 else .92); LAYOUT['spine_logo_plate'] = True                     # round 12 (Cyberpunk): a yellow logo on a yellow spine keeps its colours on a plate (the plate is its own tile for spine_logo_fix)
+        else: sl = outlined(sl, AINK, (16, 14, 14) if lum(acc) < .3 else (250, 246, 238), 3, keep=LG.mixed(sl) or LG.logo_stats(sl)['sat'] > .33, bg=acc)
         stamp(ink, sl.convert('RGB'), (int(60 - sl.width / 2), int((top_y + bot_y) / 2 - sl.height / 2)), 'spine logo', sl.split()[3], panel='spine')
     else: vspine_text(ink, m.title, fbig, 90, 28, AINK, 60, (top_y + bot_y) / 2, bot_y - top_y - 10)
     d = ImageDraw.Draw(ink)
@@ -2593,17 +2996,17 @@ def build_overprint(art, m, st, pal, plan, n, seed):
             lm_ = cv2.GaussianBlur(A[:, :SPW].mean(2), (0, 0), 10); A[:, :SPW] *= (1 - .88 * np.clip((lm_ - .24) / .22, 0, 1))[..., None]
     ink = Image.fromarray((np.clip(A, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(ink); cx = 58 if layout == 'inset' else 36; sh = (layout == 'bleed')
     if layout == 'inset': d.line([SPW, 0, SPW, H], fill=(0, 0, 0), width=2); d.line([SPW + 2, 0, SPW + 2, H], fill=(236, 230, 214), width=1)
-    esz = 56 if layout == 'inset' else 40; em = make_emblem(art, m, st.emblem_src or 'auto', esz); ink.paste(em.convert('RGB'), (cx - esz // 2, 24), em.split()[3]); put(ink, ss_layer(lambda dd, k: dd.ellipse([(cx - esz // 2 - 3) * k, 21 * k, (cx + esz // 2 + 3) * k, (24 + esz + 3) * k], outline=TXC + (255,), width=int(2.2 * k)))); d = ImageDraw.Draw(ink)
+    esz = 56 if layout == 'inset' else 40; em = make_emblem(art, m, st.emblem_src or 'auto', esz); ink.paste(em.convert('RGB'), (cx - esz // 2, 24), em.split()[3]); LAYOUT.setdefault('emb', []).append(((cx - esz // 2, 24)[0], (cx - esz // 2, 24)[1], (cx - esz // 2, 24)[0] + em.width, (cx - esz // 2, 24)[1] + em.height)); put(ink, ss_layer(lambda dd, k: dd.ellipse([(cx - esz // 2 - 3) * k, 21 * k, (cx + esz // 2 + 3) * k, (24 + esz + 3) * k], outline=TXC + (255,), width=int(2.2 * k)))); d = ImageDraw.Draw(ink)
     top_y, bot_y = 24 + esz + 28, 758; thick = CN.GEO.spine_label_w if layout == 'inset' else 44
     if logo is not None and logo.width / logo.height >= 2.6:
-        sl, rot = LG.fit_spine(logo, bot_y - top_y, thick); sl = LG.spine_ready(sl, .08 if lum(TXC) > .4 else .9, TXC)
-        if sh: put_logo(ink, sl, cx, (top_y + bot_y) / 2, shadow=.75, blur=4, off=(2, 3))
+        sl, rot = LG.fit_spine(LG.crisp(logo), bot_y - top_y, thick); sl = LG.spine_ready(sl, LG.bg_luminance(ink, (int(cx - thick / 2), top_y, int(cx + thick / 2), bot_y)), TXC, ground=LG.bg_color(ink, (int(cx - thick / 2), top_y, int(cx + thick / 2), bot_y)))          # round 12 (Cyberpunk): the REAL ground under the logo, and no baked glow (a yellow logo on a yellow spine was darkened for a white ground and printed with a black halo)
+        if sh: put_logo(ink, sl, cx, (top_y + bot_y) / 2, shadow=.75 if lum(TXC) > .4 else 0., blur=4, off=(2, 3))
         else: stamp(ink, sl.convert('RGB'), (int(cx - sl.width / 2), int((top_y + bot_y) / 2 - sl.height / 2)), 'spine logo', sl.split()[3], panel='spine')
     else:
         f, _ = fit_font(fbig, m.title, bot_y - top_y, 74 if layout == 'inset' else 40, 22, 1); T = Image.new('RGBA', (int(swidth(m.title, f, 1)) + 10, f.size + 24), (0, 0, 0, 0)); spaced(ImageDraw.Draw(T), (5, (f.size + 24) // 2), m.title, f, TXC + (255,), 1); T = T.rotate(-90, expand=True)
         if sh:
             sm_ = Image.new('L', T.size, 0); sm_.paste(T.split()[3]); sm_ = sm_.filter(ImageFilter.GaussianBlur(4)).point(lambda v_: int(v_ * .75)); ink.paste(Image.new('RGB', T.size, (0, 0, 0)), (int(cx - T.width / 2) + 2, int((top_y + bot_y) / 2 - T.height / 2) + 3), sm_)
-        ink.paste(Image.new('RGB', T.size, TXC), (int(cx - T.width / 2), int((top_y + bot_y) / 2 - T.height / 2)), T.split()[3])
+        reg_spine_title(T, int(cx - T.width / 2), int((top_y + bot_y) / 2 - T.height / 2)); ink.paste(Image.new('RGB', T.size, TXC), (int(cx - T.width / 2), int((top_y + bot_y) / 2 - T.height / 2)), T.split()[3])
     bw = 72 if layout == 'inset' else 56
     d = ImageDraw.Draw(ink); put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([(cx - bw / 2) * k, 800 * k, (cx + bw / 2) * k, 846 * k], 6 * k, outline=TXC + (255,), width=int(2.4 * k)))); d = ImageDraw.Draw(ink)
     LAYOUT['vhs_rect'] = (cx - bw / 2, 800, cx + bw / 2, 846); d.text((cx, 824), 'VHS', font=font('bebas', 34 if layout == 'inset' else 28), fill=TXC, anchor='mm')
@@ -2640,7 +3043,7 @@ def build_tsrposter(art, m, st, pal, plan, n, seed):
     # spine
     sbg = (244, 240, 230) if spine_light else RED; stx = DK if spine_light else (250, 240, 222); d.rectangle([0, 0, 119, H], fill=sbg); d.rectangle([119, 0, 122, H], fill=tuple(int(c * .7) for c in sbg))
     if spine_light:
-        em = make_emblem(art, m, st.emblem_src or 'auto', 50); ink.paste(em.convert('RGB'), (35, 22), em.split()[3]); d = ImageDraw.Draw(ink); top_y = 100
+        em = make_emblem(art, m, st.emblem_src or 'auto', 50); ink.paste(em.convert('RGB'), (35, 22), em.split()[3]); LAYOUT.setdefault('emb', []).append(((35, 22)[0], (35, 22)[1], (35, 22)[0] + em.width, (35, 22)[1] + em.height)); d = ImageDraw.Draw(ink); top_y = 100
     else:
         d.rectangle([12, 18, 108, 84], fill=DK); spaced(d, (60, 36), 'TSR', font('black', 24), (250, 240, 222), 2, 'm'); spaced(d, (60, 64), 'VHS', font('black', 26), (250, 240, 222), 2, 'm'); top_y = 100
     vspine_text(ink, m.title.upper(), 'osw', 74, 24, stx, 60, (top_y + 700) / 2, 700 - top_y, 1)
@@ -2741,12 +3144,20 @@ def build_arcs(art, m, st, pal, plan, n, seed):
     if not left: f_ = lay.crop((FX0, 0, W, H)).transpose(Image.FLIP_LEFT_RIGHT); lay = Image.new('RGBA', lay.size, (0, 0, 0, 0)); lay.paste(f_, (FX0, 0)); x0, x1 = FX0 + W - x1, FX0 + W - x0
     put(ink, lay); mat = pm(ww, wh, R); sh = np.zeros((H, W), np.float32); sh[y0 + 12:y0 + 12 + wh, x0 + 5:x0 + 5 + ww] = (np.asarray(mat, np.float32) / 255)[:H - y0 - 12, :W - x0 - 5]; sh = cv2.GaussianBlur(sh, (0, 0), 10); ink = Image.fromarray(np.clip(np.asarray(ink, np.float32) * (1 - .36 * sh[..., None]), 0, 255).astype(np.uint8))
     ink.paste(Image.new('RGB', (ww, wh), (246, 242, 232)), (x0, y0), mat); paste_arr(ink, window_art(art, ww - 18, wh - 18, n, seed), x0 + 9, y0 + 9, pm(ww - 18, wh - 18, R - 9)); LAYOUT['no_ribbon'] = True; LAYOUT['win'] = (x0 - T if left else x0, y0 - T, x1 if left else x1 + T, y1); LAYOUT['box'] = (x0 + 16, y0 + 16 + int(R * .42), x1 - 16, y1 - 16)
-    d = ImageDraw.Draw(ink); ty = 62; reg('text', (FX0 + 30, 24, W - 30, 140))
-    if ASSETS.get('_lt') and logo is not None: put_logo(ink, LG.spine_ready(LG.fit(logo, FW - 70, 78), lum(g0), INK), FX0 + FW / 2, ty, shadow=0)
-    else:
-        tt_ = m.title.upper(); spaced(d, (FX0 + FW / 2, ty), tt_, fit_font('mont9', tt_, FW - 80, 62, 24, 2)[0], INK, 2, 'm')
-    for i, c in enumerate(cols): d.rectangle([FX0 + FW / 2 - K * 22 + i * 44, ty + 44, FX0 + FW / 2 - K * 22 + (i + 1) * 44 - 4, ty + 49], fill=c)
-    s_t, _ = tagline(m, 360, 22, 13); spaced(d, (FX0 + FW / 2, ty + 66), tagtxt(m, s_t, font('mont5', 14), 380, 4), font('mont5', 14), INK, 4, 'm')
+    d = ImageDraw.Draw(ink); zone_ = y0 - T - 14; Ht = int(np.clip(zone_ - 24 - 52, 62, 104)); lgA = LG.fit(logo, FW - 70, Ht + 16) if (ASSETS.get('_lt') and logo is not None) else None          # round 7 (owner): the title takes the room above the band's turn (it was a fixed 62-78 px)
+    tt_ = m.title.upper(); ftt_ = None if lgA is not None else fit_font('mont9', tt_, FW - 80, Ht, 24, 2)[0]; tw_ = lgA.width if lgA is not None else swidth(tt_, ftt_, 2)
+    se_ = 6; Re_ = 24 + K * se_; free_ = FW / 2 - tw_ / 2; sh_ = float(np.clip(min(Re_ + 14 - free_, free_ - 22), 0, 30)); hx_ = FX0 + FW / 2 + (-sh_ if left else sh_)                        # a title too wide for the corner echo slides (as a block) away from it
+    ty = 30 + Ht / 2; sy_ = ty + Ht / 2 + 14; tgy_ = sy_ + 24; reg('text', (FX0 + 14, 24, W - 14, tgy_ + 8))
+    if lgA is not None: put_logo(ink, LG.spine_ready(lgA, lum(g0), INK), hx_, ty, shadow=0)
+    else: spaced(d, (hx_, ty), tt_, ftt_, INK, 2, 'm')
+    ex_ = W if left else FX0                                                                                                    # the corner echo: the band's turn answered in small at the free top corner (v2 had one), only where it clears the title
+    if free_ + sh_ > Re_ + 14:
+        def echo(dd, k):
+            for i, c in enumerate(cols): o = Re_ - i * se_; dd.ellipse([(ex_ - o) * k, -o * k, (ex_ + o) * k, o * k], fill=c + (255,))
+            dd.ellipse([(ex_ - 24) * k, -24 * k, (ex_ + 24) * k, 24 * k], fill=tuple(int(c) for c in g0) + (255,))
+        put(ink, ss_layer(echo)); d = ImageDraw.Draw(ink)
+    for i, c in enumerate(cols): d.rectangle([hx_ - K * 22 + i * 44, sy_, hx_ - K * 22 + (i + 1) * 44 - 4, sy_ + 5], fill=c)
+    s_t, _ = tagline(m, 360, 22, 13); spaced(d, (hx_, tgy_), tagtxt(m, s_t, font('mont5', 14), 380, 4), font('mont5', 14), INK, 4, 'm')
     px_ = W - 26 - 128 if left else FX0 + 26; py_ = H - 52; pw_ = 128
     d.rounded_rectangle([px_, py_, px_ + pw_, py_ + 38], 10, outline=INK, width=2); spaced(d, (px_ + pw_ / 2, py_ + 14), 'HI-FI  STEREO', font('mont9', 12), INK, 2, 'm'); spaced(d, (px_ + pw_ / 2, py_ + 28), f'{rec_mins(m)} MIN  *  HQ', font('mont5', 11), tuple(int(c * .6 + g * .4) for c, g in zip(INK, g0)), 2, 'm')
     d.rectangle([0, 0, 119, H], fill=tuple(int(c * .97) for c in g0)); sb = np.asarray(ink, np.float32); sb[:, :119] += (n.hf(97, .8)[:, :119, None] - .5) * 10; ink = Image.fromarray(np.clip(sb, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(ink)
@@ -2842,7 +3253,7 @@ def build_cutposter(art, m, st, pal, plan, n, seed):
     the title (real logo, else the baked title's own pixels) in front at the top. Needs a depth map (assets.depth: the cut-out); without one it falls back to the `layered` family."""
     fgA = _subject_gate(art)                                                                            # is the main blob a CHARACTER (compact, whole, not a ground strip / a fragment; spans most of the picture's height: legs only is a fragment)? one gate for cutposter / atari / noirpanel
     if fgA is None:                                                                                     # v3: no clean character. A family the user picked is still printed (looser cut-out, else a die-cut window of the picture); an auto draw is drawn again
-        if not (st.pin or st.allowed): return _subject_redraw(art, m, st, pal, plan, n, seed)
+        if not (st.pin or st.allowed) or _logo_card(art): return _subject_redraw(art, m, st, pal, plan, n, seed)
         fgA = _loose_subject(art, 'cutposter')
     r = random.Random(seed * 73 + 9); FX0 = CN.GEO.face_x0; FW = W - FX0; ys, xs = np.nonzero(fgA > .5); bx0, by0, bx1, by1 = max(0, xs.min() - 4), max(0, ys.min() - 4), min(art.width, xs.max() + 5), min(art.height, ys.max() + 5)
     A = np.asarray(_subject_art(art).convert('RGB'), np.float32) / 255; al = np.clip((fgA[by0:by1, bx0:bx1] - .12) / .75, 0, 1); sub = A[by0:by1, bx0:bx1]
@@ -2866,7 +3277,7 @@ def build_cutposter(art, m, st, pal, plan, n, seed):
     Ca = np.zeros((H, FW), np.float32); Cr = np.zeros((H, FW, 3), np.float32); x0_, y0_ = max(ox, 0), max(oy, 0); x1_, y1_ = min(ox + sw_, FW), min(oy + sh_, H)
     Ca[y0_:y1_, x0_:x1_] = S_a[y0_ - oy:y1_ - oy, x0_ - ox:x1_ - ox]; Cr[y0_:y1_, x0_:x1_] = S_rgb[y0_ - oy:y1_ - oy, x0_ - ox:x1_ - ox]
     shd = cv2.GaussianBlur(np.roll(np.roll(Ca, 12, 0), 8, 1), (0, 0), 7) * (1 - Ca); base = base * (1 - .38 * shd[..., None])                       # soft shadow on the graphic
-    pl = np.roll(np.roll(Ca, -4, 1), 3, 0); pl = np.clip(cv2.dilate(pl, np.ones((3, 3), np.uint8)) - Ca, 0, 1); pcol = np.asarray(hsv_to_rgb((hue + 150) % 360, .85, .95), np.float32) / 255; base = base * (1 - .85 * pl[..., None]) + pcol * .85 * pl[..., None]   # misregistered spot-colour plate
+    pl = np.roll(np.roll(Ca, -4, 1), 3, 0); pl = np.clip(cv2.dilate(pl, np.ones((3, 3), np.uint8)) - Ca, 0, 1); pcol = np.asarray(hsv_to_rgb(hue, .72, .30 if not bold else .62), np.float32) / 255; pl = cv2.GaussianBlur(pl, (0, 0), 1.1); base = base * (1 - .62 * pl[..., None]) + pcol * .62 * pl[..., None]   # round 12 (owner: 'a greenish-blueish outline around the characters is not going to pass'): the offset plate is a DARK TONE OF THE FIGURE'S OWN HUE, soft, a printed shadow - never a fixed complementary spot colour (teal / pink)
     base = base * (1 - Ca[..., None]) + Cr * Ca[..., None]
     if glyph is not None and tb:                                                                                       # the baked title's own pixels, scaled up, in front at the top
         tx0, ty0, tx1, ty1 = min(b[0] for b in tb), min(b[1] for b in tb), max(b[2] for b in tb), max(b[3] for b in tb); tx0, ty0, tx1, ty1 = int(tx0), int(ty0), int(tx1), int(ty1); tc_ = A[ty0:ty1, tx0:tx1]; ta = glyph[ty0:ty1, tx0:tx1]
@@ -2895,7 +3306,7 @@ def build_atari(art, m, st, pal, plan, n, seed):
     """Arc Raiders style (roadmap V2): a dark, paper-grained ground with a bundle of rainbow stripes that drops from the top, turns a rounded elbow and runs out to the edge; the character CUT OUT of the picture stands over the stripes (shadow + a thin offset keyline); the title is typeset small in the foot, the spine carries the big stacked title between two stripe stacks. Needs the subject cut-out (like cutposter), else falls back to `layered`"""
     fgA = _subject_gate(art)
     if fgA is None:                                                                                     # v3: as cutposter
-        if not (st.pin or st.allowed): return _subject_redraw(art, m, st, pal, plan, n, seed)
+        if not (st.pin or st.allowed) or _logo_card(art): return _subject_redraw(art, m, st, pal, plan, n, seed)
         fgA = _loose_subject(art, 'atari')
     r = random.Random(seed * 83 + 21); FX0 = CN.GEO.face_x0; FW = W - FX0; fsub, fbig = MOOD_FONTS[mood_of(m)]
     ys, xs = np.nonzero(fgA > .5); bx0, by0, bx1, by1 = max(0, xs.min() - 4), max(0, ys.min() - 4), min(art.width, xs.max() + 5), min(art.height, ys.max() + 5)
@@ -2956,8 +3367,8 @@ def build_frostlabel(art, m, st, pal, plan, n, seed):
     if is_wide(art): art = Image.fromarray((np.clip(wide_art(art, W, H, n, seed), 0, 1) * 255).astype(np.uint8))
     r = random.Random(seed * 97 + 13); SPW = CN.GEO.spine_w; fsub, fbig = MOOD_FONTS[mood_of(m)]
     has_baked = bool(FOCUS.get('title')); ph = r.choice([86, 96, 108]) if has_baked else r.choice([150, 170, 190])                  # the capsule already shows its title: the plate shrinks to a credit strip
-    front = fit_extend_raw(art, W - SPW, H, seed); left = XL.extend_side(front, SPW, seed + 5, 'left', 'auto'); full = ink_treat(np.concatenate([left, front], 1), n)
-    spine = frosted_spine(full[:, :SPW], 4, target=st.spine_tone); full = full.copy(); full[:, :SPW] = spine * .86
+    front = fit_extend_raw(art, W - SPW, H, seed); left = XL.extend_side(front, SPW, seed + 5, 'left', 'auto'); full = ink_treat(np.concatenate([left, front], 1), n, gm=window_gmask(W - SPW, H), gm_pad=SPW)
+    spine = frosted_spine(full[:, :SPW], 4, target=st.spine_tone, chroma=.6); full = full.copy(); full[:, :SPW] = spine * .86
     ink = Image.fromarray((np.clip(full, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(ink); FX0 = CN.GEO.face_x0; FW = W - FX0
     if FOCUS_ON:                                                                                                          # a baked title / face in the foot: the plate may not cover it - it shrinks to what is left below it, or goes
         tb_ = [(b[1], b[3]) for b, _w, kd in prot_win(W - SPW, H) if b[3] > H - ph - 4 and b[1] > H * .45]
@@ -2978,7 +3389,7 @@ def build_frostlabel(art, m, st, pal, plan, n, seed):
     if ASSETS.get('logo') is not None and ASSETS.get('_lt'): vspine_text(ink, m.title.upper(), 'bebas', 62, 24, DK, 59, (top_y + bot_y) / 2, bot_y - top_y - 6, 1)
     else: vspine_text(ink, m.title.upper(), fbig if fbig in ('bebas', 'osw', 'mont9') else 'bebas', 58, 22, DK, 59, (top_y + bot_y) / 2, bot_y - top_y - 6, 1)
     stamp_stack(ink, marks_, (lx0 + lx1) / 2, ly1 - 72)
-    d = ImageDraw.Draw(ink); spaced(d, ((lx0 + lx1) / 2, ly1 - 30), str(m.year), font('bebas', 22), DK, 2, 'm'); spaced(d, ((lx0 + lx1) / 2, ly1 - 56), catno(m)[:9], font('med', 11), tuple(int(c * .5) for c in DK), 1, 'm')
+    d = ImageDraw.Draw(ink); spaced(d, ((lx0 + lx1) / 2, ly1 - 30), str(m.year), font('bebas', 24), DK, 2, 'm'); spaced(d, ((lx0 + lx1) / 2, ly1 - 56), catno(m)[:9], font('med', 12), tuple(int(c * .5) for c in DK), 1, 'm')
     # ---- face plate
     py0 = H - ph; blk = np.asarray(paper_ground(n, PAP, .05), np.uint8)[py0:H, FX0:]
     if ph == 0: LAYOUT['box'] = (FX0 + 6, 6, W - 6, H - 6); LAYOUT['frostlabel'] = True; return ink                           # no room for a plate: the spine label alone
@@ -2988,35 +3399,57 @@ def build_frostlabel(art, m, st, pal, plan, n, seed):
     if not has_baked:
         key = 'bebas' if fbig in ('bebas', 'osw', 'mont9') or r.random() < .55 else fbig; ls_, f_ = wrap2(m.title.upper(), key, FW - 60, 86, 34, 2); lh = int(f_.size * .96); ty = py0 + 30 + (ph - 100 - lh * len(ls_)) / 2
         for i, l in enumerate(ls_): fl, _ = fit_font(key, l, FW - 60, 90, 30, 2); spaced(d, (cx, ty + lh * i + lh / 2), l, fl, DK, 2, 'm')
-    s2, f2 = tagline(m, FW - 60, 22, 14) if m.tags else ('', None)
-    if s2 and not has_baked: spaced(d, (cx, H - 62), s2, f2, ac, 3, 'm')
+    s2, f2 = tagline(m, FW - 60, 25, 15) if m.tags else ('', None)
+    if s2 and not has_baked: spaced(d, (cx, H - 64), s2, f2, ac, 3, 'm')
     fill_ = has_baked and ph >= 76; compact_ = ph < 120                                                                          # a plate with only a credit line is bare paper: a light spec strip gives it a purpose (the owner 2026-11-05)
-    ct, fc = credit(m, FW - 60, 14, 10, 3); spaced(d, (cx, H - (16 if (fill_ and compact_) else 30 if (not has_baked or fill_) else ph // 2 + 4)), ct, fc, tuple(int(c * .45) for c in DK), 3, 'm')
+    ct, fc = credit(m, FW - 60, 17, 12, 3); spaced(d, (cx, H - (16 if (fill_ and compact_) else 30 if (not has_baked or fill_) else ph // 2 + 4)), ct, fc, tuple(int(c * .45) for c in DK), 3, 'm')
     if fill_:
-        rf = random.Random(seed * 29 + 5); x0f, x1f = FX0 + 30, W - 30; y0f = py0 + (16 if compact_ else 26); y1f = H - (32 if compact_ else 56); lab = tuple(int(c * .5) for c in DK); fL = font('med', 10); fV = font('bebas', 26); code = vhs_code(m); gen = (m.tags[0] if m.tags else 'VIDEO').upper()
+        rf = random.Random(seed * 29 + 5); x0f, x1f = FX0 + 30, W - 30; y0f = py0 + (16 if compact_ else 26); y1f = H - (32 if compact_ else 56); lab = tuple(int(c * .5) for c in DK); fL = font('med', 13); fV = font('bebas', 28); code = vhs_code(m); gen = (m.tags[0] if m.tags else 'VIDEO').upper()
         if compact_ or rf.random() < .62:                                                                                  # three ruled spec cells: label over value
             cells_ = [('RUNNING TIME', code.split('-')[1] + ' MIN'), ('RELEASED', str(m.year)), rf.choice([('SOUND', 'HI-FI STEREO'), ('SOUND', 'NTSC STEREO'), ('FORMAT', 'VHS HQ'), ('GENRE', min([t_.upper() for t_ in m.tags] or ['VIDEO'], key=len)[:14])])]
-            cw_ = (x1f - x0f) / 3; yc_ = (y0f + y1f) / 2; ly_, vy_, vh_ = (-9, 9, 22) if compact_ else (-14, 12, 26)
+            cw_ = (x1f - x0f) / 3; yc_ = (y0f + y1f) / 2; ly_, vy_, vh_ = (-10, 11, 25) if compact_ else (-15, 14, 29)
             for i, (lb_, vl_) in enumerate(cells_):
                 xc_ = x0f + cw_ * (i + .5); spaced(d, (xc_, yc_ + ly_), lb_, fL, lab, 2, 'm'); fv_, _ = fit_font('bebas', vl_, cw_ - 18, vh_, 14, 1); spaced(d, (xc_, yc_ + vy_), vl_, fv_, DK, 1, 'm')
                 if i: d.line([x0f + cw_ * i, yc_ - (20 if compact_ else 26), x0f + cw_ * i, yc_ + (22 if compact_ else 28)], fill=lab, width=1)
             if not compact_: d.line([x0f, yc_ - 40, x1f, yc_ - 40], fill=lab, width=1); d.line([x0f, yc_ + 42, x1f, yc_ + 42], fill=lab, width=1)
         else:                                                                                                  # a barcode + catalogue number on the left, the tag line and year on the right
-            bh_ = min(46, y1f - y0f - 24); by_ = (y0f + y1f) / 2 - bh_ / 2 - 6; barcode(d, x0f + 4, int(by_), 118, bh_, DK, seed); spaced(d, (x0f + 63, by_ + bh_ + 14), catno(m)[:11], font('med', 10), lab, 2, 'm')
-            d.line([x0f + 150, by_ - 2, x0f + 150, by_ + bh_ + 20], fill=lab, width=1); tg_, ft_ = tagline(m, x1f - x0f - 190, 24, 14) if m.tags else (gen, font('bebas', 22)); spaced(d, ((x0f + 160 + x1f) / 2, by_ + 10), tg_, ft_, ac, 3, 'm'); spaced(d, ((x0f + 160 + x1f) / 2, by_ + bh_ - 6), str(m.year) + '  ·  ' + code, font('bebas', 24), DK, 2, 'm')
+            bh_ = min(46, y1f - y0f - 24); by_ = (y0f + y1f) / 2 - bh_ / 2 - 6; barcode(d, x0f + 4, int(by_), 118, bh_, DK, seed); spaced(d, (x0f + 63, by_ + bh_ + 14), catno(m)[:11], font('med', 12), lab, 2, 'm')
+            d.line([x0f + 150, by_ - 2, x0f + 150, by_ + bh_ + 20], fill=lab, width=1); tg_, ft_ = tagline(m, x1f - x0f - 190, 27, 15) if m.tags else (gen, font('bebas', 25)); spaced(d, ((x0f + 160 + x1f) / 2, by_ + 10), tg_, ft_, ac, 3, 'm'); spaced(d, ((x0f + 160 + x1f) / 2, by_ + bh_ - 6), str(m.year) + '  ·  ' + code, font('bebas', 27), DK, 2, 'm')
     LAYOUT['box'] = (FX0 + 6, 6, W - 6, H - 6); LAYOUT['frostlabel'] = True; PRINT.add('plate', (FX0, py0, W, H), tags=('flush', 'bleed')); LAYOUT.setdefault('rects', []).append(('cutout', (FX0, py0, W, H))); return ink                    # the picture runs under the plate (full panel box = the real fit); the plate is a registered print so stickers keep off it
+
+def _flat_ground(art, region, share=.85):
+    """True when the pixels of `region` (bool mask in art pixels) are one flat colour (>= `share` within 22 levels of their median): a ground, not a figure"""
+    try:
+        px = np.asarray(art.convert('RGB'))[region].astype(np.float32)
+        if len(px) < 200: return False
+        med = np.median(px, 0); return float((np.abs(px - med).max(1) < 22).mean()) >= share
+    except Exception: return False
+
+def _logo_card(art):
+    """round 12 (S4, Stray): is the capsule a LOGO CARD (a flat ground whose only content is the baked title: white cat + lettering on black)? Then there is no figure to cut out and painting the title out would leave an empty field: the cut-out families cannot be honoured, even when pinned"""
+    try:
+        if not (FOCUS and FOCUS.get('art') is art and FOCUS.get('title')): return False
+        if 'logo_card' in FOCUS: return FOCUS['logo_card']
+        src_ = np.asarray(art.convert('RGB').resize((200, 300))).astype(np.float32); ct_ = np.abs(src_ - np.median(src_.reshape(-1, 3), 0)).max(2) > 45; sx, sy = 200 / art.width, 300 / art.height
+        tm_ = np.zeros(ct_.shape, bool)
+        for b in FOCUS['title']: tm_[max(0, int(b[1] * sy) - 3):int(b[3] * sy) + 4, max(0, int(b[0] * sx) - 3):int(b[2] * sx) + 4] = True
+        FOCUS['logo_card'] = bool(.004 < float(ct_.mean()) < .30 and float((ct_ & tm_).sum()) >= .6 * float(ct_.sum()))
+        return FOCUS['logo_card']
+    except Exception: return False
 
 SUBJECT_FAMS = ('cutposter', 'atari', 'noirpanel')              # families designed around a cut-out character
 def _loose_subject(art, fam):
     """v3, for a cut-out family the USER picked on a capsule with no clean character: the best cut-out there is (the one the strict gate refused, then the raw model mask), else a die-cut window of the picture (rounded, bleeding off the foot) so the family keeps its own design. Always returns a mask"""
     h, w = art.height, art.width
+    if FOCUS and FOCUS.get('art') is art and FOCUS.get('title') and 'art_clean' not in FOCUS:             # round 12 (S2): these families print their OWN title; a rough cut-out / die-cut window of a picture that still carries its baked title shows it twice (Obra Dinn): paint it out of what they cut from
+        FOCUS['art_clean'] = inpaint_baked(art, FOCUS['title'], max_hole=.4, gate=False, soften=True) or False
     for key in ('fg_main', 'fg_raw'):
         a = FOCUS.get(key) if FOCUS and FOCUS.get('art') is art else None
         if a is not None and a.shape[:2] == (h, w):
             b8 = (a > .5).astype(np.uint8); nl, lab, stt, _ = cv2.connectedComponentsWithStats(b8)
             if nl > 1:
                 big = 1 + int(np.argmax(stt[1:, 4])); fr_ = stt[big, 4] / float(h * w)
-                if .04 <= fr_ <= .8 and stt[big, 3] >= .3 * h:
+                if .04 <= fr_ <= .8 and stt[big, 3] >= .3 * h and not _flat_ground(art, lab == big):                       # round 12 (S4, Stray): a 'character' that is one flat colour is the GROUND (the black field of a logo card), not a figure
                     note('cut-out character', 'clean character', 'rough cut-out', "the game's title is printed across the character in this picture, so it is cut out with it" if FOCUS.get('fg_title_on') else 'the picture has no single clear character: edges may be rough'); return (a * cv2.dilate((lab == big).astype(np.uint8), np.ones((7, 7), np.uint8))).astype(np.float32)
     mk = Image.new('L', (w, h), 0); ImageDraw.Draw(mk).rounded_rectangle([int(w * .12), int(h * .10), int(w * .88), h + 80], int(w * .22), fill=255)
     note('cut-out character', 'character', 'die-cut picture window', 'no character could be cut out of this picture'); return cv2.GaussianBlur(np.asarray(mk, np.float32) / 255, (0, 0), 1.2)
@@ -3025,7 +3458,7 @@ def _subject_redraw(art, m, st, pal, plan, n, seed):
     """v3, for an AUTO draw that landed on a cut-out family on a capsule with no clean character: the art director draws again (seeded, by the usual weights and tone rules) among the families that suit the capsule. v2 always printed `layered` here, which made layered much more common than its weight"""
     tone = tone_mult(art, m); pool_ = [f for f in (FAMILY_WEIGHTS if title_free(art) else TITLE_SAFE_FAMS) if f not in SUBJECT_FAMS and f in BUILDERS]; ws_ = [FAMILY_WEIGHTS.get(f, .05) * tone.get(f, 1.) for f in pool_]
     alt = random.Random(seed * 157 + 11).choices(pool_, ws_)[0] if sum(ws_) > 0 else 'layered'
-    note('cover type', st.family, alt, 'no clean character could be cut out of this picture'); LAYOUT['family'] = LAYOUT['fam'] = alt; LAYOUT['own_title'] = alt in OWN_TITLE_FAMS
+    note('cover type', st.family, alt, 'this capsule is only a logo: there is no character to cut out' if _logo_card(art) else 'no clean character could be cut out of this picture'); LAYOUT['family'] = LAYOUT['fam'] = alt; LAYOUT['own_title'] = alt in OWN_TITLE_FAMS
     return BUILDERS[alt](art, m, replace(st, family=alt), pal, plan, n, seed)
 
 def _subject_art(art):
@@ -3045,10 +3478,11 @@ def _subject_gate(art):
     for b_ in FOCUS.get('title') or []: tm_[max(0, int(b_[1])):int(b_[3]), max(0, int(b_[0])):int(b_[2])] = True
     ton_ = float(((fgA > .5) & tm_).sum()) / max(1., float((fgA > .5).sum()))
     if ton_ > .025:                                                                                     # ... so the title is painted OUT of the character first (MI-GAN, ungated: on a cut-out figure a soft patch of cloth is far better than a second title). FOCUS['art_clean'] is what the cut-out families cut from (see _subject_art)
-        if 'art_clean' not in FOCUS: FOCUS['art_clean'] = inpaint_baked(art, FOCUS.get('title') or [], max_hole=.4, gate=False) or False
+        if 'art_clean' not in FOCUS: FOCUS['art_clean'] = inpaint_baked(art, FOCUS.get('title') or [], max_hole=.4, gate=False, soften=True) or False
         if FOCUS['art_clean']: ton_ = 0.
     FOCUS['fg_title_on'] = ton_ > .025
-    return fgA if (.05 <= fr_ <= (.66 if dep_ else .6) and touch < 2 and FOCUS.get('fg_comp', 0) >= .3 and ext_ >= .45 and ton_ <= .025) else None
+    if 'flat_fg' not in FOCUS: FOCUS['flat_fg'] = _flat_ground(art, fgA > .5, .72)                                    # round 12 (S4, Stray): a 'character' that is mostly one flat colour is the black ground of a logo card, not a figure
+    return fgA if (.05 <= fr_ <= (.66 if dep_ else .6) and touch < 2 and FOCUS.get('fg_comp', 0) >= .3 and ext_ >= .45 and ton_ <= .025 and not FOCUS['flat_fg']) else None
 
 VHS_COMBOS = ((.30, (('vhs_box', 58),)), (.14, (('fmt_vhsc', 64),)), (.12, (('hifi_vhs_stereo', 48),)), (.14, (('dolby_box', 60), ('vhs_box', 58))), (.10, (('hifi_stack_vhs', 54),)), (.08, (('fmt_hi8', 60),)), (.06, (('dolby_dd', 34), ('vhs_box', 56))), (.06, (('hifi_block', 44), ('vhs_box', 56))))      # (weight, [(glyph, width px), ...] stacked bottom-up) - the format marks the owner asked to see varied
 
@@ -3079,7 +3513,7 @@ def build_noirpanel(art, m, st, pal, plan, n, seed):
             k_ = max(ph / A_.shape[0], pw / A_.shape[1]); A_ = cv2.resize(A_, (max(pw, int(round(A_.shape[1] * k_))), max(ph, int(round(A_.shape[0] * k_)))), interpolation=cv2.INTER_CUBIC); y_ = (A_.shape[0] - ph) // 2; x_ = (A_.shape[1] - pw) // 2; A_ = np.clip(A_[y_:y_ + ph, x_:x_ + pw], 0, 1)
         paper = AS.mono_ink(A_, None, seed, keep=.46, outline=0); blk_ = paper < .5; ne_ = int((cv2.Canny((paper * 255).astype(np.uint8), 50, 150) > 0).sum())                                  # the ink must read as a few clear shapes: not mostly black, not a net of fine edges (a dark painterly capsule - BioShock, Cairn - turns to noise)
         if not (.12 <= float(blk_.mean()) <= .5 and ne_ <= 19800):                                              # v3: a picked family is printed anyway (the whole picture inked), with a note; an auto draw is drawn again
-            if not (st.pin or st.allowed): LAYOUT.pop('hero_used', None); return _subject_redraw(art, m, st, pal, plan, n, seed)
+            if not (st.pin or st.allowed) or _logo_card(art): LAYOUT.pop('hero_used', None); return _subject_redraw(art, m, st, pal, plan, n, seed)
             note('cut-out character', 'character', 'whole picture inked', 'no clean character could be cut out and the picture is busy: the ink print may read as noise')
         Ca = np.ones((ph, pw), np.float32); flat_ = True
     else:
@@ -3122,7 +3556,7 @@ def build_dotmatrix(art, m, st, pal, plan, n, seed):
     """roadmap V2 experiment (the 'Dot Art' refs): the whole sleeve is a grid of round LED dots on a near-black ground - the picture's cells light dots whose size follows brightness, the title (and the spine's title + VHS box) are cream dots on the same grid. Keeps a baked title when there is no title-free hero; otherwise the title is typeset as dots at the foot"""
     import art_styles as AS
     r = random.Random(seed * 53 + 19); FX0 = CN.GEO.face_x0; FW = W - FX0; SPW = CN.GEO.spine_w; pitch = r.choice([6, 7, 7, 8]); GD = (12, 12, 15); CREAM = (.97, .95, .88)
-    A = fit_window(art, FW, H, n, seed); A = np.clip(np.asarray(A, np.float32), 0, 1); has_baked = bool(FOCUS.get('title')) and not LAYOUT.get('hero_used')
+    A = wide_art(art, FW, H, n, seed) if (is_wide(art) and ASSETS.get('hero') is None) else fit_window(art, FW, H, n, seed); A = np.clip(np.asarray(A, np.float32), 0, 1); has_baked = bool(FOCUS.get('title')) and not LAYOUT.get('hero_used')
     tl_ = None; tb_ = []
     if not has_baked:
         LAYOUT['own_title'] = True; ls_, f_ = wrap2(m.title.upper(), 'bebas', FW - 90, 120, 56, 2); lh = int(f_.size * .98); ty = H - 74 - lh * len(ls_); top_ = obstacle_pen((FX0 + 30, ty, W - 30, ty + lh * len(ls_))) > .04 and obstacle_pen((FX0 + 30, 64, W - 30, 64 + lh * len(ls_))) < obstacle_pen((FX0 + 30, ty, W - 30, ty + lh * len(ls_)))      # a face sits in the foot: the title goes to the head instead
@@ -3164,7 +3598,7 @@ def build_pixelart(art, m, st, pal, plan, n, seed):
     r = random.Random(seed * 61 + 23); FX0 = CN.GEO.face_x0; FW = W - FX0; SPW = CN.GEO.spine_w; GD = (12, 12, 15)
     d_cell = r.choice([6, 8, 8, 10]); d_pal = r.choices(['art', 'pico8', 'c64', 'gameboy'], [.64, .16, .12, .08])[0]; d_cols = r.choice([10, 14, 18]); d_dith = r.choice([.0, .3, .3, .55]); d_grid = r.choice([0., 0., .07]); d_out = r.choice([.3, .45, .6])
     cell = {'fine': 4, 'small': 6, 'medium': 8, 'large': 10, 'huge': 14}.get(st.pixel_size, d_cell); palette = _po(st.pixel_palette, d_pal, ('art',) + tuple(AS.PIX_PALETTES)); hc = min(4, max(2, cell // 2))                    # the title's own pixels stop at 4 px: at the Huge size a half-cell title was unreadable
-    A = fit_window(art, FW, H, n, seed); A = np.clip(np.asarray(A, np.float32), 0, 1); has_baked = bool(FOCUS.get('title')) and not LAYOUT.get('hero_used'); lg = ASSETS.get('logo'); tl_ = None; tb_ = []
+    A = wide_art(art, FW, H, n, seed) if (is_wide(art) and ASSETS.get('hero') is None) else fit_window(art, FW, H, n, seed); A = np.clip(np.asarray(A, np.float32), 0, 1); has_baked = bool(FOCUS.get('title')) and not LAYOUT.get('hero_used'); lg = ASSETS.get('logo'); tl_ = None; tb_ = []           # round 12 (S6, Stray): a wide trimmed capsule was cropped to a third of its width = a giant detail; it is shown whole (haze grown above and below) like every other full-bleed family
     if not has_baked:
         LAYOUT['own_title'] = True
         if lg is not None:
@@ -3172,18 +3606,32 @@ def build_pixelart(art, m, st, pal, plan, n, seed):
         else:
             ls_, f_ = wrap2(m.title.upper(), 'black', FW - 96, 92, 40, 1); lhh_ = int(f_.size * 1.06); th_ = lhh_ * len(ls_)
         ty = H - 78 - th_; top_ = obstacle_pen((FX0 + 30, ty, W - 30, ty + th_)) > .04 and obstacle_pen((FX0 + 30, 60, W - 30, 60 + th_)) < obstacle_pen((FX0 + 30, ty, W - 30, ty + th_))            # a face sits in the foot: the title goes to the head
+        if not top_:                                                                                                    # a subject standing in the foot of a flat ground (Cuphead): the title goes to the empty head, not over the shoes
+            bgc_ = np.median(A.reshape(-1, 3), 0); mk_ = cv2.GaussianBlur((np.abs(A - bgc_).max(2) > .14).astype(np.float32), (0, 0), 3) > .3
+            if mk_.mean() < .6:
+                of_ = float(mk_[max(ty, 0):ty + th_, 30:FW - 30].mean()); oh_ = float(mk_[60:60 + th_, 30:FW - 30].mean())
+                if of_ > .08 and oh_ < of_ * .5: top_ = True
         if top_: ty = 60
         g_ = np.clip((np.arange(H)[:, None] - (H - 320)) / 320., 0, 1) ** 1.2; g_ = g_[::-1] if top_ else g_; A = A * (1 - .5 * g_[..., None]); tl_ = ty
     else:
         LAYOUT['own_title'] = False; tb_ = win_boxes(FOCUS.get('title') or [], FW, H)
     face, PAL = AS.pixel_art(A, cell, palette, d_cols, d_dith, d_out, d_grid)
     if tb_:                                                                                                       # the baked title redrawn at the finer grid (half cells): pixel art too, but readable
-        fine, _ = AS.pixel_art(A, hc, palette, d_cols, 0., 0., 0., pal=PAL); tm_ = AS.title_overlay(A, tb_); tm_ = cv2.dilate((tm_ > .25).astype(np.uint8), np.ones((2 * cell + 1, 2 * cell + 1), np.uint8))
+        tm0_ = AS.title_overlay(A, tb_); b0_ = (tm0_ > .5).astype(np.uint8); per_ = max(float((b0_ - cv2.erode(b0_, np.ones((3, 3), np.uint8))).sum()), 1.); sw_ = 2. * float(b0_.sum()) / per_       # mean stroke width of the baked lettering
+        hct_ = int(max(1, min(hc, sw_ / 2.6)))                                                                        # thin lettering (Gris) cannot survive 3-4 px cells: its cell follows its strokes
+        fine, _ = AS.pixel_art(A, hct_, palette, d_cols, 0., 0., 0., pal=PAL) if hct_ >= hc else (A, None); tm_ = tm0_; tm_ = cv2.dilate((tm_ > .25).astype(np.uint8), np.ones((2 * cell + 1, 2 * cell + 1), np.uint8))
         tm_ = cv2.resize(cv2.resize(tm_, (FW // cell, H // cell), interpolation=cv2.INTER_AREA), (FW, H), interpolation=cv2.INTER_NEAREST) > 0; face = np.where(tm_[..., None], fine, face)
     if tl_ is not None:
         lit = PAL[int(np.argmax(PAL @ np.array([.299, .587, .114], np.float32)))]; lit = np.clip(lit * .5 + np.array([.98, .95, .86], np.float32) * .5, 0, 1); drk = tuple(float(c_) for c_ in PAL[int(np.argmin(PAL.sum(1)))] * .35)
         if lg is not None:
-            L4 = np.asarray(lg.convert('RGBA').resize((lw_, lh_), Image.LANCZOS), np.float32) / 255.; bx = AS.pixel_stamp(face, L4, (FW - lw_) / 2, tl_, hc, drk)
+            L4 = np.asarray(lg.convert('RGBA').resize((lw_, lh_), Image.LANCZOS), np.float32) / 255.; lx_ = int((FW - lw_) / 2); wl_ = np.array([.299, .587, .114], np.float32)
+            bg_ = face[max(tl_, 0):tl_ + lh_, max(lx_, 0):lx_ + lw_]; al_ = L4[..., 3]
+            if bg_.size and al_.sum() > 1:                                                                            # the logo keeps its own colours unless they sink into the face behind it (Cult of the Lamb's dark logo on a dark pixel ground): then it takes the light / dark ink
+                Lb_ = float((bg_ @ wl_).mean()); Ll_ = float(((L4[..., :3] @ wl_) * al_).sum() / al_.sum())
+                Ls_ = float(np.sqrt((((L4[..., :3] @ wl_) - Ll_) ** 2 * al_).sum() / al_.sum()))                         # only a one-tone logo is recoloured; a logo with its own light fill and dark outline (Cuphead) keeps both
+                if abs(Ll_ - Lb_) < .3 and Ls_ < .18: L4[..., :3] = lit if Lb_ < .5 else np.array(drk, np.float32)
+            b1_ = (L4[..., 3] > .5).astype(np.uint8); sw1_ = 2. * float(b1_.sum()) / max(float((b1_ - cv2.erode(b1_, np.ones((3, 3), np.uint8))).sum()), 1.)                 # a thin hand-drawn logo (Gris) snapped to 3-4 px cells turns to noise: its cell follows its strokes
+            bx = AS.pixel_stamp(face, L4, (FW - lw_) / 2, tl_, int(max(1, min(hc, sw1_ / 2.6))), drk)
         else:
             T = Image.new('L', (FW, th_ + 8), 0); td = ImageDraw.Draw(T)
             for i, l in enumerate(ls_):
@@ -3199,7 +3647,13 @@ def build_pixelart(art, m, st, pal, plan, n, seed):
     ink = Image.new('RGB', (W, H), GD); paste_arr(ink, sp_, 0, 0); paste_arr(ink, face, FX0, 0); d = ImageDraw.Draw(ink); d.line([FX0 - 1, 0, FX0 - 1, H], fill=(6, 6, 8), width=2)
     ft_, _ = fit_font('black', m.title.upper(), 600, 60, 26, 1); Lt = min(640, int(swidth(m.title.upper(), ft_, 1)) + 70); ya_, yb2_ = int(400 - Lt / 2), int(400 + Lt / 2)
     pl_ = np.zeros((H, W), np.float32); pl_[max(ya_, 0):yb2_, 12:SPW - 12] = 1; pl_ = (pl_ > 0) * 0.; ar_ = np.asarray(ink, np.float32); ar_ = ar_ * (1 - pl_[..., None]) + np.asarray(GD, np.float32) * pl_[..., None]; ink = Image.fromarray(np.clip(ar_, 0, 255).astype(np.uint8))      # a hard-edged plate (a soft one would break the pixel look)
-    vspine_text(ink, m.title.upper(), 'black', 60, 26, (250, 246, 232), 60, 400, 600, 1)
+    sa_ = np.asarray(ink, np.float32) / 255.; lgs_ = ASSETS.get('logo')                                                       # round 12 (owner): the pixel-art title works so well on the face that the spine gets it too: the logo (or the lettering) stamped as chunky pixels with the same dark outline
+    if lgs_ is not None and lgs_.width / max(lgs_.height, 1) >= 2.6:                                                            # a one-line wordmark; a stacked / subtitled logo (Cuphead) is too small and garbled at spine size: the lettering is typeset instead
+        sl_, rot_ = LG.fit_spine(LG.crisp(lgs_), 600, min(76, SPW - 18)); sl_ = LG.spine_ready(sl_, .1, (250, 246, 232)); rg_ = np.asarray(sl_.convert('RGBA'), np.float32) / 255.
+    else:
+        ft2_, _ = fit_font('black', m.title.upper(), 600, 60, 26, 1); T2_ = Image.new('RGBA', (int(swidth(m.title.upper(), ft2_, 1)) + 10, ft2_.size + 24), (0, 0, 0, 0)); spaced(ImageDraw.Draw(T2_), (5, (ft2_.size + 24) // 2), m.title.upper(), ft2_, (250, 246, 232, 255), 1); rg_ = np.asarray(T2_.rotate(-90, expand=True), np.float32) / 255.
+    b2_ = (rg_[..., 3] > .5).astype(np.uint8); sw2_ = 2. * float(b2_.sum()) / max(float((b2_ - cv2.erode(b2_, np.ones((3, 3), np.uint8))).sum()), 1.)
+    bs_ = AS.pixel_stamp(sa_, rg_, 60 - rg_.shape[1] / 2, 400 - rg_.shape[0] / 2, int(max(1, min(hc, sw2_ / 2.6))), (.05, .05, .07)); ink = Image.fromarray((np.clip(sa_, 0, 1) * 255).astype(np.uint8)); reg('text', (bs_[0], bs_[1], bs_[2], bs_[3]))
     marks_ = [(glyph_mark(nm_, (240, 236, 224), w=wg_)) for nm_, wg_ in random.Random(seed * 41 + 3).choices(VHS_COMBOS, [c[0] for c in VHS_COMBOS])[0][1]]; marks_ = [g_ for g_ in marks_ if g_ is not None]
     if marks_:
         ph_ = sum(g_.height + 12 for g_ in marks_) + 8; yb_ = H - 56
@@ -3212,14 +3666,19 @@ def build_grindhouse(art, m, st, pal, plan, n, seed):
     GR = r.choice([((226, 208, 160), (176, 36, 30)), ((236, 206, 52), (184, 30, 34)), ((196, 40, 34), (240, 226, 190)), ((222, 214, 190), (30, 60, 150))]); PAPER, SPOT = GR; K = (22, 20, 22)
     ink = Image.new('RGB', (W, H), PAPER); d = ImageDraw.Draw(ink)
     ah = 636; A = fit_extend_raw(art, AX1 - AX0, ah, seed); A = A if A.shape[0] <= ah else A[:ah]; h_, w_ = A.shape[:2]
-    g = (A * np.array([.30, .59, .11], np.float32)).sum(2); g = np.clip((g - g.mean()) * 1.45 + .52, 0, 1)
-    ang = np.deg2rad(r.choice([45, 22, 67])); per = r.choice([5., 6., 7.]); y_, x_ = np.mgrid[0:h_, 0:w_].astype(np.float32); u = x_ * np.cos(ang) + y_ * np.sin(ang); v_ = -x_ * np.sin(ang) + y_ * np.cos(ang)
+    g = (A * np.array([.30, .59, .11], np.float32)).sum(2); g0_ = g.copy()
+    rgx = _r.Random(seed * 17 + 5); gfx = st.grind_fx if st.grind_fx in ('faint', 'light', 'standard', 'heavy') else rgx.choices(['standard', 'light', 'faint', 'heavy'], [.66, .14, .08, .12])[0]                   # round 12 (owner): the screen's strength is a variable: standard about two covers in three, two lighter levels and one harder
+    GA_, GP_, GC_, GG_ = {'standard': (1., 1., 1.45, 260), 'light': (.62, 1., 1.3, 200), 'faint': (.34, 1., 1.2, 140), 'heavy': (1., 1.3, 1.9, 560)}[gfx]; LAYOUT['grind_fx'] = gfx; g = np.clip((g0_ - g0_.mean()) * GC_ + .52, 0, 1)
+    ang = np.deg2rad(r.choice([45, 22, 67])); per = r.choice([5., 6., 7.]) * GP_; y_, x_ = np.mgrid[0:h_, 0:w_].astype(np.float32); u = x_ * np.cos(ang) + y_ * np.sin(ang); v_ = -x_ * np.sin(ang) + y_ * np.cos(ang)
     scr = .5 + .5 * np.sin(2 * np.pi * u / per) * np.sin(2 * np.pi * v_ / per); cover = (1 - g); dots = (cover > scr * .92 + .04) | (g < .16)
     tone = np.where(dots[..., None], np.array(K, np.float32), np.array(PAPER, np.float32)); spot = (cover > .38) & (cover < .62) & (~dots) & (rg.random((h_, w_)) < .5)
-    tone = np.where(spot[..., None], np.array(SPOT, np.float32), tone); tone = cv2.GaussianBlur(tone, (0, 0), .55); T = Image.fromarray(np.clip(tone, 0, 255).astype(np.uint8))
+    tone = np.where(spot[..., None], np.array(SPOT, np.float32), tone)
+    if GA_ < 1.:                                                                                                  # a lighter screen: the picture's own colours, printed on the stock, show through the dots
+        und_ = np.clip(A * 255 * (np.array(PAPER, np.float32) / 255.) * 1.08 + 8, 0, 255); tone = tone * GA_ + und_ * (1 - GA_)
+    tone = cv2.GaussianBlur(tone, (0, 0), .55); T = Image.fromarray(np.clip(tone, 0, 255).astype(np.uint8))
     ink.paste(T, (AX0, 0)); d.rectangle([AX0, 0, AX1, ah], outline=K, width=3)
     # photocopier grit: speckles + a few long scratches over the picture
-    for _ in range(260): x, y, rr = int(rg.integers(AX0, AX1)), int(rg.integers(0, ah)), int(rg.integers(1, 3)); d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=K)
+    for _ in range(GG_): x, y, rr = int(rg.integers(AX0, AX1)), int(rg.integers(0, ah)), int(rg.integers(1, 3)); d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=K)
     for _ in range(3): x = int(rg.integers(AX0 + 20, AX1 - 20)); y0_ = int(rg.integers(0, ah - 160)); d.line([x, y0_, x + int(rg.integers(-6, 6)), y0_ + int(rg.integers(60, 160))], fill=PAPER, width=1)
     # title block: black slab, paper-coloured condensed title with a spot-colour offset shadow
     by0, by1 = ah + 10, ah + 150; d.rectangle([AX0, by0, AX1, by1], fill=K)
@@ -3228,12 +3687,16 @@ def build_grindhouse(art, m, st, pal, plan, n, seed):
         d.text((360 + 4, ty + i * lh + 4), l, font=f, fill=SPOT, anchor='mm'); d.text((360, ty + i * lh), l, font=f, fill=PAPER, anchor='mm')
     ft = font('type', 17); tg = [t.upper() for t in m.tags if t] or ['VHS']; tl = next(('  *  '.join(tg[:k]) for k in range(len(tg), 0, -1) if swidth('  *  '.join(tg[:k]), ft, 2) <= 420), ellipsize(tg[0], ft, 420, 2)); spaced(d, (360, by1 + 24), tl, ft, K, 2, 'm')
     cr, fc = credit(m, 440, 13, 10, 2); spaced(d, (360, by1 + 52), cr, fc, K, 2, 'm'); d.line([AX0 + 4, by1 + 70, AX1 - 4, by1 + 70], fill=K, width=2)
-    spaced(d, (360, 884), f'RATED {m.rating or "R"}    *    {m.year}    *    NTSC STEREO'[:70], font('semi', 15), K, 3, 'm')
-    # 'NOW ON VIDEO' burst, tipped, over the picture's corner
-    c1_, c2_ = ((AX1 - 74, 86), (AX0 + 76, 90)) if r.random() < .6 else ((AX0 + 76, 90), (AX1 - 74, 86)); cx_, cy_ = corner_pick([c1_, c2_, (AX0 + 76, ah - 80), (AX1 - 74, ah - 80)], (132, 132), AX0, 0, AX1 - AX0, ah); pts = []
-    for i in range(28): a_ = i * np.pi / 14; rr = 66 if i % 2 == 0 else 50; pts.append((cx_ + rr * np.cos(a_), cy_ + rr * np.sin(a_)))
-    d.polygon(pts, fill=SPOT, outline=K)
-    bt = Image.new('RGBA', (130, 70), (0, 0, 0, 0)); bd = ImageDraw.Draw(bt); fb = font('bebas', 27); bd.text((65, 20), 'NOW ON', font=fb, fill=K + (255,), anchor='mm'); bd.text((65, 48), 'VIDEO!', font=font('bebas', 34), fill=K + (255,), anchor='mm'); bt = bt.rotate(r.choice([-12, 10]), expand=True, resample=Image.BICUBIC); ink.paste(bt, (int(cx_ - bt.width / 2), int(cy_ - bt.height / 2)), bt)
+    fr_ = font('semi', 15); rl_ = f'{m.year}    *    NTSC STEREO' if ('rating' in st.labels and m.rating) else f'RATED {m.rating or "R"}    *    {m.year}    *    NTSC STEREO'[:70]     # the rating box already says it: the billing line must not run under the box's corner slot
+    spaced(d, (max(360, 215 + swidth(rl_, fr_, 3) / 2) if 'rating' in st.labels and m.rating else 360, 884), rl_, fr_, K, 3, 'm')
+    # 'NOW ON VIDEO' burst, tipped, over the picture's corner: the family's look of the 'burst' label (optional, one badge per cover, keeps off faces / baked titles / other stickers)
+    if 'burst' in st.labels and PRINT.once('badge'):
+        c1_, c2_ = ((AX1 - 90, 90), (AX0 + 90, 94)) if r.random() < .6 else ((AX0 + 90, 94), (AX1 - 90, 90)); cx_, cy_ = corner_pick([c1_, c2_, (AX0 + 90, ah - 84), (AX1 - 90, ah - 84)], (132, 132), AX0, 0, AX1 - AX0, ah); pts = []        # 90 px in: the 132 px burst keeps the sleeve's safe margin
+        for i in range(28): a_ = i * np.pi / 14; rr = 66 if i % 2 == 0 else 50; pts.append((cx_ + rr * np.cos(a_), cy_ + rr * np.sin(a_)))
+        d.polygon(pts, fill=SPOT, outline=K); bw_ = m.badge.upper() if m.badge and m.badge != '1 PLAYER' else ''; l1_, l2_ = ('NOW ON', 'VIDEO!') if not bw_ else ((bw_.split(' ', 1) + [''])[0], (bw_.split(' ', 1) + [''])[1])
+        bt = Image.new('RGBA', (130, 70), (0, 0, 0, 0)); bd = ImageDraw.Draw(bt); fb = fit_font('bebas', l1_, 100, 27, 14, 0)[0]; bd.text((65, 20 if l2_ else 35), l1_, font=fb, fill=K + (255,), anchor='mm')
+        if l2_: bd.text((65, 48), l2_, font=fit_font('bebas', l2_, 100, 34, 14, 0)[0], fill=K + (255,), anchor='mm')
+        bt = bt.rotate(r.choice([-12, 10]), expand=True, resample=Image.BICUBIC); ink.paste(bt, (int(cx_ - bt.width / 2), int(cy_ - bt.height / 2)), bt); reg('burst', (cx_ - 66, cy_ - 66, cx_ + 66, cy_ + 66))
     # spine: spot-colour slab, black type, hatching
     d.rectangle([0, 0, 115, H], fill=SPOT); d.rectangle([112, 0, 115, H], fill=K)
     for y in range(0, H, 14): d.line([0, y + 10, 18, y], fill=K, width=1); d.line([96, y + 10, 112, y], fill=K, width=1)
@@ -3346,6 +3809,7 @@ def build_gigposter(art, m, st, pal, plan, n, seed):
     # spine: dark-ink slab, spot rule, light type
     d.rectangle([0, 0, 115, H], fill=INK); d.rectangle([108, 0, 115, H], fill=SPOT)
     for i in range(3): d.rectangle([14, 26 + i * 12, 94, 31 + i * 12], fill=SPOT if i != 1 else paper)
+    PRINT.add('plate', (14, 24, 94, 62), panel='spine', tags=('flush', 'bleed'))                                   # round 8 (owner: the Steam mark overlapped the baked-in bars): the three rules are a registered print, so spine marks keep clear of them
     vspine_text(ink, m.title.upper(), 'bebas', 92, 36, paper, 56, 440, 560, 3); d = ImageDraw.Draw(ink)
     LAYOUT['vhs_rect'] = (20, 748, 96, 790); d.rounded_rectangle([20, 748, 96, 790], 4, outline=paper, width=3); d.text((58, 769), 'VHS', font=font('bebas', 30), fill=paper, anchor='mm'); spaced(d, (58, 826), str(m.year or ''), font('bebas', 26), paper, 2, 'm'); spaced(d, (58, 868), 'SCREENPRINT', font('med', 10), SPOT, 2, 'm')
     return ink
@@ -3405,6 +3869,7 @@ def cutout_geom(kind, seed, rect_only=False):
         ys_, xs_ = np.nonzero(Mn > 127); rect = (xs_.min() / k, ys_.min() / k, W, ys_.max() / k)
     else:
         wd, hg = r.uniform(.5, .66) * 119, r.uniform(30, 46); cx = 59.5; rd = min(wd / 2, hg - 2); x0, x1 = cx - wd / 2, cx + wd / 2
+        if rect_only: return None, (x0, H - hg, x1, H)                                                                            # the arch's own extent: lets build_ink rank the candidate arches against the spine prints
         d.rectangle([x0 * k, (H - hg + rd) * k, x1 * k, (H + 6) * k], fill=255); d.pieslice([x0 * k, (H - hg) * k, x1 * k, (H - hg + 2 * rd) * k], 180, 360, fill=255); d.ellipse([x0 * k, (H - hg) * k, x1 * k, (H - hg + 2 * rd) * k], fill=255)
         d.rectangle([x0 * k, (H - hg + rd) * k, x1 * k, (H + 6) * k], fill=255); rect = (x0, H - hg, x1, H)
     return np.asarray(M.resize((W, H), Image.LANCZOS), np.float32) / 255, rect
@@ -3441,6 +3906,7 @@ def cut_shadow(T, M, di, seed):
 def apply_cutout(out, n, M, kind, seed, paper_lum=.9):
     """punch the notch through the sleeve: the tape shell shows through (dark plastic, fine grip ribs, a hint of its label), the cut edge gets a bright card edge outside and a soft shadow inside (sleeve thickness)"""
     r = random.Random(seed * 59 + 3); fray = (n.hf(77, .8) - .5)[..., None]
+    near_ = (blur(M, 16) > .015) & (M < .5); gl_ = float((out[near_] @ np.array([.299, .587, .114], np.float32)).mean() / 255.) if near_.any() else .5; lift_ = float(np.clip((.26 - gl_) * 90, 0, 16))     # on a near-black cover the dark shell vanishes: lift it a hair so the notch still reads as a hole
     h = np.clip(M[..., None] + (.22 if kind != 'face' else .05) * fray * (blur(M, 2.2)[..., None] * (1 - blur(M, 2.2)[..., None]) * 4), 0, 1)         # ragged edge
     tone = r.choice([(38, 38, 42), (44, 43, 46), (34, 36, 41)]); T = np.ones((H, W, 3), np.float32) * np.array(tone, np.float32)
     classic = random.Random(seed * 61 + 5).random() < .35                                                  # both tape-shell designs are in use: the earlier dark ribbed shell (with its label peeking in, centred) and the measured waffle shell
@@ -3451,7 +3917,7 @@ def apply_cutout(out, n, M, kind, seed, paper_lum=.9):
             if r.random() < .6: T = notch_label(T, M, r)
         di = cv2.distanceTransform((M > .5).astype(np.uint8), cv2.DIST_L2, 3); T = T * (1 - .55 * np.exp(-di / 7.))[..., None]; T = cut_shadow(T, M, di, seed); T = T * (.94 + .12 * n.hf(88, .5)[..., None]) + 14 * (n.hf(89, .4) > .985)[..., None]
         ring = np.clip(blur(M, 1.7) - M, 0, 1) * 1.6; rim = np.array([252, 248, 238], np.float32) * (.9 + .1 * paper_lum); out = out * (1 - np.clip(ring, 0, .8)[..., None] * .35) + rim * np.clip(ring, 0, .8)[..., None] * .35
-        return out * (1 - h) + T * h
+        T = T + lift_; return out * (1 - h) + T * h
     if kind == 'face':
         T = np.ones((H, W, 3), np.float32) * np.array((45, 44, 44), np.float32) * (1 + .04 * (n.lf(60, 71) - .5))[..., None]; pk = r.choices(['grid', 'rib', 'diag', 'stipple', 'fine', 'brushed'], [.28, .22, .08, .17, .15, .10])[0]; ys, xs = np.nonzero(M > .5)
         if len(ys):
@@ -3468,13 +3934,13 @@ def apply_cutout(out, n, M, kind, seed, paper_lum=.9):
         T = cut_shadow(T, M, di, seed)
         T = T * (.97 + .06 * n.hf(88, .5)[..., None]); lt = (r.random() < .3) * 1.
         ring = np.clip(blur(M, 1.2) - M, 0, 1) * 1.6 * lt; rim = np.array([250, 246, 236], np.float32); out = out * (1 - np.clip(ring, 0, .6)[..., None] * .25) + rim * np.clip(ring, 0, .6)[..., None] * .25      # rarely: a faint lighter paper edge (sleeve thickness)
-        h = np.clip(M[..., None], 0, 1); return out * (1 - h) + T * h
+        h = np.clip(M[..., None], 0, 1); T = T + lift_; return out * (1 - h) + T * h
     T = T * (1 - .25 * np.clip((yy - (H - 46)) / 46, 0, 1))[..., None]; T = T * (.94 + .12 * n.hf(88, .5)[..., None]) + 14 * (n.hf(89, .4) > .985)[..., None]
     di = cv2.distanceTransform((M > .5).astype(np.uint8), cv2.DIST_L2, 3); T = T * (1 - .6 * np.exp(-di / 7.))[..., None]                 # shadow of the card edge on the tape
     # (no raised-rim line inside the notch: the owner read it as a stray 'interior outline'; the real shell is a flat waffle plane under the sleeve edge)
     ring = np.clip(blur(M, 1.7) - M, 0, 1) * 1.6; rim = np.array([252, 248, 238], np.float32) * (.9 + .1 * paper_lum)
     out = out * (1 - np.clip(ring, 0, .8)[..., None] * .55) + rim * np.clip(ring, 0, .8)[..., None] * .55                               # light card edge around the hole
-    return out * (1 - h) + T * h
+    T = T + lift_; return out * (1 - h) + T * h
 
 _STEAM = {}
 def platform_mark(col, size=54):
@@ -3509,13 +3975,15 @@ SPINE_FMT = (('dolby_box', 70, .24), ('dolby_modern', 64, .16), ('dolby_dd', 34,
 def spine_patch(ink, w, h, ys, std=.045, gap=8):
     """first quiet spot (x centred on the spine, y from `ys`) of size w x h: flat enough, clear of every protected / registered print on either panel; (x, y, mean tone) or None"""
     a = np.asarray(ink.convert('L'), np.float32) / 255; x = int(CN.GEO.spine_x1 / 2 - w / 2) if hasattr(CN.GEO, 'spine_x1') else 34; x = max(8, min(x, 119 - w - 8))
+    fixed_ = [tuple(b_) for b_ in LAYOUT.get('emb', ())] + ([tuple(LAYOUT['vhs_rect'])] if LAYOUT.get('vhs_rect') else [])                  # round 12 (owner: the little circle and the glyph beside it were jammed together): the pasted emblems / thumbnail and the VHS box are not in the registry, so a mark used to land touching them; keep the same breathing room as to any other print
     for y in ys:
-        p = a[y:y + h, x:x + w]
-        if p.size == 0 or y + h > H - 12 or float(p.std()) > std or obstacle_pen((x - 14, y - 14, x + w + 14, y + h + 14)) > .0 or any(it_.panel == 'spine' and _ov((x - gap, y - gap, x + w + gap, y + h + gap), it_.box) > 0 for it_ in PRINT.items): continue
+        if any(_ov((x - gap - 6, y - gap - 6, x + w + gap + 6, y + h + gap + 6), b_) > 0 for b_ in fixed_): continue
+        p = a[y:y + h, x:x + w]; pp = a[max(y - 10, 0):y + h + 10, max(x - 10, 0):x + w + 10]                                  # round 8: the padded rect must be quiet too (an unregistered print - a barcode, a rule - right beside the mark)
+        if p.size == 0 or y + h > H - 12 or float(p.std()) > std or float(pp.std()) > std * 1.5 or obstacle_pen((x - 14, y - 14, x + w + 14, y + h + 14)) > .0 or any(it_.panel == 'spine' and _ov((x - gap - (18 if it_.kind in ('spine glyph', 'platform mark') else 0), y - gap - (18 if it_.kind in ('spine glyph', 'platform mark') else 0), x + w + gap + (18 if it_.kind in ('spine glyph', 'platform mark') else 0), y + h + gap + (18 if it_.kind in ('spine glyph', 'platform mark') else 0)), it_.box) > 0 for it_ in PRINT.items): continue
         return x, y, float(p.mean())
     return None
 
-SPINE_BASE = {'atari': 2.2, 'pixelart': 1., 'typecard': 1.6, 'paperback': 1.5, 'brandblock': 1.5, 'colorspine': 1.5}        # round 6: how many extra spine marks a family carries at a medium busy (.45); every other family 1.2. Tuned by eye per family, scaled by `busy`
+SPINE_BASE = {'atari': 2.2, 'pixelart': 1., 'typecard': 1.6, 'paperback': 1.5, 'brandblock': 1.5, 'colorspine': 1.5, 'arcs': 1.8, 'sleeve': 1.8}        # round 6: how many extra spine marks a family carries at a medium busy (.45); every other family 1.2. Tuned by eye per family, scaled by `busy`
 def mark_groups(name):
     """what a pooled mark SAYS (for the owner's no-repeat rule: nothing twice within the spine, nothing twice within the face): Dolby / Hi-Fi / VHS / Steam, else the glyph itself"""
     g = {k for k in ('dolby', 'hifi', 'vhs', 'steam') if k in name}
@@ -3527,7 +3995,7 @@ def spine_marks(ink, m, seed, st):
     taken = set()
     for g_ in LAYOUT.get('glyphs', []): taken |= mark_groups(g_)
     pool = [('steam:' + k, w * 1.5) for k, w in SPINE_STEAM] + [(nm, wt) for nm, _, wt in SPINE_FMT]; wd = {nm: w for nm, w, _ in SPINE_FMT}; sizes = {'circle': (50, 50), 'glyph': (62, 25), 'stack': (54, 40), 'tile': (46, 46)}
-    lo = tuple(range(770, 400, -20)); hi = tuple(range(14, 330, 20))
+    lo = tuple(range(770, 400, -20)); hi = tuple(range(14, 330, 20)); zone0 = r_.random() < .65
     while pool and LAYOUT['spine_n'] < n:
         name = r_.choices([p[0] for p in pool], [p[1] for p in pool])[0]; pool = [p for p in pool if p[0] != name]; steam = name.startswith('steam:'); gs = {'steam'} if steam else mark_groups(name)
         if gs & taken: continue
@@ -3536,9 +4004,9 @@ def spine_marks(ink, m, seed, st):
             a = glyph_mask(name)
             if a is None: continue
             w = wd[name]; h = max(12, round(a.height * w / a.width))
-        pt = None
-        for ys in ((lo, hi) if r_.random() < .7 else (hi, lo)):
-            pt = spine_patch(ink, w, h, ys, std=.05, gap=12)
+        pt = None; zi_ = LAYOUT['spine_n'] + (0 if zone0 else 1)                                                                              # round 7 (owner: 'that symbol placement SUCKS'): marks bracket the title - one low, the next high - instead of piling up in the low cluster against the info box; 26 px clear of every other spine print
+        for ys in ((lo, hi) if zi_ % 2 == 0 else (hi, lo)):
+            pt = spine_patch(ink, w, h, ys, std=.05, gap=26)
             if pt: break
         if pt is None: continue
         x, y, mean = pt; col = (246, 240, 224) if mean < .5 else (24, 20, 20)
@@ -3550,6 +4018,37 @@ def spine_marks(ink, m, seed, st):
 
 VHS_SWAP = (('vhs_box', .30), ('fmt_vhsc', .20), ('fmt_hi8', .12), ('hifi_vhs_stereo', .16), ('stack', .22))      # what replaces a family's hand-drawn boxed VHS mark (owner 2026-11-05: every family pools from the glyph variables)
 
+def ground_fill(ink, x0, y0, x1, y1, skip=(), feather=3):
+    """round 12 (owner: 'there is ALWAYS a square around the VHS glyph'): an old boxed mark is painted out with the GROUND ITSELF, not a flat rectangle of one colour. The fill is the spine's own ground colour read from the strips ABOVE and BELOW the box (median, so a stripe or the emblem beside it cannot bias it) and blended down the box, plus ONLY the fine texture (grain / wear) of a quiet patch of the same spine; its edge is feathered and it never covers another registered print (the emblem just above the box). In place."""
+    a = np.asarray(ink, np.float32).copy(); ih, iw = a.shape[:2]; x0, y0, x1, y1 = max(int(x0) - 2, 0), max(int(y0) - 2, 0), min(int(x1) + 2, iw), min(int(y1) + 2, ih); rw, rh = x1 - x0, y1 - y0
+    if rw < 4 or rh < 4: return
+    oth = np.zeros((ih, iw), np.uint8); blk_ = [tuple(b_) for b_ in LAYOUT.get('emb', ())]
+    boxes_ = [tuple(it_.box) for it_ in PRINT.items if it_.panel == 'spine' and it_ not in skip and it_.kind != 'cutout'] + blk_
+    for bx_ in boxes_: oth[max(int(bx_[1]) - 3, 0):max(int(bx_[3]) + 4, 0), max(int(bx_[0]) - 3, 0):max(int(bx_[2]) + 4, 0)] = 1
+    def strip(ya, yb, xa, xb):
+        ya, yb, xa, xb = max(ya, 0), min(yb, ih), max(xa, 0), min(xb, iw)
+        if yb <= ya or xb <= xa: return None
+        px = a[ya:yb, xa:xb][oth[ya:yb, xa:xb] == 0]
+        return np.median(px, 0) if len(px) >= 24 else None
+    top, bot = strip(y0 - 9, y0 - 2, x0, x1), strip(y1 + 2, y1 + 9, x0, x1); lef, rig = strip(y0, y1, x0 - 9, x0 - 2), strip(y0, y1, x1 + 2, x1 + 9)
+    ys_ = np.linspace(0, 1, rh, dtype=np.float32)[:, None, None]
+    if top is not None and bot is not None: smooth = (top * (1 - ys_) + bot * ys_) * np.ones((1, rw, 1), np.float32)
+    elif top is not None or bot is not None: smooth = np.ones((rh, rw, 1), np.float32) * (top if top is not None else bot)
+    elif lef is not None and rig is not None: smooth = np.ones((rh, 1, 1), np.float32) * (lef * (1 - np.linspace(0, 1, rw, dtype=np.float32)[None, :, None]) + rig * np.linspace(0, 1, rw, dtype=np.float32)[None, :, None])
+    else:
+        mk = np.zeros((ih, iw), np.uint8); mk[y0:y1, x0:x1] = 255; smooth = cv2.GaussianBlur(cv2.inpaint(np.clip(a, 0, 255).astype(np.uint8), mk, 6, cv2.INPAINT_TELEA).astype(np.float32), (0, 0), 6)[y0:y1, x0:x1]
+    smooth = np.broadcast_to(smooth, (rh, rw, 3)).astype(np.float32); hf = None
+    for dy in (-(rh + 14), rh + 14, -(rh + 50), rh + 50, -(rh + 96), rh + 96, -(rh + 150), rh + 150):
+        sy = y0 + dy
+        if sy < 6 or sy + rh > ih - 6 or oth[max(sy - 4, 0):sy + rh + 4, max(x0 - 4, 0):x1 + 4].any(): continue
+        src = a[sy:sy + rh, x0:x1]
+        if float(src.std((0, 1)).mean()) > 22: continue
+        hf = src - cv2.GaussianBlur(src, (0, 0), 4); break
+    if hf is None: hf = (np.random.default_rng(7).normal(0, 4.5, smooth.shape)).astype(np.float32)
+    m = np.zeros((rh + 2 * feather * 3, rw + 2 * feather * 3), np.float32); m[feather * 3:-feather * 3, feather * 3:-feather * 3] = 1.; m = cv2.GaussianBlur(m, (0, 0), feather)[feather * 3:-feather * 3, feather * 3:-feather * 3]
+    m = (m * (1 - cv2.GaussianBlur(oth[y0:y1, x0:x1].astype(np.float32), (0, 0), 1.5)))[..., None]; a[y0:y1, x0:x1] = (smooth + hf) * m + a[y0:y1, x0:x1] * (1 - m)
+    ink.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)))
+
 def vhs_pass(ink, seed):
     """roadmap V2: the older families draw their own boxed 'VHS' mark and register its rect in LAYOUT['vhs_rect']; ~70 % of covers swap it for a pooled mark - the plain / VHS-C / Hi8 / Hi-Fi stereo glyph or a Dolby-over-VHS stack - drawn in the box's own place (the old box is painted out with its own background first)"""
     rc = LAYOUT.get('vhs_rect'); r_ = random.Random(seed * 43 + 11)
@@ -3557,7 +4056,7 @@ def vhs_pass(ink, seed):
     x0, y0, x1, y1 = (int(round(v)) for v in rc); a = np.asarray(ink); ih, iw = a.shape[:2]
     if x0 < 6 or y0 < 8 or x1 > iw - 6 or y1 > ih - 8: return
     inner = a[y0 + 5, x0 + 5].astype(np.float32); ring = np.median(np.concatenate([a[y0 - 6, x0:x1], a[min(y1 + 6, ih - 1), x0:x1]]).astype(np.float32), 0)
-    filled = float(np.abs(inner - ring).max()) > 40; pad = 0 if filled else 3; bg = tuple(int(v) for v in (inner if filled else ring)); L_ = float(np.asarray(bg, np.float32) @ np.array([.299, .587, .114], np.float32)) / 255
+    filled = float(np.abs(inner - ring).max()) > 40; pad = 3; bg = tuple(int(v) for v in ring); L_ = float(np.asarray(bg, np.float32) @ np.array([.299, .587, .114], np.float32)) / 255                  # round 12: a filled plate is painted out too (the new mark sits on the spine's own ground, never on a square)
     col = (246, 240, 224) if L_ < .52 else (24, 20, 20); rw, rh = x1 - x0, y1 - y0; cx = (x0 + x1) / 2
     kind = r_.choices([k for k, _ in VHS_SWAP], [w_ for _, w_ in VHS_SWAP])[0]
     if kind == 'hifi_vhs_stereo' and rh < 44: kind = 'fmt_vhsc'
@@ -3574,7 +4073,7 @@ def vhs_pass(ink, seed):
         elif tt > rh: yt = y0
         else: yt = y0 + (rh - tt) // 2
         bx = (cx - max(g.width for g in mk) / 2 - 3, yt - 3, cx + max(g.width for g in mk) / 2 + 3, yt + tt + 3)
-        ok = 4 <= yt and yt + tt <= ih - 4 and not any(it_.panel == 'spine' and it_.kind != 'cutout' and it_ not in own_ and _ov((bx[0] + 2, bx[1] + 2, bx[2] - 2, bx[3] - 2), it_.box) > 0 for it_ in PRINT.items)       # never into the spine title / another print
+        ok = 4 <= yt and yt + tt <= ih - 4 and not any(_ov((bx[0], bx[1] - 8, bx[2], bx[3]), (e_[0] - 8, e_[1] - 8, e_[2] + 8, e_[3] + 8)) > 0 for e_ in LAYOUT.get('emb', ())) and not any(it_.panel == 'spine' and it_.kind != 'cutout' and it_ not in own_ and _ov((bx[0] + 2, bx[1] + 2, bx[2] - 2, bx[3] - 2), it_.box) > 0 for it_ in PRINT.items)       # never into the spine title / another print
         return ok, yt, tt
     ok, ytop, tot = place(marks) if marks else (False, 0, 0)
     if not ok:                                                                                                   # too tall for the room: the single boxed mark, else keep the hand-drawn one
@@ -3582,18 +4081,19 @@ def vhs_pass(ink, seed):
         ok, ytop, tot = place(marks) if marks else (False, 0, 0)
     if not ok: return
     for it_ in own_: PRINT.items.remove(it_)
-    dd = ImageDraw.Draw(ink); dd.rectangle([x0 - pad, y0 - pad, x1 + pad, y1 + pad], fill=bg)
-    if tot > rh: dd.rectangle([x0 - pad, ytop - 3, x1 + pad, y1 + pad], fill=bg)
+    ground_fill(ink, x0 - pad, y0 - pad, x1 + pad, y1 + pad, skip=own_)
+    if tot > rh: ground_fill(ink, x0 - pad, min(ytop - 3, y0 - pad), x1 + pad, max(y1 + pad, ytop + tot + 3), skip=own_)        # a taller mark grows the ground downward too (top-aligned: it used to hang out of the box and vanish on the paper)
     y = ytop
     for g in marks: stamp(ink, g.convert('RGB'), (int(cx - g.width / 2), y), 'spine glyph', g.split()[3], panel='spine'); y += g.height + 10
 
 def build_ink(art, m, st, pal, plan, n, seed):
     LAYOUT.clear(); LAYOUT['family'] = st.family; LAYOUT['own_title'] = st.family in OWN_TITLE_FAMS; LAYOUT['fam'] = st.family; LAYOUT['busy_n'] = len(st.labels or ()); LAYOUT['sloppy'] = random.Random(seed * 131 + 7).random() < SLOP.get(st.profile, 0.); PRINT.reset(m, sloppy=LAYOUT['sloppy']); ink = BUILDERS[st.family](art, m, st, pal, plan, n, seed)
     if st.cutout in ('face', 'spine'):                                                                  # the notch goes where it cuts no face / baked title / earlier print, and keeps ~30px clear of them (the owner: 'spawn a bit further away from the edge title'); spine arch: fixed spot; none if every try would
-        n_try = 14 if st.cutout == 'face' else 1; rcs = [cutout_geom(st.cutout, seed + 97 * t, rect_only=True)[1] if st.cutout == 'face' else None for t in range(n_try)]                  # rank the spots by their rects (cheap); build only the winner's mask
-        pens = [obstacle_pen((rc_[0] - 34, rc_[1] - 26, rc_[2] + 34, rc_[3] + 26)) if rc_ else 0. for rc_ in rcs]; k_ = int(np.argmin(pens)); tries = [None] * n_try; tries[k_] = cutout_geom(st.cutout, seed + 97 * k_)      # (14 spots: a big baked title - Balatro's - leaves few clear ones)
-        if pens[k_] < (.05 if st.cutout == 'face' else .3) or (LAYOUT.get('sloppy') and pens[k_] < .75): LAYOUT['cutout'] = tries[k_][0]; reg('cutout', tries[k_][1]); LAYOUT['cutout_seed'] = seed + 97 * k_
-    vhs_pass(ink, seed); apply_labels(ink, m, st, pal); place_extras(ink, m, st, pal); spine_marks(ink, m, seed, st); return ink
+        sp_ex_ = [it_.box for it_ in PRINT.items if it_.panel == 'spine' and it_.kind != 'cutout'] + ([tuple(LAYOUT['vhs_rect'])] if LAYOUT.get('vhs_rect') else []) if st.cutout == 'spine' else []                       # a spine arch keeps off the spine's own prints (hand-drawn VHS box included)
+        n_try = 14; rcs = [cutout_geom(st.cutout, seed + 97 * t, rect_only=True)[1] for t in range(n_try)]                  # rank the spots by their rects (cheap); build only the winner's mask
+        pens = [obstacle_pen((rc_[0] - 34, rc_[1] - 26, rc_[2] + 34, rc_[3] + 26) if st.cutout == 'face' else (rc_[0] - 3, rc_[1] - 6, rc_[2] + 3, rc_[3]), sp_ex_) for rc_ in rcs]; k_ = int(np.argmin(pens)); tries = [None] * n_try; tries[k_] = cutout_geom(st.cutout, seed + 97 * k_)      # (14 spots: a big baked title - Balatro's - leaves few clear ones)
+        if pens[k_] < .05 or (LAYOUT.get('sloppy') and pens[k_] < .75): LAYOUT['cutout'] = tries[k_][0]; reg('cutout', tries[k_][1]); LAYOUT['cutout_seed'] = seed + 97 * k_
+    vhs_pass(ink, seed); bx_ = LAYOUT.get('box'); LAYOUT['inset'] = bool(bx_ is not None and (bx_[2] - bx_[0] < 440 or bx_[3] - bx_[1] < .8 * H)); LAYOUT['pic'] = tuple(bx_) if bx_ is not None else None; apply_labels(ink, m, st, pal); place_extras(ink, m, st, pal); spine_marks(ink, m, seed, st); return ink
 
 # ---------------------------------------------------------------- height map / damage
 def crease_full(n, p0, p1, amp, k, taper=True, w=1.3, hinge=False):
@@ -3735,21 +4235,39 @@ def rental_sticker(n, rng, wr, yellow, box=None, avoid_right=False, band=None, b
 
 HERO_OWN_FAMS = {'typecard', 'arcs', 'bars', 'brandblock', 'gigposter', 'grid80', 'memphis', 'ribbon', 'sleeve', 'sunset', 'tsrposter', 'paperback'}      # own-title families whose picture goes through window_art / fit_window (the title-free hero replaces a capsule with a baked title)
 OWN_TITLE_FAMS = {'atari', 'noirpanel', 'dotmatrix', 'pixelart', 'grindhouse', 'gigposter', 'paperback', 'typecard', 'retro', 'kids', 'arcs', 'horror', 'tsrposter', 'noir', 'memphis', 'brandblock', 'obi', 'euro', 'sleeve', 'budget', 'ribbon', 'sunset', 'grid80', 'bars'}          # families that always print their own typeset title (measured: Docs/guides/CONSTRAINTS-AUDIT.md)
-LOGO_PRINT_FAMS = {'paperprint', 'noir', 'collector'}                      # families that print the official logo on the face
+SPINE_TYPESET_FAMS = {'typecard', 'gigposter', 'grindhouse', 'tsrposter', 'noirpanel', 'euro', 'paperback', 'retro', 'horror', 'obi', 'dotmatrix'}          # the face never prints the official logo, so neither does the spine
+LOGO_PRINT_FAMS = {'paperprint', 'noir', 'collector'}                     # families that print the official logo on the face
 def _safe_pool(style):
     return [f for f in TITLE_SAFE_FAMS if f in style.allowed] if style.allowed else list(TITLE_SAFE_FAMS)      # a restricted draw (a group) swaps only inside it; none left -> crop the title off instead
 TITLE_SAFE_FAMS = ['wrap', 'layered', 'collector', 'overprint', 'poster']                                                                                          # full-art families: the baked title IS the title
 INPAINT_ON = os.environ.get('VHS_INPAINT', '1') != '0'
-def inpaint_baked(art, boxes, max_hole=.21, gate=True):
+def _glyph_hole(art, boxes, shape):
+    """round 12 (S4): the fill hole for a baked title as the LETTERS (the logo asset's alpha matched on the capsule, `_logo_gm`) grown ~6 px, instead of the whole text rectangles; a box the logo does not cover (a subtitle the detector found) stays a rectangle. None when no logo matched this picture"""
+    m = _LOGO_GM.get('m') if _LOGO_GM.get('art') is art else None
+    if m is None or m.shape != shape[:2]: return None
+    g = (cv2.dilate((m > .5).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))) > 0); h_, w_ = g.shape; hole = np.zeros((h_, w_), np.uint8); cov = False
+    for b in boxes:
+        x0, y0, x1, y1 = max(0, int(b[0]) - 8), max(0, int(b[1]) - 8), min(w_, int(b[2]) + 8), min(h_, int(b[3]) + 8)
+        if x1 <= x0 or y1 <= y0: continue
+        if float(g[y0:y1, x0:x1].mean()) >= .08: hole[y0:y1, x0:x1] |= g[y0:y1, x0:x1].astype(np.uint8); cov = True
+        else: hole[y0:y1, x0:x1] = 1
+    return hole if cov else None
+
+def inpaint_baked(art, boxes, max_hole=.21, gate=True, soften=False):
     """the capsule art with its baked title painted out (MI-GAN through vhs_models, gated), or None when onnxruntime / the model is missing or the result would smear.
     The owner's idea (2026-11-02): when the 1x fill is rejected for a seam / ghost letters / busy ring, retry on an UPSCALED copy (2x, then 3x: finer mask edges and more pixels around the glyphs) and downsample the result; measured 3 of 12 stubborn capsules rescued (Palia, Prototype, House Flipper); a hole the gate calls too large or a smear is never retried"""
     try:
-        import vhs_models as VM; rgb = np.asarray(art.convert('RGB')); bx = [tuple(int(v_) for v_ in b) for b in boxes]; info = {}
-        res = VM.inpaint_title(rgb, bx, pad=8, max_hole=max_hole, info=info, gate=gate)
+        import vhs_models as VM; rgb = np.asarray(art.convert('RGB')); bx = [tuple(int(v_) for v_ in b) for b in boxes]; info = {}; gh_ = _glyph_hole(art, bx, rgb.shape)
+        res = VM.inpaint_title(rgb, bx, pad=8, max_hole=max_hole, info=info, gate=gate, mask=gh_)
         if res is None and info.get('reason') in ('seam', 'residual_text', 'busy_ring'):
             for sc in (2, 3):
-                up = cv2.resize(rgb, None, fx=sc, fy=sc, interpolation=cv2.INTER_LANCZOS4); r2 = VM.inpaint_title(up, [tuple(int(v_ * sc) for v_ in b[:4]) for b in boxes], pad=8 * sc, feather=6 * sc, max_hole=max_hole)
-                if r2 is not None: res = cv2.resize(r2, (rgb.shape[1], rgb.shape[0]), interpolation=cv2.INTER_AREA); m_ = VM._boxes_mask(rgb.shape, bx, 8 + 6 + 2) > 0; res = np.where(m_[..., None], res, rgb); break      # downsampling touches every pixel: only the repaired region (+ its feather) is taken, the rest stays bit-identical
+                up = cv2.resize(rgb, None, fx=sc, fy=sc, interpolation=cv2.INTER_LANCZOS4); r2 = VM.inpaint_title(up, [tuple(int(v_ * sc) for v_ in b[:4]) for b in boxes], pad=8 * sc, feather=6 * sc, max_hole=max_hole, mask=cv2.resize(gh_, (up.shape[1], up.shape[0]), interpolation=cv2.INTER_NEAREST) if gh_ is not None else None)
+                if r2 is not None: res = cv2.resize(r2, (rgb.shape[1], rgb.shape[0]), interpolation=cv2.INTER_AREA); m_ = (cv2.dilate(gh_, np.ones((17, 17), np.uint8)) > 0) if gh_ is not None else VM._boxes_mask(rgb.shape, bx, 8 + 6 + 2) > 0; res = np.where(m_[..., None], res, rgb); break      # downsampling touches every pixel: only the repaired region (+ its feather) is taken, the rest stays bit-identical
+        if res is not None and soften:                                                                  # a cut-out SOURCE: whatever the model invented under the lettering (Hades: a ghost face at the hips) is a colour wash, not detail
+            df_ = (np.abs(res.astype(np.int16) - rgb.astype(np.int16)).max(2) > 14).astype(np.uint8)
+            if df_.any():
+                w_ = cv2.GaussianBlur(cv2.dilate(df_, np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 2.0)[..., None]; bl_ = cv2.GaussianBlur(res, (0, 0), 5.0)
+                res = np.clip(res * (1 - w_) + bl_ * w_, 0, 255).astype(np.uint8)
         return Image.fromarray(res) if res is not None else None
     except Exception: return None
 
@@ -3826,7 +4344,7 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
     if style.art_source != 'hero': ASSETS.pop('hero', None)                  # v3: the cover is made from the capsule. The hero is an override the user chooses (art_source = 'hero'), never a hidden condition: a supplied-but-unchosen hero changes nothing, so the same seed + style gives the same cover whether or not one was downloaded
     elif ASSETS.get('hero') is None: note('artwork source', 'hero', 'capsule', 'no hero picture was supplied')
     if style.logo_title is False and ASSETS.get('logo') is not None: ASSETS.pop('logo')        # 'Plain text' title: no family prints the logo (v2: 8 families ignored the switch)
-    ASSETS['_lt'] = ASSETS.get('logo') is not None; ASSETS['_title'] = (meta.title or '').upper()        # v3: a supplied logo is the title wherever the family can print it (v2 tossed a hidden 80 % coin here; the art director now makes that draw openly, in style.logo_title)
+    ASSETS['_lt'] = ASSETS.get('logo') is not None; ASSETS['_title'] = (meta.title or '').upper(); LG.TITLE_WORDS = len(re.findall(r"[A-Za-z0-9']+", re.split(r'[:–—\-]|\s™', meta.title or '')[0]))        # (round 12: how many words the game's own name has before any subtitle: LG.headline may only drop a subtitle when the name is ONE word)  v3: a supplied logo is the title wherever the family can print it (v2 tossed a hidden 80 % coin here; the art director now makes that draw openly, in style.logo_title)
     n = Noise(seed); rng = np.random.default_rng(seed); wr = style.wear
     art = unletterbox(capsule.convert('RGB')); tbx = title_boxes_art(capsule, art, assets)
     if style.depth_fx and ASSETS.get('depth') is not None:        import depth_fx as DFX; dp = ASSETS['depth'].convert('L'); y0_ = (unletterbox_box(capsule.convert('RGB')) or (0, 0))[0]; art = DFX.apply(art, dp.crop((0, y0_, dp.width, y0_ + art.height)), style.depth_fx, seed, keep=tbx)
@@ -3855,7 +4373,7 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
         h_ = ASSETS.get('hero')
         try: return h_ is not None and hero_ok(hero_window(h_, 400, 600))
         except Exception: return False
-    if FOCUS.get('title') and INPAINT_ON and (style.family in OWN_TITLE_FAMS or (style.family in LOGO_PRINT_FAMS and ASSETS.get('logo') is not None and not _title_free_hero())):       # (a family that prints the REAL logo on the capsule, with no title-free hero to use instead, doubles the title just the same)      # a family that prints its OWN title must not sit on a capsule that still shows its baked one (19% of covers): paint it out (MI-GAN, gated) or, if that fails, use a family whose title IS the artwork's
+    if FOCUS.get('title') and INPAINT_ON and not (style.family in SUBJECT_FAMS and _logo_card(art)) and (style.family in OWN_TITLE_FAMS or (style.family in LOGO_PRINT_FAMS and ASSETS.get('logo') is not None and not _title_free_hero())):       # (a family that prints the REAL logo on the capsule, with no title-free hero to use instead, doubles the title just the same)      # a family that prints its OWN title must not sit on a capsule that still shows its baked one (19% of covers): paint it out (MI-GAN, gated) or, if that fails, use a family whose title IS the artwork's
         art2 = None if title_only_art(art, FOCUS['title']) else inpaint_baked(art, FOCUS['title'])                   # a capsule that IS just its title (Undertale: white logo on black) would be painted into an empty black window
         if art2 is not None: art = art2; focus_reset(capsule, art, assets, []); FOCUS['inpainted'] = True; _depth_fg(); pal = palette(art); plan = plan_fit(art, style)
         elif not style.pin and _safe_pool(style) and not (style.family in HERO_OWN_FAMS and _title_free_hero()): style = replace(style, family=random.Random(seed * 211 + 3).choice(_safe_pool(style))); plan = plan_fit(art, style)
@@ -3943,7 +4461,7 @@ def _S(group, field, kind, values, families, label, hint='', labels=None, tier='
     d = dict(group=group, field=field, kind=kind, values=values, families=families, label=label, hint=hint, tier=tier)
     if labels: d['value_labels'] = labels
     d.update(kw); return d
-_LOGO_T = 'arcs atari bars brandblock cutposter dotmatrix pixelart euro frostlabel gigposter grid80 grindhouse horror layered memphis noirpanel obi overprint paperback poster retro ribbon sleeve sunset tsrposter typecard'      # MEASURED 2026-11-06 (Build/rm2/applic_sweep.py: the pixels change when the option changes); collector / noir / paperprint always print the real logo when one is supplied, budget / kids / rental / colorspine / wrap never swap
+_LOGO_T = 'arcs atari bars brandblock cutposter pixelart frostlabel grid80 layered memphis overprint poster ribbon sleeve sunset'      # MEASURED 2026-11-06 (Build/rm2/applic_sweep.py: the pixels change when the option changes); round 7: euro / gigposter / grindhouse / horror / noirpanel / obi / paperback / retro / tsrposter / typecard / dotmatrix left (their face is typeset, so the spine is too, `SPINE_TYPESET_FAMS`); collector / noir / paperprint always print the real logo when one is supplied, budget / kids / rental / colorspine / wrap never swap
 _FX_FAMS = 'arcs atari bars budget collector colorspine cutposter dotmatrix euro frostlabel gigposter grid80 horror kids layered memphis noir noirpanel obi overprint paperback paperprint poster rental retro ribbon tsrposter typecard wrap'
 STYLE_SCHEMA = [   # what a UI can offer; unset / 'auto' = random per seed. group -> field -> kind / values. families: the families a control changes ('*' = all) - measured by rendering every value on every family, not guessed. label = short UI text (print only this); hint = the longer explanation (tooltip); value_labels = friendly names for the values; tier: main | advanced
     _S('Layout', 'family', 'multi', 'families', '*', 'Cover types'),
@@ -3953,6 +4471,7 @@ STYLE_SCHEMA = [   # what a UI can offer; unset / 'auto' = random per seed. grou
     _S('Layout', 'band', 'choice', ['tape', 'bleed'], 'poster', 'Poster artwork', 'Inset above a tape band, or stretched to the full height.', labels=dict(tape='Inset', bleed='Full height')),
     _S('Layout', 'round_window', 'bool', [True, False], 'rental', 'Rounded picture window'),
     _S('Layout', 'motif', 'choice', ['numeral', 'fan', 'ring'], 'sleeve', 'Sleeve motif', labels=dict(numeral='Big number', fan='Fan', ring='Ring')),
+    _S('Artwork', 'grind_fx', 'choice', ['faint', 'light', 'standard', 'heavy'], 'grindhouse', 'Screen strength', 'How heavy the photocopy screen over the picture is. Standard is the usual look; Faint and Light let more of the picture through; Heavy is coarser and harder.', labels=dict(faint='Faint', light='Light', standard='Standard', heavy='Heavy')),
     _S('Layout', 'pixel_size', 'choice', ['fine', 'small', 'medium', 'large', 'huge'], 'pixelart', 'Pixel size', 'How coarse the pixels of the Pixel Art cover are. Fine and Huge are never drawn at random.', labels=dict(fine='Fine', small='Small', medium='Medium', large='Large', huge='Huge')),
     _S('Layout', 'pixel_palette', 'choice', ['art', 'pico8', 'c64', 'gameboy'], 'pixelart', 'Pixel palette', "The colours the picture is reduced to: its own, or a fixed palette of an old machine.", labels=dict(art="Picture's own colours", pico8='16-colour console', c64='Home computer', gameboy='Green handheld')),
     _S('Layout', 'frame', 'choice', ['black', 'cream'], 'atari cutposter dotmatrix frostlabel layered noirpanel poster', 'Border colour', 'The sleeve border / paper edge.', labels=dict(black='Black', cream='Cream')),
@@ -3972,7 +4491,7 @@ STYLE_SCHEMA = [   # what a UI can offer; unset / 'auto' = random per seed. grou
     _S('Artwork', 'art_fx', 'choice', ['none', 'gradmap', 'posterize', 'riso', 'pop', 'stencil', 'engrave', 'comic'], _FX_FAMS, 'Printed-art look', 'The picture is re-inked as a printing process. Auto picks one on about 14 % of picture covers; "None" forces the plain picture.', labels=dict(none='Plain', gradmap='Colour map', posterize='Screenprint', riso='Two-ink halftone', pop='Pop dots', stencil='Stencil', engrave='Engraving', comic='Comic')),
     _S('Artwork', 'art_source', 'choice', ['capsule', 'hero'], 'arcs atari bars brandblock budget collector colorspine cutposter gigposter grid80 layered memphis noir noirpanel overprint paperprint rental ribbon sleeve sunset tsrposter typecard', 'Artwork source', 'Covers are made from the capsule picture. Choose the hero to use the wide library picture instead (it has no title on it).', labels=dict(capsule='Capsule (default)', hero='Hero picture'), default='capsule'),
     _S('Colour', 'ground', 'choice', 'grounds', 'rental ribbon sleeve tsrposter', 'Background', labels=dict(cream='Cream', black='Black', charcoal='Charcoal', paper='Paper')),
-    _S('Colour', 'stripes', 'choice', 'stripes', 'arcs ribbon sleeve', 'Stripe colours', labels=dict(rainbow='Rainbow', muted='Muted', sunset='Sunset', cool='Cool')),
+    _S('Colour', 'stripes', 'choice', 'stripes', 'arcs ribbon sleeve sunset', 'Stripe colours', 'Rainbow, muted, sunset or cool sets, or the colours of the artwork itself (hue-matched to the picture).', labels=dict(rainbow='Rainbow', muted='Muted', sunset='Sunset', cool='Cool', art='Artwork colours')),
     _S('Colour', 'accent', 'color', None, 'bars brandblock collector colorspine grid80 paperprint', 'Accent colour', 'One RGB colour. (Brand Block pairs it with a dark ink.)'),
     _S('Wear', 'profile', 'multi', 'profiles', '*', 'Wear style', 'What kind of damage: mint, rental, sunned, basement, sealed.'),
     _S('Wear', 'wear', 'range', [.3, 2.5], '*', 'Wear amount', '0.3 barely touched .. 2.5 wrecked.'),
@@ -4056,6 +4575,7 @@ def art_direct(capsule, meta, seed, assets=None, pool=None):
     if meta.rating and (age >= 16 or r.random() < .3): lab.append('rating')
     if meta.year.isdigit() and int(meta.year) >= 2024 and r.random() < .7: lab.append('new')
     if meta.badge and meta.badge != '1 PLAYER' and r.random() < .55: lab.append('burst')
+    elif fam == 'grindhouse' and r.random() < .5: lab.append('burst')                                    # grindhouse's own 'NOW ON VIDEO' burst is its look of the burst label: optional like every sticker (it used to be baked in, stacked with the badge burst and over faces)
     if meta.score and r.random() < .5: lab.append('score')
     if r.random() < .35: lab.append('emblem')
     if profile == 'rental' and r.random() < .4: lab.append('rental')

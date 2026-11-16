@@ -14,7 +14,7 @@ STYLE_RANK = {'official': 0, 'white': 1, 'black': 2, 'custom': 3}; HERO_STYLE_RA
 _last = [0.]
 
 def key():
-    k = os.environ.get('SGDB_KEY')
+    k = os.environ.get('SGDB_KEY') or os.environ.get('SGDB_API_KEY')
     if k: return k.strip()
     for p in (r'F:\API Tokens\Steam GridDB.txt',):
         if os.path.exists(p): return open(p, encoding='utf8').read().strip()

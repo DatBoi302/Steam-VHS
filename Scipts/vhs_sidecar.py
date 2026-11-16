@@ -40,7 +40,7 @@ def VM_available():
 
 def options():
     return dict(version=VERSION, families=list(v.BUILDERS), profiles=list(v.PROFILES), labels=['rental', 'burst', 'new', 'rating', 'emblem', 'score', 'tape'], frames=['black', 'cream'],
-                spines=['auto', 'classic', 'mono', 'tint', 'bone', 'stripe'], bands=['auto', 'tape', 'bleed'], grounds=list(v.GROUNDS), stripes=list(v.STRIPES), wrap_modes=['overlay', 'extend'],
+                spines=['auto', 'classic', 'mono', 'tint', 'bone', 'stripe'], bands=['auto', 'tape', 'bleed'], grounds=list(v.GROUNDS), stripes=list(v.STRIPES) + ['art'], wrap_modes=['overlay', 'extend'],
                 emblems=list(v.EMBLEMS), size=[v.W, v.H], focus=dict(faces=bool(VS.model_path()), title_boxes='job.scan.title'), spine_styles=['black', 'art', 'glass'], grades=list(v.GRADES), lockups=['plain', 'tagline', 'studio', 'plate'], motifs=['numeral', 'fan', 'ring'],
                 emblem_srcs=['auto', 'icon', 'subject', 'monogram'], layouts=['frame', 'full'], logo_modes=['auto', 'orig', 'mono', 'accent', 'duo'], art_sources=['hero', 'capsule'],
                 family_weights=v.FAMILY_WEIGHTS, schema=v.STYLE_SCHEMA, controls=dict(CT.catalogue(v.STYLE_SCHEMA, list(v.BUILDERS)), cutout_best_installed=bool(VM_available())), presets=PR.catalogue(list(v.BUILDERS)))

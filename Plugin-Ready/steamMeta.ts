@@ -33,7 +33,8 @@ const SLOGAN_BY_TAG: Record<string, string> = {
 };
 /** tags that describe the store page, not the game: never printed on a cover */
 const SKIP_TAGS = new Set(['nudity', 'sexual content', 'mature', 'great soundtrack', 'singleplayer', 'multiplayer', 'atmospheric', 'difficult', 'female protagonist', 'story rich', 'choices matter',
-	'multiple endings', 'funny', 'replay value', 'colorful', 'early access', 'free to play', 'controller', 'local multiplayer', 'online co-op', 'pvp', 'pve', 'co-op', 'casual']);
+	'multiple endings', 'funny', 'replay value', 'colorful', 'early access', 'free to play', 'controller', 'local multiplayer', 'online co-op', 'pvp', 'pve', 'co-op', 'casual',
+	'pixel graphics', 'indie', '2d', '3d', 'fast-paced', 'local co-op', 'co-op campaign', 'cinematic', 'stylized', 'based on a novel', 'open world survival craft', 'third person', 'first-person', 'perma death', 'beautiful', 'cartoony']);
 
 /** stores often open with a real marketing line ('Dig, fight, explore, build!'): accept the first sentence when it is short and not a description */
 export function firstSentenceTagline(desc: string, name = ''): string {

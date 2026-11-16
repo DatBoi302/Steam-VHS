@@ -69,7 +69,8 @@ SLOGAN_BY_TAG = {  # original taglines keyed by (lower-case) store tag / genre; 
     'strategy': 'OUTPLAY EVERYONE', 'rts': 'OUTPLAY EVERYONE', 'sandbox': 'BUILD YOUR WORLD', 'survival': 'SURVIVE THE NIGHT', 'mystery': 'THE TRUTH IS OUT THERE', 'exploration': 'BEYOND THE HORIZON',
     'cult': 'JOIN THE FLOCK', 'cute': 'ADORABLY WICKED', 'violent': 'TURN IT UP', 'gore': 'RIP AND TEAR', 'adventure': 'THE ADVENTURE BEGINS', 'action': 'MAXIMUM IMPACT', 'indie': 'MADE WITH HEART'}
 SKIP_TAGS = {'nudity', 'sexual content', 'mature', 'great soundtrack', 'singleplayer', 'multiplayer', 'atmospheric', 'difficult', 'female protagonist', 'story rich', 'choices matter',
-             'multiple endings', 'funny', 'replay value', 'colorful', 'early access', 'free to play', 'controller', 'local multiplayer', 'online co-op', 'pvp', 'pve', 'co-op', 'casual'}
+             'multiple endings', 'funny', 'replay value', 'colorful', 'early access', 'free to play', 'controller', 'local multiplayer', 'online co-op', 'pvp', 'pve', 'co-op', 'casual',
+             'pixel graphics', 'indie', '2d', '3d', 'fast-paced', 'local co-op', 'co-op campaign', 'cinematic', 'stylized', 'based on a novel', 'open world survival craft', 'third person', 'first-person', 'perma death', 'beautiful', 'cartoony'}      # round 12 (de-slop): store-page descriptors that say nothing on a tape sleeve (PIXEL GRAPHICS // INDIE // 2D)
 
 def first_sentence_tagline(desc, name=''):
     """stores often open with a real marketing line ('Dig, fight, explore, build!'): accept the first sentence when it is short and not a description"""
