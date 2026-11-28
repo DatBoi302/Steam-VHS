@@ -11,7 +11,7 @@ import os, sys, numpy as np, cv2
 W, H, SPINE = 600, 900, 121
 KINDS = ['fray', 'edgewear', 'creases', 'scratches', 'peel', 'lift', 'nibble', 'residue', 'ring', 'tide', 'strip', 'sharpie']
 # peel / lift / nibble are BLOCKED from the pool (weight 0, owner 2026-11-20): they expose a clean second layer of card under the print, but a VHS sleeve is one thick board (particle-board like): tearing the top off shows more of the same worn board, never a clean sheet. They stay in the code and still run when forced (FORCE_DAMAGE / force=[...]).
-WEIGHTS = {'fray': 1.6, 'edgewear': 2.2, 'creases': 1.3, 'scratches': 1.0, 'peel': 0., 'lift': 0., 'nibble': 0., 'residue': 1.0, 'ring': .6, 'tide': .5, 'strip': .22, 'sharpie': .05}
+WEIGHTS = {'fray': 1.6, 'edgewear': 2.2, 'creases': 1.3, 'scratches': 1.0, 'peel': 0., 'lift': 0., 'nibble': 0., 'residue': 1.0, 'ring': 0., 'tide': .5, 'strip': .22, 'sharpie': .05}
 PAPER = np.array([244, 240, 228], np.float32)
 _RES = os.path.join(os.environ.get('VHS_RES_DIR') or (os.path.join(os.path.dirname(sys.executable), 'resources') if getattr(sys, 'frozen', False) else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'Resources')), 'wear')      # frozen sidecar: <exe dir>/resources/wear (build_sidecar.ps1 copies it)
 _CACHE = {}; _C = {}
@@ -95,7 +95,7 @@ def fray(out, rng, s, card):
 # ---------------------------------------------------------------------------------------------------------------- procedural
 def scratches(out, rng, s, card):
     m = np.zeros((H, W), np.float32); dark = np.zeros((H, W), np.float32); ang0 = rng.uniform(.25, .6) * rng.choice([-1, 1])      # one scuff direction per cover (light from one side)
-    for _ in range(int(1 + 1.8 * s * rng.uniform(.6, 1.4))):                               # a few long fine scratches
+    for _ in range(min(3, int(1 + 1.8 * s * rng.uniform(.6, 1.4)))):                       # a few long fine scratches (owner 2026-11-28: never more than three, five white lines across the subject read as extreme)
         x, y = rng.uniform(130, 590), rng.uniform(20, 880); L = rng.uniform(90, 420); a = ang0 + rng.normal(0, .08); n_ = int(L / 9); pts = [(x, y)]
         for i in range(n_): a += rng.normal(0, .05); x += 9 * np.sin(a); y += 9 * np.cos(a); pts.append((x, y))
         al = rng.uniform(.5, .95)
@@ -322,7 +322,7 @@ EDGE_HALO = .50; EDGE_INK_KEEP = .10; EDGE_STREAK = .42; EDGE_HALO_R = 12.; EDGE
 def edge_fields(seed):
     """two fibre-streak fields in -.5 .. .5 for the edge fuzz: [0] streaks running up/down (for the top / bottom edges), [1] streaks running left/right (left / right edges). Own generator, so no render draw moves"""
     r = np.random.default_rng(int(seed) * 977 + 13); out = []
-    for sx, sy in ((1.0, 7.5), (7.5, 1.0)):
+    for sx, sy in ((1.7, 5.0), (5.0, 1.7)):                                                               # LT34/LT28 (owner): 1 px x 7.5 px hairlines read as a barcode / glitch on flat art; a wider, shorter fibre reads as torn paper
         g = cv2.GaussianBlur(r.standard_normal((H, W)).astype(np.float32), (0, 0), sigmaX=sx, sigmaY=sy); out.append(np.clip(g / (3 * g.std()), -1, 1) * .5)
     return out
 

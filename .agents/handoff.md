@@ -71,3 +71,8 @@ Exposed-paper strength (`EXPOSED_FIBRE`) and ink-shift strength look; fray fibre
 
 ## Key files for the plugin side
 `Plugin-Ready/steamMeta.ts` (kept in step with `steam_meta.py`), plugin `frontend/stylizer.ts`, `frontend/studioState.tsx`, `backend/vhs.lua`. Delivery bundle lives in the plugin repo (`Game Page Enhancer/Docs/Delivery/VHS-Cover-Generator`).
+
+## Live-test round 2 (2026-11-28), uncommitted
+- Ritual lever: `python Scipts/dev/live_trio.py` (3 unseen games x 4 gens, full-size singles). Round 2 = L4D2 / Syberia II / OVR Toolkit (`Review/live/trio_53946*`); all notes are LT16-LT35 in `Docs/LiveTest-Issues.md`.
+- Fixed (parity rebaselined, 94 tests green): LT18 real awards only (`labels.true_award`), LT30 centre-only banner/laurel, LT31 hifi_vhs_dolby off the face pool, LT33 coffee ring weight 0, LT26 score stamp fits a foot band, LT27 spine notch never clips a spine print, LT34/LT28 edge-fibre field 1.7x5.
+- Next: LT17 (rating box vs baked rating in the art; needs a detector), LT19 flat-art composition, LT20 contrast, LT21 spine bottom margin, LT22 streak vs tagline, LT23 retint/blotch, LT35 face crowding cap, LT27 glyph vs drips, LT29 horror font, LT32 seam gap (ask owner).
