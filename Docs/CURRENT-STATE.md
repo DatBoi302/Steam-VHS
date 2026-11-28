@@ -1,6 +1,6 @@
 # Current state (engine v3.0.0 in source, exe still v2.0.3; refreshed 2026-11-16)
 
-**Live work files:** `../.agents/handoff.md` (state + next), `Round12-Checklist.md` (pass log, owner rules), `Issues.md` (open bugs), `ToDo.md` (the critique loop), `v3-ToDo.md` (v3 plan). The "v2" sections below still describe the shipped engine accurately except where marked v3.
+**Live work files:** `ToDo-WearAndModels.md` (current focuses), `../AGENTS.md` (project rules: flag ledger, optional models), `../.agents/handoff.md` (state + next), `Round12-Checklist.md` (pass log, owner rules), `Issues.md` (open bugs), `ToDo.md` (the critique loop), `v3-ToDo.md` (v3 plan). The "v2" sections below still describe the shipped engine accurately except where marked v3.
 
 Start here. Everything else in `Docs/` is either a guide for one topic (`guides/`), research that led to a decision (`research/`), or history (`history/`).
 

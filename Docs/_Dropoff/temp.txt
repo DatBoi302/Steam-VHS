@@ -1,0 +1,28 @@
+OMG that is sick.
+
+Now here is the deal.
+Did we ever even finish the refactor? Or would you say it's meaningfully done?
+
+Your prototypes look awesome, the changes actually did add a bit better design variety into the mix.
+The idea was always to have this "modular canvas" in which the AD would look at the artwork, it's themes, colors, "vibe", what the image is such as a person, place, thing, etc. (and in some cases, also it's SteamDB info like genre, tags, etc.). It would then take all of these factors, and with our weighted system, use them to produce a weighted and influenced output based off a complex map of various factors, each pulling and pushing the output towards a certain direction.
+I do no know how close we ever came to this, as not only would agents lose focus, but they would do so due to my own inability to keep a laser focus. Giant outputs would give me information overload, and I never took the time to create a John-Compatible outline/scope.
+
+Additionally, I wanted the outputs to obviously look good - in that regard, we have already passed. However, I also wanted them to look good, while also being essentially unique one of a kind outputs, other than the purposefully inputted seed. Now, the looking good part is just a matter having good visual taste, like that BF6 output that is attached. The sticker items are in good places, and all the colors match. There isn't some random blue banner pasted onto it, that absolutely clashes and sticks out like a sore thumb. In regards to the infinite outputs, that was basically me saying that the AD takes an artwork, parses each and every variable, which applies a weight/lean on the direction of the output, along with modular additives (more on that below), and uses it to generate the output with a certain weighted focus. It would also need to not be so weighted that some artworks just never spawn, like as we saw earlier. Furthermore, another part of making it unique was giving every single item (where possible) random mini-modifiers. This would basically mean that a sticker has some a handful of different wear pools, possible modular wear pools that can be stacked differently. Along with completely random mini-modifiers in its placement variety; what I mean by that is that they are completely random because the differences are not meaningful enough that the AD, or anything for that matter, would change the outcome, and that their placement details would be a random modifier of different spawns on a horizontal/vertical the vary between ~0-10px (estimate number), with a tilt variable of only a few degrees.
+
+Now expound that thinking, but much broader. Families already do a decent bit of this with the glyphs on their spine, albeit those are much more restraint since they are printed items, meaning they have to be uniform, but at-least WHAT spawns can be modular.
+
+The modular additives was basically me just commenting on how I originally wanted items, like the stickers, to be able to inherit colors, wear, and other factors that would make them look much better on a given artwork. This somewhat happens already.
+
+---
+
+Excuse my rambling. It is just so unbelievably difficult to fully wrap my head around all the aspects of this project. What has and hasn't been built or done, what the current goal is, what the fuck is going on, etc. etc. This is just a very complex project.
+
+You can log what I said above, inputting it for future consideration, and/or considering a way of us better structuring the official set-in-stone, John-Comprehendible, project scope/outline, if you want. However, it's a lot to ask and consider, and I really want to at-least finally push a build of this project, even if we have to go back later to achieve what I really want.
+
+All I need right now is for you to either output me a sheet, or link me the folder, to the glyphs versus the stickers so that I can correct them if any happen to be in the wrong spawn pool.
+I also need you to straighten my focus onto whatever the more pertinent matter currently is, such as the finished refactoring.
+Everything as it stand right now, like your prototype, passes in my book because it looks great.
+Lastly, possibly putting some focus on project specific rules to improve the process, such as you working on other things while ig sheets generate (such as generating one single high quality resolution, and critiquing it - while the sheet builds), scoping out/building tools that would make you more proficient and effective (heatmap for example). And just stuff like that I guess...
+I've rambled for FAR too long now. Idek what to say anymore at this point. We just need to focus on shipping a quality, stable, correct, and working build of this - before we do  anything more absolutely crazy stuff.
+And I also think it be worth me running live tests in Steam, then giving you my feedback on those generations.
+However, we still have the possible refactor work, and some of the few items I mentioned above or that you still had to prototype.
