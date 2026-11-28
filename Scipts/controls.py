@@ -18,6 +18,7 @@ CONTROLS = [
     dict(id='wear_amount', group='Condition', label='Wear amount', hint='Fine control inside the condition.', kind='range', range=[0.3, 2.5], field='wear'),
     dict(id='crowding', group='Stickers', label='Crowding', hint='How much is stuck and printed on the sleeve.', kind='preset', preset='busy'),
     dict(id='sticker_count', group='Stickers', label='Sticker count', hint='The most stickers a cover may carry.', kind='range', range=[0, 5], field='pool.labels_max'),
+    dict(id='invented_marks', group='Stickers', label='Made-up marks', hint="Add-on flavour that the game's data does not support: price tags, edition seals and banners, 'rental only' stamps, 'genuine' holograms. Off = only true marks.", kind='bool', field='pool.claims'),
     dict(id='stickers', group='Stickers', label='Stickers', hint='Which stickers may be used.', kind='multi', field='pool.labels'),
     _ch('title', 'Title', 'Title', "Print the game's own logo, or set the name in type.", dict(logo=('Game logo', {'logo_title': True}), text=('Plain text', {'logo_title': False}))),
     _ch('logo_colour', 'Title', 'Logo colour', 'How the logo is coloured.', dict(original=('Original', {'logo_mode': 'orig'}), one=('One colour', {'logo_mode': 'mono'}), accent=('Accent', {'logo_mode': 'accent'}), two=('Two colours', {'logo_mode': 'duo'}))),

@@ -29,6 +29,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -78,6 +79,7 @@
      "best"
     ],
     "data": true,
+    "invented_marks": true,
     "logo_colour": [
      "original",
      "one",
@@ -126,6 +128,7 @@
     "crowding": true,
     "data": true,
     "flip": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -157,6 +160,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -197,6 +201,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -245,6 +250,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "logo_colour": [
      "original",
      "one",
@@ -310,6 +316,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "logo_colour": [
      "original",
      "one",
@@ -365,6 +372,7 @@
      "best"
     ],
     "data": true,
+    "invented_marks": true,
     "logo_colour": [
      "original",
      "one",
@@ -411,6 +419,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -443,6 +452,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -479,6 +489,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -519,6 +530,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -557,6 +569,7 @@
     "crowding": true,
     "data": true,
     "flip": true,
+    "invented_marks": true,
     "picture_size": [
      "inset",
      "full"
@@ -588,6 +601,7 @@
     "crowding": true,
     "data": true,
     "grind_strength": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -620,6 +634,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -652,6 +667,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -696,6 +712,7 @@
      "best"
     ],
     "data": true,
+    "invented_marks": true,
     "logo_colour": [
      "original",
      "one",
@@ -742,6 +759,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -782,6 +800,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -836,6 +855,7 @@
      "best"
     ],
     "data": true,
+    "invented_marks": true,
     "logo_colour": [
      "original",
      "one",
@@ -874,6 +894,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -910,6 +931,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "picture_strip": true,
     "spine": [
      "follow",
@@ -953,6 +975,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -990,6 +1013,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -1022,6 +1046,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "pixel_palette": true,
     "pixel_size": true,
     "spine": [
@@ -1064,6 +1089,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "picture_size": [
      "inset",
      "full"
@@ -1114,6 +1140,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "logo_colour": [
      "original",
      "one",
@@ -1159,6 +1186,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -1197,6 +1225,7 @@
     "crowding": true,
     "data": true,
     "flip": true,
+    "invented_marks": true,
     "picture_size": [
      "inset",
      "full"
@@ -1234,6 +1263,7 @@
     "crowding": true,
     "data": true,
     "design": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -1266,6 +1296,7 @@
     "crowding": true,
     "data": true,
     "flip": true,
+    "invented_marks": true,
     "picture_size": [
      "inset",
      "full"
@@ -1312,6 +1343,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -1354,6 +1386,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "spine": [
      "follow",
      "contrast"
@@ -1386,6 +1419,7 @@
     "cover_type": true,
     "crowding": true,
     "data": true,
+    "invented_marks": true,
     "picture_size": [
      "inset",
      "full"
@@ -1528,6 +1562,14 @@
      0,
      5
     ]
+   },
+   {
+    "group": "Stickers",
+    "hint": "Add-on flavour that the game's data does not support: price tags, edition seals and banners, 'rental only' stamps, 'genuine' holograms. Off = only true marks.",
+    "id": "invented_marks",
+    "kind": "bool",
+    "label": "Made-up marks",
+    "replaces": []
    },
    {
     "group": "Stickers",

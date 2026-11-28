@@ -74,3 +74,7 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [ ] **LT44 Variety on minimal art.** HOME: the FREE TO PLAY burst sits top-left on 4 of 4 and the face is empty; consider a bigger composition range for near-blank art.
 - Good this round: DEATHLOOP (overprint, wrap, frostlabel) all excellent; Cowpocalypse 1076430 (rental / retro stripes) a standout; HOME 1068903 clean.
 
+- Owner's round-3 notes (2026-11-28):
+- [x] **LT45 Made-up marks are opt-in.** "Rental Only" on a Free-to-Play game, invented prices, edition seals and banners, 'genuine' holograms: removed from the default spawn pool (`ad.CLAIM_LABELS`); the Tune control `invented_marks` (`pool.claims`) turns them back on. Ledgered in FLAGS section 0 and `--options`. Seen: the Cowpocalypse stamp is gone.
+- [x] **LT46 Washed-out wear still too heavy and too inward** (Cowpocalypse 1076430): the water-tide decal reached 45-120 px inward and its pale bloom on dark ink was strong. Now 26-68 px and about half the bloom.
+- [~] **LT47 Same stickers on 3 of 4 gens** (DEATHLOOP: 17+ box, score, PVP burst): the age-rating box odds at 16+ went from 1.0 to .65. The true-data marks (score .5, burst .55) were already dice; watch next round.
