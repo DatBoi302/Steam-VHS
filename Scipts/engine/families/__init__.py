@@ -6,7 +6,7 @@ from engine.state import LAYOUT
 from engine.base import H, SLOP
 from engine.family_tables import OWN_TITLE_FAMS
 from engine.cutout import cutout_geom
-from engine.focus import PRINT, reg, obstacle_pen
+from engine.focus import PRINT, reg, obstacle_pen, subject_cov
 from engine.spine import spine_marks
 from engine.parts import vhs_pass
 from engine.families.arcs import build_arcs
@@ -52,6 +52,6 @@ def build_ink(art, m, st, pal, plan, n, seed):
     if st.cutout in ('face', 'spine'):                                                                  # the notch goes where it cuts no face / baked title / earlier print, and keeps ~30px clear of them (the owner: 'spawn a bit further away from the edge title'); spine arch: fixed spot; none if every try would
         sp_ex_ = [it_.box for it_ in PRINT.items if it_.panel == 'spine' and it_.kind != 'cutout'] + ([tuple(LAYOUT['vhs_rect'])] if LAYOUT.get('vhs_rect') else []) if st.cutout == 'spine' else []                       # a spine arch keeps off the spine's own prints (hand-drawn VHS box included)
         n_try = 14; rcs = [cutout_geom(st.cutout, seed + 97 * t, rect_only=True)[1] for t in range(n_try)]                  # rank the spots by their rects (cheap); build only the winner's mask
-        pens = [obstacle_pen((rc_[0] - 34, rc_[1] - 26, rc_[2] + 34, rc_[3] + 26) if st.cutout == 'face' else (rc_[0] - 3, rc_[1] - 6, rc_[2] + 3, rc_[3]), sp_ex_) for rc_ in rcs]; k_ = int(np.argmin(pens)); tries = [None] * n_try; tries[k_] = cutout_geom(st.cutout, seed + 97 * k_)      # (14 spots: a big baked title - Balatro's - leaves few clear ones)
+        pens = [obstacle_pen((rc_[0] - 34, rc_[1] - 26, rc_[2] + 34, rc_[3] + 26) if st.cutout == 'face' else (rc_[0] - 3, rc_[1] - 6, rc_[2] + 3, rc_[3]), sp_ex_) + (2. * subject_cov(rc_) if st.cutout == 'face' else 0.) for rc_ in rcs]; k_ = int(np.argmin(pens)); tries = [None] * n_try; tries[k_] = cutout_geom(st.cutout, seed + 97 * k_)      # LT40: the face notch also keeps off the character (it punched into DEATHLOOP's fist). (14 spots: a big baked title - Balatro's - leaves few clear ones)
         if pens[k_] < .05 or (LAYOUT.get('sloppy') and pens[k_] < .75 and st.cutout != 'spine'): LAYOUT['cutout'] = tries[k_][0]; reg('cutout', tries[k_][1]); LAYOUT['cutout_seed'] = seed + 97 * k_          # LT27 (owner): a sloppy cover may crowd its FACE notch, but the spine notch never clips a spine print (WARNING box on L4D2)
     vhs_pass(ink, seed); bx_ = LAYOUT.get('box'); LAYOUT['inset'] = bool(bx_ is not None and (bx_[2] - bx_[0] < 440 or bx_[3] - bx_[1] < .8 * H)); LAYOUT['pic'] = tuple(bx_) if bx_ is not None else None; apply_labels(ink, m, st, pal); place_extras(ink, m, st, pal); log_missed(st); spine_marks(ink, m, seed, st); return ink

@@ -33,7 +33,7 @@ Order of operations of one cover: `PIPELINE.md`. Family facts: `Scipts/family_sp
 | `engine/families/atari.py` | 90 | Family "atari": its builder and the helpers only it uses. | `atari_loop`, `build_atari` | `ATARI_SETS` |
 | `engine/families/bars.py` | 71 | Family "bars": its builder and the helpers only it uses. | `split_title`, `barcode_v`, `build_bars` | `BAR_SETS` |
 | `engine/families/brandblock.py` | 34 | Family "brandblock": its builder and the helpers only it uses. | `build_brandblock` |  |
-| `engine/families/budget.py` | 67 | Family "budget": its builder and the helpers only it uses. | `duo_map`, `paste_tint`, `build_budget` |  |
+| `engine/families/budget.py` | 69 | Family "budget": its builder and the helpers only it uses. | `duo_map`, `paste_tint`, `build_budget` |  |
 | `engine/families/collector.py` | 158 | Family "collector": its builder and the helpers only it uses. | `rounded_thumb`, `chip_text_fit`, `flat_spine_panel`, `art_spine_panel`, `lockup_extras`, `face_cover_place`, `build_collector` | `FX_PLATE` |
 | `engine/families/colorspine.py` | 50 | Family "colorspine": its builder and the helpers only it uses. | `spine_colour`, `build_colorspine` |  |
 | `engine/families/cutposter.py` | 56 | Family "cutposter": its builder and the helpers only it uses. | `build_cutposter` |  |
