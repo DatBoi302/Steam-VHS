@@ -127,7 +127,7 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 | `lift` | 0.0 |
 | `nibble` | 0.0 |
 | `residue` | 1.0 |
-| `ring` | 0.6 |
+| `ring` | 0.0 |
 | `tide` | 0.5 |
 | `strip` | 0.22 |
 | `sharpie` | 0.05 |

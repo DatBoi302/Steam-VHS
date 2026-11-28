@@ -53,7 +53,8 @@ FAMILY_RULES = (                     # multiply FAMILY_WEIGHTS[f], left to right
     Rule('letterboxed art would leave a black block under the tall poster', 'short_art', lambda f, P: 0. if f == 'poster' and P.short_art else 1.),
 )
 PROFILE_ODDS = {'rental': .5, 'mint': .12, 'sunned': .22, 'basement': .16, 'sealed': .10, 'nearmint': .12}      # owner 2026-11-25: sealed and nearmint swapped (a sealed copy is the rarer treat)
-WEAR_RANGE = {'mint': (.5, .9), 'rental': (.8, 1.5), 'sunned': (.8, 1.4), 'basement': (1.1, 1.8), 'sealed': (.4, .7), 'nearmint': (.4, 1.2)}
+WEAR_RANGE = {'mint': (.5, .9), 'rental': (.8, 1.3), 'sunned': (.8, 1.3), 'basement': (1.0, 1.5),     # 2026-11-28 (owner, live test: "EXTREME wear" at 1.5 / 1.78): the top of each range pulled in; the middle of the range is unchanged
+ 'sealed': (.4, .7), 'nearmint': (.4, 1.2)}
 SPINE_ODDS = (('auto', .45), ('classic', .15), ('bone', .15), ('stripe', .13), ('mono', .12))       # poster family only
 FRAME_DECK = ['black'] * 78 + ['cream'] * 22
 LABEL_ODDS = (                       # (label, dice name, when it can appear, when(P, family, labels so far), chance(P)); this order feeds the shuffle

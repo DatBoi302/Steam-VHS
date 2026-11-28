@@ -244,17 +244,27 @@ def _apply_labels(ink, m, st, pal):
     if 'score' in st.labels and m.score and PRINT.once('score'):
         cant_ = (8 if zlib.crc32(m.title.encode()) % 3 == 0 else -6) if st.family in ROUGH_FAMS and zlib.crc32((m.title + 'sc').encode()) % 4 == 0 else 0                                    # round 12 (owner): only rough, busy covers wear it crooked
         ht_, hr_ = hand_tilt('score'); cant_ = cant_ or ht_        # owner 2026-11-26: the score is a STICKER: always a hand-applied tilt (rough covers keep their bigger cant)
-        b = score_stamp(m.score, ac, ang=cant_); zs_ = LAYOUT.get('label_zone', {}).get('score'); LAYOUT['phys'] = True; rc = (zs_[0] - b.width, min(zs_[1], H - 20 - b.height / 2) - b.height / 2, zs_[0], min(zs_[1], H - 20 - b.height / 2) + b.height / 2) if zs_ else slot(b.width, b.height, ['br', 'bl', 'tr'], kind='score stamp'); LAYOUT['phys'] = False
+        zs_ = LAYOUT.get('label_zone', {}).get('score'); ssz_ = 54 if zs_ else 74                                  # LT26: a family's foot band is ~80 px tall: the stamp must fit INSIDE it (it straddled the rule and covered the tagline)
+        b = score_stamp(m.score, ac, size=ssz_, ang=cant_); LAYOUT['phys'] = True; rc = (zs_[0] - b.width, min(zs_[1], H - 20 - b.height / 2) - b.height / 2, zs_[0], min(zs_[1], H - 20 - b.height / 2) + b.height / 2) if zs_ else slot(b.width, b.height, ['br', 'bl', 'tr'], kind='score stamp'); LAYOUT['phys'] = False
         if rc:
             rc = nudge(rc, hr_); lc_ = LAYOUT['label_ink'] if LAYOUT.get('label_ink') is not None else label_col(ink, rc, ac); g_ = np.asarray(ink.crop(tuple(int(v_) for v_ in rc)).convert('RGB'), np.float32).reshape(-1, 3).mean(0) if rc[2] > rc[0] and rc[3] > rc[1] else None
-            b = meld(score_stamp(m.score, tuple(int(v_) for v_ in lc_), ang=cant_, ground=g_), ink, rc[0], rc[1], .16); stick(ink, b, int(rc[0]), int(rc[1]), film_); reg('score stamp', rc)
+            b = meld(score_stamp(m.score, tuple(int(v_) for v_ in lc_), size=ssz_, ang=cant_, ground=g_), ink, rc[0], rc[1], .16); stick(ink, b, int(rc[0]), int(rc[1]), film_); reg('score stamp', rc)
 
 MELD_K = {'diamond': .24, 'seal': .16, 'holo': .1, 'laurel': .14, 'hifi': .14, 'vhsbox': .12, 'ntsc': .14, 'tile': .18, 'globe': .14, 'gridbadge': .18, 'stamp': .1, 'price': .08, 'lowprice': .08}      # how much ground colour each printed sticker takes
 EXTRA_W = {'vhsbox': 76, 'credits': 330, 'price': 96, 'seal': 84, 'holo': 82, 'laurel': 118, 'barcode': 98, 'hifi': 74, 'strip': 150, 'stamp': 150, 'banner': 150, 'diamond': 78, 'ntsc': 66, 'lowprice': 108, 'tagband': 340, 'tile': 70, 'globe': 88, 'gridbadge': 104}
 FACE_HOMES = ['tl', 'tr', 'bl', 'br', 'tm', 'bm']                                              # step 5 item 4 (AD3): the corner spots any printed mark may take once its preferred ones are full (~1 planned mark in 4 found none)
 EXTRA_PHYS = {'price', 'holo', 'barcode', 'strip', 'lowprice', 'seal', 'gridbadge', 'globe', 'tile'}     # stuck-on stickers (ride above the plastic on a wrapped copy; owner's sort 2026-11-26 added grid badge / globe / tile); the rest are printed on the card
 CANTED_PRINTS = {'stamp'}                                                                      # owner 2026-11-26: the promo stamp is INK (wears like a glyph) but stamped by hand: canted and off its spot, no shadow
-EXTRA_PREF = {'vhsbox': ['bl', 'br'], 'credits': ['bm'], 'price': ['tr', 'tl', 'br'], 'seal': ['tr', 'tl'], 'holo': ['bl', 'br', 'tr'], 'laurel': ['bl', 'br', 'bm'], 'barcode': ['br', 'bl'], 'hifi': ['bl', 'br'], 'strip': ['tl', 'tr', 'bm'], 'stamp': ['tm', 'bm', 'tr'], 'banner': ['bm', 'tm'], 'diamond': ['tr', 'br', 'tl'], 'ntsc': ['tl', 'tr', 'bl'], 'lowprice': ['tr', 'tl'], 'tagband': ['bm', 'tm'], 'tile': ['tr', 'br', 'tl'], 'globe': ['bl', 'br', 'tl'], 'gridbadge': ['tr', 'bl', 'br']}
+EXTRA_PREF = {'vhsbox': ['bl', 'br'], 'credits': ['bm'], 'price': ['tr', 'tl', 'br'], 'seal': ['tr', 'tl'], 'holo': ['bl', 'br', 'tr'], 'laurel': ['bm'], 'barcode': ['br', 'bl'], 'hifi': ['bl', 'br'], 'strip': ['tl', 'tr', 'bm'], 'stamp': ['tm', 'bm', 'tr'], 'banner': ['bm', 'tm'], 'diamond': ['tr', 'br', 'tl'], 'ntsc': ['tl', 'tr', 'bl'], 'lowprice': ['tr', 'tl'], 'tagband': ['bm', 'tm'], 'tile': ['tr', 'br', 'tl'], 'globe': ['bl', 'br', 'tl'], 'gridbadge': ['tr', 'bl', 'br']}
+CENTER_ONLY = {'banner', 'laurel'}                                                                # owner 2026-11-28 (LT30): ribbons and laurels sit on the centre line (top / bottom middle), never a left / right corner; the fall-back pass may not move them either
+def true_award(m):
+    """LT18 (owner: awards must be REAL metadata): the laurel may only say what the Steam data supports; '' = print no laurel"""
+    if re.search(r'game of the year|goty', f'{m.title} {getattr(m, "subtitle", "")}', re.I): return 'GAME OF THE YEAR'
+    s = str(getattr(m, 'score', '') or '').split('|')
+    if len(s) == 2 and s[0].isdigit() and 'CRITIC' in s[1] and int(s[0]) >= 80: return "CRITICS' CHOICE"
+    if len(s) == 2 and s[0].rstrip('%').isdigit() and 'USER' in s[1] and int(s[0].rstrip('%')) >= 90: return "PLAYERS' CHOICE"
+    return ''
+
 def corner_detail(ink, rc):
     """share of strong edge pixels under rect: high = art with its own small logo / text / fine drawing (a sticker would hide it)"""
     x0, y0, x1, y1 = [int(v_) for v_ in rc]; g = np.asarray(ink.crop((x0, y0, x1, y1)).convert('L'), np.float32)
@@ -274,7 +284,11 @@ def place_extras(ink, m, st, pal):
     _g = np.asarray(ink.crop((int(x0), int(y0), int(x1), int(y1))).resize((48, 72)), np.float32).reshape(-1, 3); _gm = _g.mean(0); _gs = _g[_g.max(1) - _g.min(1) > 30]; _gm = _gs.mean(0) if len(_gs) > 200 else _gm; ground_dark = tuple(int(c * .40 + 6) for c in _gm)          # round 12: stickers with a fixed blue ground take a deep shade of THE COVER's own hue (a blue diamond on a purple Portal looked pasted on)
     hifi_said_ = bool({'hifi', 'vhsbox'} & set(ex)) or 'hifi' in fgr_                                              # the grid badge never says HI-FI next to a Hi-Fi / VHS hi-fi logo (owner: nothing twice on the face)
     float_bottom_ = y1 < H - 120 and any(it_.panel == 'face' and it_.kind in ('title', 'logo', 'text') and it_.box[1] >= y1 - 10 for it_ in PRINT.items)
-    jobs = [(k, False) for k in ex]; built = {}                                                                     # step 5 item 4 (AD3): pass 1 = each mark on its own corners (as before); a mark left over gets pass 2 on the other free corners, so a fallback never takes a corner another mark prefers
+    def _laurel():
+        rr.choice([0, 1, 2]); sd_ = rr.randint(0, 99); t_ = true_award(m)                                       # the same two draws as before, so no other mark's dice move
+        if not t_: raise ValueError('no true award for this game')                                                 # caught below: no laurel
+        return SK.laurel_badge(t_, (m.year if str(m.year).isdigit() else ''), col=(240, 232, 210), seed=sd_)
+    jobs = [(k, False) for k in ex]; built = {}                                                                   # step 5 item 4 (AD3): pass 1 = each mark on its own corners (as before); a mark left over gets pass 2 on the other free corners, so a fallback never takes a corner another mark prefers
     for k, fall in jobs:
         if not PRINT.once('extra ' + k): continue
         if fall:
@@ -282,7 +296,7 @@ def place_extras(ink, m, st, pal):
             if kg_ and kg_ & fgr_: continue                                                                     # a Hi-Fi / VHS mark printed since pass 1: no repeat on the face
         else:
             fn = {'price': lambda: SK.price_sticker(rr.choice(['$3.99', '$4.99', '$9.99', '$14.99', '$19.99']), seed=rr.randint(0, 99)), 'seal': lambda: SK.gold_seal(rr.choice(['SPECIAL EDITION', "COLLECTOR'S", 'LIMITED']), seed=rr.randint(0, 99)), 'holo': lambda: SK.hologram_sticker(rr.choice(['OFFICIAL', 'GENUINE', 'LICENSED']), seed=rr.randint(0, 99)),
-                  'laurel': lambda: SK.laurel_badge(rr.choice(['GAME OF THE YEAR', "CRITICS' CHOICE", 'BEST SELLER']), (m.year if str(m.year).isdigit() else ''), col=(240, 232, 210), seed=rr.randint(0, 99)), 'barcode': lambda: SK.barcode_sticker(seed=rr.randint(0, 999)), 'hifi': lambda: SK.hifi_box(), 'strip': lambda: SK.rewind_strip(seed=rr.randint(0, 99)),
+                  'laurel': lambda: _laurel(), 'barcode': lambda: SK.barcode_sticker(seed=rr.randint(0, 999)), 'hifi': lambda: SK.hifi_box(), 'strip': lambda: SK.rewind_strip(seed=rr.randint(0, 99)),
                   'stamp': lambda: SK.promo_stamp(rr.choice(['PROMO COPY - NOT FOR RESALE', 'PREVIEW COPY', 'RENTAL ONLY']), col=rr.choice([(176, 40, 40), (40, 56, 130)]), seed=rr.randint(0, 99)), 'banner': lambda: SK.banner_ribbon(rr.choice(["COLLECTOR'S EDITION", 'LIMITED RUN', "DIRECTOR'S CUT"]), col=ac, seed=rr.randint(0, 99)), 'diamond': lambda: SK.diamond_badge('HQ', 'HIGH GRADE', col=ground_dark),
                   'ntsc': lambda: SK.ntsc_corner('NTSC'), 'tile': lambda: SK.retro_tile(initials(m.title)[:1], seed=rr.randint(0, 99)), 'globe': lambda: SK.wire_globe(rr.choice(['VIDEO SYSTEM', 'HI-FI VIDEO', 'WORLD WIDE']), seed=rr.randint(0, 99)), 'gridbadge': lambda: SK.grid_badge(rr.choice(['STEREO' if hifi_said_ else 'HI-FI', 'STEREO', 'VIDEO']), rr.choice(['VIDEO SYSTEM', 'HIGH GRADE', 'PLAY BACK']), seed=rr.randint(0, 99)), 'lowprice': lambda: SK.new_lower_price(seed=rr.randint(0, 99))}.get(k)
             if k in ('vhsbox', 'credits', 'tagband'): fn = (lambda k=k: vhs_box(col_l) if k == 'vhsbox' else credits_block(m, col_l) if k == 'credits' else tagband(m, ac if lum(ac) > .25 else (236, 206, 90), rr))
@@ -290,7 +304,7 @@ def place_extras(ink, m, st, pal):
             except Exception: continue
             gname = None
             if k in ('vhsbox', 'hifi'):                                                                                 # roadmap V2: the pooled real logos stand in for the hand-drawn box, picked from a stream of their own (the other rolls stay put)
-                rg = random.Random(zlib.crc32(m.title.encode()) + 29 + len(k)); pool_ = (('vhs_box', 76, .3), ('hifi_vhs_stereo', 54, .2), ('fmt_vhsc', 96, .06), ('fmt_hi8', 80, .03), (None, 0, .5)) if k == 'vhsbox' else (('dolby_box', 104, .26), ('dolby_modern', 96, .12), ('dolby_digital_stack', 100, .16), ('hifi_block', 52, .1), ('hifi_vhs_dolby', 60, .1), ('hifi_stack', 66, .14), ('hifi_stack_vhs', 58, .1), (None, 0, .26))
+                rg = random.Random(zlib.crc32(m.title.encode()) + 29 + len(k)); pool_ = (('vhs_box', 76, .3), ('hifi_vhs_stereo', 54, .2), ('fmt_vhsc', 96, .06), ('fmt_hi8', 80, .03), (None, 0, .5)) if k == 'vhsbox' else (('dolby_box', 104, .26), ('dolby_modern', 96, .12), ('dolby_digital_stack', 100, .16), ('hifi_block', 52, .1), ('hifi_stack', 66, .14), ('hifi_stack_vhs', 58, .1), (None, 0, .26))
                 gname, gw, _w = rg.choices(pool_, [p[2] for p in pool_])[0]
                 if gname and (mark_groups(gname) & fgr_): gname, gw = next(((p[0], p[1]) for p in pool_ if p[0] and not (mark_groups(p[0]) & fgr_)), (None, 0))          # round 6 (owner): nothing repeats on the face - a second Hi-Fi / VHS / Dolby becomes another mark
                 if gname and glyph_mask(gname) is not None: im = glyph_mark(gname, col_l, w=gw)
@@ -308,7 +322,7 @@ def place_extras(ink, m, st, pal):
         if phys: LAYOUT['phys'] = True
         rc = None; used = [r_ for n_, r_ in LAYOUT.get('rects', []) if n_ in ('ribbon', 'burst', 'tape', 'rental', 'rating box', 'emblem', 'score stamp', 'logo') or n_.startswith('extra')]
         for sj_ in (.22, 2.):                                                                                      # first corner that is free, not crowded by another label, not sitting on in-art detail and (first pass) not on the character; the second pass accepts the character
-            for bx_, pref in [(b_, p_) for b_ in boxes_ for p_ in (['row'] if k in ROW_GLYPHS else []) + EXTRA_PREF[k] +([c_ for c_ in FACE_HOMES if c_ not in EXTRA_PREF[k]] if fall else []) + (['mr', 'ml', 'ur', 'ul', 'lr', 'll'] if sj_ < 1 and im.width <= 160 and k in EXTRA_PHYS else [])]:      # step 5 item 4 (AD3): pass 2: every other corner / mid-top / mid-bottom (printed marks keep to corners, round 6) before a mark is left off      # round 6: corners taken -> a STUCK-ON sticker (price, barcode, seal ...) may sit on a side edge, never on the character; printed marks keep to the corners
+            for bx_, pref in [(b_, p_) for b_ in boxes_ for p_ in (['row'] if k in ROW_GLYPHS else []) + EXTRA_PREF[k] +([c_ for c_ in FACE_HOMES if c_ not in EXTRA_PREF[k]] if fall and k not in CENTER_ONLY else []) + (['mr', 'ml', 'ur', 'ul', 'lr', 'll'] if sj_ < 1 and im.width <= 160 and k in EXTRA_PHYS else [])]:      # step 5 item 4 (AD3): pass 2: every other corner / mid-top / mid-bottom (printed marks keep to corners, round 6) before a mark is left off      # round 6: corners taken -> a STUCK-ON sticker (price, barcode, seal ...) may sit on a side edge, never on the character; printed marks keep to the corners
                 if bx_ is box0_ and float_bottom_ and pref in ('bl', 'bm', 'br', 'll', 'lr'): continue          # live test 2026-11-26 (noir): the picture ends above a title band - its bottom corners float in mid-cover on top of the title
                 LAYOUT['_cbox'] = bx_; LAYOUT['unit_off'] = True; rc0 = slot(im.width, im.height, row_spots(im.width, im.height) if pref == 'row' else [pref], kind='extra ' + k, drop_at=.12); LAYOUT['unit_off'] = False; LAYOUT['_cbox'] = None      # 'row': beside a printed mark already on the face (format strip) before a corner of its own
                 if rc0 and not any(_ov((rc0[0] - 12, rc0[1] - 12, rc0[2] + 12, rc0[3] + 12), u) > 0 for u in used) and corner_detail(ink, rc0) < (.16 if bx_ is box0_ else .07) and (bx_ is box0_ or _ov(rc0, tuple(LAYOUT.get('win', box0_))) <= .55 * _area(rc0)) and subject_cov(rc0) < sj_: rc = rc0; break

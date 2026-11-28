@@ -42,7 +42,7 @@ def build_colorspine(art, m, st, pal, plan, n, seed):
     d = ImageDraw.Draw(ink); y = bot_y + 14
     if m.rating and PRINT.once('rating'): rb = rating_box(m.rating, 48); stamp(ink, rb.convert('RGB'), (cx - rb.width // 2, y), 'rating box', rb.split()[3], panel='spine'); y += rb.height + 10
     if barcode_ and y < 790: barcode(d, cx - 36, y + 2, 72, 28, TX, zlib.crc32(m.title.encode())); spaced(d, (cx, y + 40), 'COMPACT DISC' if band else catno(m), font('med', 10), TX, 1, 'm'); y += 52
-    LAYOUT['vhs_rect'] = (cx - 40, 810, cx + 40, 862); put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([(cx - 40) * k, 810 * k, (cx + 40) * k, 862 * k], 7 * k, outline=TX + (255,), width=int(2.4 * k)))); d = ImageDraw.Draw(ink); d.text((cx, 836), 'VHS', font=font('bebas', 36), fill=TX, anchor='mm'); spaced(d, (cx, 880), 'HI-FI STEREO', font('semi', 11), TX, 1, 'm')
+    LAYOUT['vhs_rect'] = (cx - 40, 800, cx + 40, 852); put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([(cx - 40) * k, 800 * k, (cx + 40) * k, 852 * k], 7 * k, outline=TX + (255,), width=int(2.4 * k)))); d = ImageDraw.Draw(ink); d.text((cx, 826), 'VHS', font=font('bebas', 36), fill=TX, anchor='mm'); spaced(d, (cx, 868), 'HI-FI STEREO', font('semi', 11), TX, 1, 'm')
     if band:                                                                                           # the foot band's credit line + rating are printed AFTER the spine stack: the spine owns the studio chip / rating, the band gets what is left
         ct, fc = credit(m, 300, 14, 9, 2); spaced(d, (FX0 + 16, fh + 35), ell(ct, fc, 300, 2), fc, TX, 2)
         if m.rating and PRINT.once('rating'): rb = rating_box(m.rating, 44); stamp(ink, rb.convert('RGB'), (W - 16 - rb.width, fh + 10), 'rating box', rb.split()[3])
