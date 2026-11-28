@@ -1,34 +1,69 @@
 # Handoff: Artworks VHS Stylizer
 
+(Consolidated 2026-11-25; the full previous text, with every dated entry since round 12, is `Docs/history/handoff-2026-11-25-before-consolidation.md`.)
+
 ## Goal
-Engine v3 (3.0.0 in source; the shipped exe is still 2.0.3): outputs that VISUALLY look good, with honest controls for the plugin. Never remove a visual feature without proposing it to the owner first.
+Engine v3 (3.0.0 in source; the shipped exe is still 2.0.3): outputs that VISUALLY look good, with honest controls for the plugin. Current work: the codebase pass (`Docs/CODEBASE-PASS.md`), step 5 (art director), Phase B = tuning the AD's decisions with the owner, one item at a time.
 
-## Owner rules (survive every compaction)
+## Owner rules (survive every compaction; also in `AGENTS.md`)
 1. Never judge by code. ALWAYS look at the render, several seeds, before calling anything fixed.
-2. Expect compaction after every turn: update `Docs/Round12-Checklist.md` and this file after each chunk.
-- Fix CLASSES of problems for any game, the certain and best way, not the cheap way. Anything needing the owner goes under "NEEDS OWNER" in the checklist and is asked together at the end.
-- Never `git commit` unless asked. Sub-agents Haiku and read-only. Owner's name/email stay private.
-- Decisions: players burst, GOTY laurels, sticker phrases stay as they are; "1-in-4" is only the score-badge tilt chance.
+2. Expect compaction after every turn: update this file after each chunk. Tell the owner when it is safe to compact (docs saved); stay in-session.
+- Fix CLASSES of problems, the certain way. Never remove a visual feature without the owner's OK. Sleeved profiles (sealed / mint) never carry damage.
+- Never `git commit` unless asked. Sub-agents Haiku and read-only. Owner's name / email stay private. Rebuild the frozen exe only on the owner's go.
+- Flag ledger: every caller flag gets a row in `Docs/guides/FLAGS-AND-CONTROLS.md` section 0 in the same change. Models stay optional (`AGENTS.md`).
+- Step 5: each AD choice rolls its own named dice; hard rules hold under every policy (random included); pins win through fallbacks. One paragraph per turn in `Docs/ART-DIRECTOR.md`.
+- Review sheets: a per-cover "why it changed" line + ONE stated question (or "safety check only"). Label the PRINTED family. Tool: `python Scipts/dev/ad_ab.py --before engine.NAME=<old JSON> [--seeds 0,1,2] [--max 9] --out Review/X.png`.
+- Owner 2026-11-24: small look shifts in step 5 are fine when the system gets better (bit-exact = proof for pure moves, not a law).
 
-## State
-- Round-12 list (owner's review of the s11 stress sheets) is DONE through pass 4, eye-checked, stress sheets at seeds 11/23/41 error-free, REBASELINED, `rebaseline.py --check` = PARITY OK. Everything is uncommitted (see `git status`).
-- Work list and full pass log: `Docs/Round12-Checklist.md`. Open bug log: `Docs/Issues.md`. Older handoff / issues text: `Docs/history/HANDOFF-v3-rounds1-12-archive.md`, `Docs/history/Issues-rounds9-12-archive.md`. Plan and 37-control audit: `Docs/v3-ToDo.md`.
-- Known accepted smears: a big baked title over painted figures leaves a soft patch when a cut-out family is pinned (Disco Elysium cutposter, Hades hips); Obra Dinn paint-out reads as a soft mist band; Hades on Grid 80 has a faint halo.
+## State (everything uncommitted since `8a04372`; `git status`)
+- Codebase pass steps 0-4, 6-8 DONE (tests, lab.py, family_specs, model_registry, engine/state.py, the engine split into `Scipts/engine/`, trace, generated docs). Step 5 Phase A DONE (named dice, `ArtworkProfile`, `engine/decide.py`, AD log, render-time choices logged).
+- Step 5 Phase B: item 1 AD1 (title hard rule) DONE; item 2 (equal family odds, kids / rental / arcs at half) + AD2 (cut-out families need a character) DONE; item 3 (wear profile: sealed .10 <-> nearmint .12, wear = film sheen on sleeved) DONE. All owner-accepted, rebaselined, PARITY OK.
+- Unattended window 2026-11-25: `reads=` on every decision, AD-MAP reads column, process map `Docs/guides/AD-PROCESS-MAP.svg` (`python Scipts/dev/ad_process_map.py`), factor check `Review/Factors_ref55.png`, `lab.py tools` lists `Scipts/dev/`. Owner liked all three outputs (census sheet, map, factors).
+- Owner back 2026-11-25: census fixed (frostlabel's card `plate` was counted as a mark; planned 3.84 / printed 2.84). T1 DONE (bench / conftest pass assets to art_direct; corpus parity unchanged; NEW parity set `bench.py --set ref55` -> `Build/baseline_ref55`, offline, in `rebaseline.py`; slow test `test_planned_family_prints_with_logos`). AD4 CLOSED by owner (logo-as-title stays moot on titled capsules; Issues Declined).
+- AD3 (item 4) ACCEPTED + rebaselined (PARITY OK, corpus x3 + ref55): `labels.place_extras` two passes (`FACE_HOMES` for leftovers), credits = a studio print, render note `face marks`. Owner follow-up: placements look like a uniform grid; sticker pool does not always suit the art (colour / type); owner will separate glyphs vs stickers himself. Prototype 4b (NOT in the engine, runtime patch): `Scipts/dev/proto/natural_marks.py` (`apply()`: format glyphs join a row next to a printed mark, centred on its middle line; stuck-on stickers tilted 2.5-7 deg and set in from the corner), measured with `Scipts/dev/proto/mark_heat.py TAG [patch_module]` (heat map + renders, run from the module's folder). Sheets `Review/Item4b_placement_prototype.png`, `Review/Item4b_mark_heatmap.png`. Verdict so far (mine): rows good; the set-in jitter mostly reshuffles corners (CoD MW2 +1 barcode jumped, Palia lost its tagband) -> keep tilt as pure look, drop the jitter. Glyph vs sticker split used: GLYPHS = vhsbox hifi ntsc gridbadge globe tile diamond, stuck-on = price holo barcode strip lowprice seal tape (owner will re-sort). Cut-out probe kept at `Scipts/dev/proto/cutout_probe.py`.
 
-## Next
-1. Anything new from the owner; then the NEEDS OWNER questions (checklist bottom).
-2. FUTURE (owner): more wear and tear variety (rips, worn edges).
-3. DONE 2026-11-16: all flags / sidecar CLI / job + result format / 32 controls / env switches / models / dev tools are in `Docs/guides/FLAGS-AND-CONTROLS.md` (keep it in step with `--options`). Remaining before plugin handoff: refresh Delivery + preview cards for v3 (`make_delivery.py`, `make_preview_cards.py`, `API-REFERENCE.md` is still v2), and the owner's v2 Fable log if there are flags he expects that are not in that file.
-4. Freeze the exe only on the owner's go: `pwsh Scipts/build_sidecar.ps1`, `python Scipts/exe_parity.py`, `python Scipts/make_delivery.py`. The exe build must include the depth model; int8 loading in the frozen build is untested. Plugin settings panel does not read `for_job` yet; preview cards and Delivery are still v2 (no `pixelart` card).
+## Next (with the owner)
+**FOCUS = ship a stable build. Follow `Docs/SCOPE.md` "NOW" in order.** Refactor is structurally DONE; what remains is look tuning.
+0. **LIVE TESTING. Round 1 + 1b fixes are rebaselined, rebuilt and installed (2026-11-26). Waiting on the owner's next live round.**
+   - Checklist: `Docs/LiveTest-Issues.md` (LT codes). The next session (likely Sonnet) should work from it, in this order:
+     1. **LT13** accent-sticker contrast.
+     2. **LT14** retint hue from the palette.
+     3. **LT5** spine Steam glyph shadow.
+     4. **LT15** Mage Arena spine.
+
+     Each has a written plan; the design calls are made, so implement, look, and adjust.
+   - Loop per fix:
+     1. `python Scipts/dev/inspect_cover.py --appid N --seed S` on the cover that shows it.
+     2. Edit.
+     3. Re-run the same command; compare `zoom.png`.
+     4. `python Scipts/dev/live_sample.py --n 12 --seed K` for breadth: scan `sheet.png`, open the odd ones with `inspect_cover`.
+     5. Fast tests; `python Scipts/rebaseline.py` then `--check`.
+     6. Ship: `pwsh Scipts/build_sidecar.ps1` → `VHS_MODELS=<repo>/Models python Scipts/exe_parity.py --n 12` → `pwsh Scipts/dev/install_to_steam.ps1 -WithDevModels`.
+   - Steam add-on folder (`<Steam>/millennium/plugins/dev.hudock.gamepageenhancer/`):
+     - `vhs` = live build;
+     - `vhs.keep` = the ORIGINAL 2.0.3 install (never touch);
+     - `vhs.bak` = the last build (the install script rotates it).
+   - Plugin-side work (another agent): `Docs/guides/PLUGIN-NEXT.md` (LT7 Surprise Me, LT8 optional-model download, which is NOT built, the new flags, release info, preview cards last).
+   - Rule: owner live feedback outranks the reference sets; the reference sets stay the parity guard.
+1. (done: AD3 accepted) Owner verdict on AD3 sheet. Accept -> `python Scipts/rebaseline.py` then `--check`, ART-DIRECTOR paragraph -> "accepted". Open taste calls: credits now nearly never prints (it repeats the studio): keep the dedupe and give its two `GLYPH_POOL` slots to other marks? Should the director plan only what fits (inset cap of 2, credits)? Outer Wilds +0 now prints 0 marks (only credits was planned).
+2. Item 5 cut-out gate: `Review/Item5_cutout_gate.png` (27 rejects grouped). Proposed: C (`_flat_ground` / `flat_fg` in `engine/subject.py`) rejects dark silhouettes (CS2, Hitman Absolution): count it only when the mask also touches 2+ edges or fills > 50 % (Stray's logo card does both). B (figure runs off 2+ edges: Hades, BioShock, CS Source, Battlefield 6) is strict for a reason (straight cut edges); possible: allow the bottom + one side when the family bleeds the figure off that side. A mostly right (Project Zomboid / The Invincible near misses). Probe scripts: scratchpad `cutout_probe.py` / `cutout_sheet2.py` (move into `Scipts/dev/` if kept). Then spine / frame items of item 5.
+3. Item 6 render-time odds, item 7 optional dice rename, item 8 done as a check.
+4. End of step 5: polish `AD-PROCESS-MAP.svg` with the owner. Owner offered (optional): single high-res cover critique loops to tune the AD (one cover at full res, critique, adjust, repeat).
+5. Later: title removal / positioning (owner + styler agent), the 21 % hole limit, `fill_model()` fall-back-to-auto.
+
+## Older open threads (from rounds 12 / wear work; verify before acting, owner decisions mostly)
+Exposed-paper strength (`EXPOSED_FIBRE`) and ink-shift strength look; fray fibre plate; Obra Dinn paint-out soft band; B2 spine shine (gloss sheen?); tide spine strength; M1b LaMa fill grain / tone match; luminance guard for dark-family-on-dark-capsule (owner undecided); residue / fray colour on light covers. Plugin P1 (controls / for_job wiring) in `Docs/Issues.md`; do not touch the plugin repo without the owner's word. Delivery + preview cards are still v2 (`make_delivery.py`, `make_preview_cards.py`, `API-REFERENCE.md`). Exe: `pwsh Scipts/build_sidecar.ps1`, `python Scipts/exe_parity.py`, `python Scipts/make_delivery.py` (must include the depth model; int8 loading in the frozen build untested).
 
 ## How the engine works (just what you need)
-- `Scipts/vhs_engine.py` (everything visual, ~540 KB, very long lines: grep the function, read a narrow range), `vhs_models.py` (ONNX: depth, cut-out, MI-GAN title fill, dither fill), `vhs_scan.py` (text detector, `glyph_mask`), `logo_engine.py` (logo/spine fitting), `art_styles.py`, `stickers.py`, `steam_meta.py`, `controls.py` (31 player controls), `vhs_sidecar.py` (CLI/jobs). 34 families.
-- Baked-title pipeline in `render()`: boxes (`title_boxes_art`, `logo_title_box`, `_logo_extent_box`) -> `inpaint_baked` (glyph-shaped hole, MI-GAN, dither fill for 1-bit art, gate, 2x/3x retries, on-disk cache keyed in `vhs_models._with_cache`: BUMP the key when changing fill code) -> fallbacks `crop_clear_title`, family swap. Title keep mask: `window_gmask` + `_merge_logo_gm` + `_glyph_contrast`, applied in `ink_treat`.
-- Cut-out families (`SUBJECT_FAMS` cutposter / atari / noirpanel): `_find_subject`, `_subject_gate`, `_loose_subject`, `_logo_card` (logo-only capsules redraw to another family).
-- Spine: `spine_match`, `spine_logo_fix`, logos registered through `stamp(kind='spine logo')`.
+- `Scipts/engine/` = everything visual, split by stage + one file per family (`Docs/guides/ENGINE-MAP.md`); `Scipts/vhs_engine.py` = facade only; set engine names only via `vhs_engine.tune(name, value)`. AD: `engine/ad.py` (art_direct + its tables), `engine/ad_factors.py` (`ArtworkProfile`), `engine/decide.py` (pick / roll / amount / choose / split / note, `Rule`, `reads=`). AD decisions: `Docs/guides/AD-MAP.md` (generated), `Docs/guides/AD-PROCESS-MAP.svg` (generated).
+- Other modules: `vhs_models.py` (ONNX: depth, cut-out, MI-GAN / LaMa fill; bump the cache key when fill / cut-out code changes), `vhs_scan.py`, `logo_engine.py`, `art_styles.py`, `stickers.py`, `steam_meta.py`, `controls.py`, `vhs_sidecar.py`, `constraints.py` (print registry `PRINT`), `wear_decals.py`. 34 families (`Scipts/family_specs.py`).
+- Baked title in `render()`: boxes -> `inpaint_baked` (gated, cached) -> fallbacks `crop_clear_title`, family swap (now pre-empted by the AD's title rule). Cut-out families (`SUBJECT_FAMS`): `_find_subject`, `_subject_gate`, `_logo_card`, `_subject_redraw`.
 
-## Review tools (`Scipts/`)
-`full_sheet.py out.jpg seed Game[:family[:opt=val]]...` (full-size 3-up), `spine_sheet.py`, `stress_sheet.py <seed>` (42 games to `Docs/Reviews/v3-round8/stress/`, prints `ERRORS []`), `family_sweep.py`, `family_sheet.py`, `title_zoom.py`, `review_sheet.py`, `new8.py` (corpus `Docs/Corpus/new8/`, keys like `HollowKnight`, `ObraDinn`). Parity: `rebaseline.py` after a deliberate look change, then `rebaseline.py --check` ALONE. Review sheets of the latest passes: `Docs/Reviews/v3-round12/p3`, `p4`; older ones in `archive-passes1-2`.
+## Commands
+- Safety net: `python -m pytest Scipts/tests -q -m "not slow"` (fast); `-m slow` adds family smoke + plan-matches-print. Parity: `python Scipts/rebaseline.py --check` (re-save with `python Scipts/rebaseline.py` only after an owner-accepted look change).
+- `python Scipts/dev/lab.py` (render / why / ab / sweep / parity / consts / docs / tools); after changing a stage, a style field or an AD call run `lab.py docs` (a fast test fails on stale docs).
+- AD review: `dev/ad_ab.py` (before / after), `dev/ad_odds.py` (pick shares), `dev/marks_census.py` (face marks), `dev/ad_process_map.py` (the map). Reference set: ref55 (`ref55.load(k, idx[k])`, seed = appid + offset).
+- Older review tools (`Scipts/`): `full_sheet.py`, `spine_sheet.py`, `stress_sheet.py <seed>` (prints `ERRORS []`), `family_sweep.py`, `family_sheet.py`, `title_zoom.py`, `review_sheet.py`, `new8.py`.
 
 ## Key files for the plugin side
 `Plugin-Ready/steamMeta.ts` (kept in step with `steam_meta.py`), plugin `frontend/stylizer.ts`, `frontend/studioState.tsx`, `backend/vhs.lua`. Delivery bundle lives in the plugin repo (`Game Page Enhancer/Docs/Delivery/VHS-Cover-Generator`).

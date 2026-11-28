@@ -1,5 +1,7 @@
 # Family-weight audit (why some covers repeat, some never show)
 
+> 2026-11-24: `weights_audit.py` is archived (`Scipts/dev/archive/`); it no longer ran once the family odds moved. Measure the odds today with `python Scipts/dev/ad_odds.py`, see one cover's decisions with `python Scipts/dev/lab.py why GAME`, and read the rules in `Docs/guides/AD-MAP.md`.
+
 Tool: `Scipts/weights_audit.py` (art_direct only, no rendering, ~25 s). 24 corpus games x 300 seeds (seed = appid + k) = 7200 covers per run, run with and without logo+hero assets (placeholder images: `have` only toggles the NEEDS_LOGO factor). The proposal is simulated by rewriting `art_direct`'s source text in a private namespace; `vhs_engine.py` is untouched.
 Re-run: `cd Scipts; python weights_audit.py [--seeds 100] [--no-proposal]`. Tuning knobs = the `PROPOSAL` dict at the top of the script.
 Caveat: the corpus has only 24 games, 4 of them tag-forced, so "overall" columns over-represent horror/obi/retro; "draw-only" = games with no tag family = what most of a real library sees.
