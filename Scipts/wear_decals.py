@@ -272,13 +272,13 @@ TIDE_SPINE = [1., .6]      # (stain strength, bloom strength) on the spine, 0..1
 def tide(out, rng, s, card):
     """water tide mark creeping in from an edge: an irregular stained region (fractal coastline), warm multiply tint mottled by fibre, a darker broken tide line at its limit, a little lighter 'cleaned' band just inside it, and foxing specks around it"""
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); e = int(rng.integers(0, 4)); d = [yy, H - 1 - yy, W - 1 - xx, xx - SPINE][e]; _note('tide', edge=['top', 'bottom', 'right', 'spine-side'][e])
-    depth = rng.uniform(45, 120) * (.8 + .2 * min(s, 1.6)); n = (_noise(rng, 46) - .5) * 1.6 + (_noise(rng, 20) - .5) * 1.3 + (_noise(rng, 7) - .5) * .5 + (_noise(rng, 3) - .5) * .25                              # lobes and bays at several scales: a tide edge wanders, it is never a straight line
+    depth = rng.uniform(26, 68) * (.8 + .2 * min(s, 1.6)); n = (_noise(rng, 46) - .5) * 1.6 + (_noise(rng, 20) - .5) * 1.3 + (_noise(rng, 7) - .5) * .5 + (_noise(rng, 3) - .5) * .25                              # lobes and bays at several scales: a tide edge wanders, it is never a straight line; owner 2026-11-28: depth was 45-120 px, the wash reached too far inward (now 26-68)
     fld = d - depth * (.62 + .9 * n); body = np.clip(-fld / 14, 0, 1) * (.55 + .45 * np.exp(np.clip(fld, -90, 0) / 26.)); rim = np.exp(-(fld / 6.5) ** 2) * np.clip((_noise(rng, 9) - .22) * 2.2, 0, 1) * (.55 + .45 * _noise(rng, 2.2)); lite = np.exp(-((fld + 9) / 5.) ** 2) * .35
     gr = np.clip((xx - SPINE) / (30. if e < 2 else 5.), 0, 1); gs = TIDE_SPINE[0] + (1 - TIDE_SPINE[0]) * gr; gb = TIDE_SPINE[1] + (1 - TIDE_SPINE[1]) * gr      # the stain tints the spine paper too (water wicks up a spine), but more lightly, and the pale bloom that would wash a title out stays on the face
     bloom_b, bloom_r, lite = body * gb, rim * gb, lite * gb; body *= gs; rim *= gs
     mott = .65 + .55 * _noise(rng, 6); k = min(s, 1.5); tint = np.array([.90, .82, .66], np.float32)                                                                   # multiply colour
     a = np.clip(body * 1.0 * mott * k, 0, .9); out = out * (1 - a[..., None] * (1 - tint)); r_ = np.clip(rim * .6 * k, 0, .6); out = out * (1 - r_[..., None] * (1 - np.array([.60, .46, .28], np.float32))); dk = (1 - _blur(_C['lum'], 3) / 255).clip(0, 1)[..., None]                                    # dark inks: the dried stain shows as a pale, matte, brownish bloom instead
-    out = out + dk * ((bloom_b * .55 * mott + bloom_r * 1.0)[..., None] * k * np.array([34, 26, 14], np.float32)) + 9 * lite[..., None] * k
+    out = out + dk * ((bloom_b * .28 * mott + bloom_r * .6)[..., None] * k * np.array([34, 26, 14], np.float32)) + 9 * lite[..., None] * k
     sp = np.zeros((H, W), np.float32); near = np.clip(1 - np.abs(fld) / 80, 0, 1)
     for _ in range(int(40 + 50 * s)):
         x, y = int(rng.uniform(SPINE, W - 1)), int(rng.uniform(0, H - 1))
