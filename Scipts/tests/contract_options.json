@@ -1,0 +1,3378 @@
+{
+ "art_sources": [
+  "hero",
+  "capsule"
+ ],
+ "bands": [
+  "auto",
+  "tape",
+  "bleed"
+ ],
+ "controls": {
+  "by_family": {
+   "arcs": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "stripes": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "atari": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "border": [
+     "black",
+     "cream"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "cutout_quality": [
+     "standard",
+     "best"
+    ],
+    "data": true,
+    "logo_colour": [
+     "original",
+     "one",
+     "accent",
+     "two"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "bars": {
+    "accent": true,
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "flip": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "brandblock": {
+    "accent": true,
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "budget": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "collector": {
+    "accent": true,
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "colour_grade": [
+     "natural",
+     "film",
+     "dusk",
+     "matte",
+     "vivid"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "logo_colour": [
+     "original",
+     "one",
+     "accent",
+     "two"
+    ],
+    "picture_frame": true,
+    "print_around_logo": [
+     "plain",
+     "tagline",
+     "studio",
+     "plate"
+    ],
+    "spine": [
+     "follow",
+     "contrast",
+     "dark",
+     "artwork",
+     "frosted"
+    ],
+    "spine_emblem": [
+     "auto",
+     "icon",
+     "character",
+     "letter"
+    ],
+    "spine_hue": true,
+    "spine_picture": true,
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "colorspine": {
+    "accent": true,
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "logo_colour": [
+     "original",
+     "one",
+     "accent",
+     "two"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "spine_hue": true,
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "cutposter": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "border": [
+     "black",
+     "cream"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "cutout_quality": [
+     "standard",
+     "best"
+    ],
+    "data": true,
+    "logo_colour": [
+     "original",
+     "one",
+     "accent",
+     "two"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "dotmatrix": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "border": [
+     "black",
+     "cream"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "euro": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "frostlabel": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "border": [
+     "black",
+     "cream"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "gigposter": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "grid80": {
+    "accent": true,
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "flip": true,
+    "picture_size": [
+     "inset",
+     "full"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "grindhouse": {
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "grind_strength": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "horror": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "kids": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "layered": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "border": [
+     "black",
+     "cream"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "cutout_quality": [
+     "standard",
+     "best"
+    ],
+    "data": true,
+    "logo_colour": [
+     "original",
+     "one",
+     "accent",
+     "two"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "memphis": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "noir": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "spine_emblem": [
+     "auto",
+     "icon",
+     "character",
+     "letter"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "noirpanel": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "border": [
+     "black",
+     "cream"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "cutout_quality": [
+     "standard",
+     "best"
+    ],
+    "data": true,
+    "logo_colour": [
+     "original",
+     "one",
+     "accent",
+     "two"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "obi": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "overprint": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "picture_strip": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "spine_emblem": [
+     "auto",
+     "icon",
+     "character",
+     "letter"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "paperback": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "paperprint": {
+    "accent": true,
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "spine_emblem": [
+     "auto",
+     "icon",
+     "character",
+     "letter"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "pixelart": {
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "pixel_palette": true,
+    "pixel_size": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "poster": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "border": [
+     "black",
+     "cream"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "picture_size": [
+     "inset",
+     "full"
+    ],
+    "spine": [
+     "follow",
+     "contrast",
+     "classic",
+     "mono",
+     "tint",
+     "bone",
+     "stripe"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "rental": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "background": true,
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "logo_colour": [
+     "original",
+     "one",
+     "accent",
+     "two"
+    ],
+    "picture_size": [
+     "round"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "retro": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "ribbon": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "background": true,
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "flip": true,
+    "picture_size": [
+     "inset",
+     "full"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "stripes": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "sleeve": {
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "background": true,
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "design": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "stripes": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "sunset": {
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "flip": true,
+    "picture_size": [
+     "inset",
+     "full"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "stripes": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "title": [
+     "logo",
+     "text"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "tsrposter": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "background": true,
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "spine_emblem": [
+     "auto",
+     "icon",
+     "character",
+     "letter"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "typecard": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "artwork_source": [
+     "capsule",
+     "hero"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   },
+   "wrap": {
+    "artwork_look": [
+     "plain",
+     "gradmap",
+     "posterize",
+     "riso",
+     "pop",
+     "stencil",
+     "engrave",
+     "comic"
+    ],
+    "condition": true,
+    "cover_type": true,
+    "crowding": true,
+    "data": true,
+    "picture_size": [
+     "inset",
+     "full"
+    ],
+    "spine": [
+     "follow",
+     "contrast"
+    ],
+    "sticker_count": true,
+    "stickers": true,
+    "tape_notch": [
+     "none",
+     "face",
+     "spine"
+    ],
+    "variety": [
+     "director",
+     "flat"
+    ],
+    "wear_amount": true
+   }
+  },
+  "controls": [
+   {
+    "group": "Cover",
+    "hint": "One cover type, a group of them, or any.",
+    "id": "cover_type",
+    "kind": "family",
+    "label": "Cover type",
+    "replaces": [
+     "family"
+    ]
+   },
+   {
+    "group": "Cover",
+    "hint": "Director's choice weighs the cover types by the artwork. Even odds gives every printable cover type the same chance.",
+    "id": "variety",
+    "kind": "choice",
+    "label": "How cover types are picked",
+    "replaces": [],
+    "values": [
+     {
+      "id": "director",
+      "label": "Director's choice"
+     },
+     {
+      "id": "flat",
+      "label": "Even odds"
+     }
+    ]
+   },
+   {
+    "group": "Condition",
+    "hint": "How worn the sleeve is.",
+    "id": "condition",
+    "kind": "preset",
+    "label": "Condition",
+    "replaces": [
+     "profile",
+     "wear"
+    ],
+    "values": [
+     {
+      "hint": "Sealed in plastic and mint, or out of the plastic but near-perfect.",
+      "id": "pristine",
+      "label": "Pristine"
+     },
+     {
+      "hint": "Shelf-worn: edge rim, light creases, a little fade.",
+      "id": "average",
+      "label": "Average"
+     },
+     {
+      "hint": "Beat up: torn edges, stains, heavy creasing, sun-bleached.",
+      "id": "poor",
+      "label": "Poor"
+     }
+    ]
+   },
+   {
+    "group": "Condition",
+    "hint": "Fine control inside the condition.",
+    "id": "wear_amount",
+    "kind": "range",
+    "label": "Wear amount",
+    "range": [
+     0.3,
+     2.5
+    ],
+    "replaces": [
+     "wear"
+    ],
+    "value_labels": null,
+    "values_from": [
+     0.3,
+     2.5
+    ]
+   },
+   {
+    "group": "Stickers",
+    "hint": "How much is stuck and printed on the sleeve.",
+    "id": "crowding",
+    "kind": "preset",
+    "label": "Crowding",
+    "replaces": [
+     "busy",
+     "labels_max"
+    ],
+    "values": [
+     {
+      "hint": "One label or glyph at most, nothing else.",
+      "id": "clean",
+      "label": "Clean"
+     },
+     {
+      "hint": "A sticker or two plus the spine marks.",
+      "id": "balanced",
+      "label": "Balanced"
+     },
+     {
+      "hint": "Bursts, price stickers, banners, seals: a rental-shop shelf.",
+      "id": "loaded",
+      "label": "Loaded"
+     }
+    ]
+   },
+   {
+    "group": "Stickers",
+    "hint": "The most stickers a cover may carry.",
+    "id": "sticker_count",
+    "kind": "range",
+    "label": "Sticker count",
+    "range": [
+     0,
+     5
+    ],
+    "replaces": [],
+    "value_labels": null,
+    "values_from": [
+     0,
+     5
+    ]
+   },
+   {
+    "group": "Stickers",
+    "hint": "Which stickers may be used.",
+    "id": "stickers",
+    "kind": "multi",
+    "label": "Stickers",
+    "replaces": [],
+    "value_labels": null,
+    "values_from": [
+     "rental",
+     "burst",
+     "new",
+     "rating",
+     "emblem",
+     "score",
+     "tape"
+    ]
+   },
+   {
+    "group": "Title",
+    "hint": "Print the game's own logo, or set the name in type.",
+    "id": "title",
+    "kind": "choice",
+    "label": "Title",
+    "replaces": [
+     "logo_title"
+    ],
+    "values": [
+     {
+      "id": "logo",
+      "label": "Game logo"
+     },
+     {
+      "id": "text",
+      "label": "Plain text"
+     }
+    ]
+   },
+   {
+    "group": "Title",
+    "hint": "How the logo is coloured.",
+    "id": "logo_colour",
+    "kind": "choice",
+    "label": "Logo colour",
+    "replaces": [
+     "logo_mode"
+    ],
+    "values": [
+     {
+      "id": "original",
+      "label": "Original"
+     },
+     {
+      "id": "one",
+      "label": "One colour"
+     },
+     {
+      "id": "accent",
+      "label": "Accent"
+     },
+     {
+      "id": "two",
+      "label": "Two colours"
+     }
+    ]
+   },
+   {
+    "group": "Title",
+    "hint": "Tagline, studio line or a plate set with the logo.",
+    "id": "print_around_logo",
+    "kind": "choice",
+    "label": "Print around the logo",
+    "replaces": [
+     "lockup"
+    ],
+    "values": [
+     {
+      "id": "plain",
+      "label": "Plain"
+     },
+     {
+      "id": "tagline",
+      "label": "Tagline"
+     },
+     {
+      "id": "studio",
+      "label": "Studio"
+     },
+     {
+      "id": "plate",
+      "label": "Plate"
+     }
+    ]
+   },
+   {
+    "group": "Artwork",
+    "hint": "The capsule (default) or the wide hero picture.",
+    "id": "artwork_source",
+    "kind": "choice",
+    "label": "Artwork source",
+    "replaces": [
+     "art_source"
+    ],
+    "values": [
+     {
+      "id": "capsule",
+      "label": "Capsule"
+     },
+     {
+      "id": "hero",
+      "label": "Hero picture"
+     }
+    ]
+   },
+   {
+    "group": "Artwork",
+    "hint": "How the picture is printed.",
+    "id": "artwork_look",
+    "kind": "choice",
+    "label": "Artwork look",
+    "replaces": [
+     "art_fx"
+    ],
+    "values": [
+     {
+      "id": "plain",
+      "label": "Plain"
+     },
+     {
+      "id": "gradmap",
+      "label": "Colour map"
+     },
+     {
+      "id": "posterize",
+      "label": "Poster"
+     },
+     {
+      "id": "riso",
+      "label": "Riso print"
+     },
+     {
+      "id": "pop",
+      "label": "Pop art"
+     },
+     {
+      "id": "stencil",
+      "label": "Stencil"
+     },
+     {
+      "id": "engrave",
+      "label": "Engraving"
+     },
+     {
+      "id": "comic",
+      "label": "Comic"
+     }
+    ]
+   },
+   {
+    "group": "Artwork",
+    "hint": "The tone of the photograph.",
+    "id": "colour_grade",
+    "kind": "choice",
+    "label": "Colour grade",
+    "replaces": [
+     "grade"
+    ],
+    "values": [
+     {
+      "id": "natural",
+      "label": "Natural"
+     },
+     {
+      "id": "film",
+      "label": "Film"
+     },
+     {
+      "id": "dusk",
+      "label": "Dusk"
+     },
+     {
+      "id": "matte",
+      "label": "Matte"
+     },
+     {
+      "id": "vivid",
+      "label": "Vivid"
+     }
+    ]
+   },
+   {
+    "group": "Artwork",
+    "hint": "Best gives the cleanest cut-out and takes about 10 seconds longer per cover (optional download).",
+    "id": "cutout_quality",
+    "kind": "choice",
+    "label": "Character cut-out",
+    "only": [
+     "cutposter",
+     "atari",
+     "layered",
+     "noirpanel"
+    ],
+    "replaces": [],
+    "values": [
+     {
+      "id": "standard",
+      "label": "Standard"
+     },
+     {
+      "id": "best",
+      "label": "Best (slow)"
+     }
+    ]
+   },
+   {
+    "group": "Layout",
+    "hint": "Inset in a frame, or filling the sleeve.",
+    "id": "picture_size",
+    "kind": "choice",
+    "label": "Picture size",
+    "replaces": [
+     "band",
+     "layout",
+     "round_window",
+     "wrap_mode"
+    ],
+    "values": [
+     {
+      "id": "inset",
+      "label": "Inset"
+     },
+     {
+      "id": "full",
+      "label": "Full-bleed"
+     },
+     {
+      "id": "round",
+      "label": "Round window"
+     }
+    ]
+   },
+   {
+    "group": "Layout",
+    "hint": "The strip the title sits on.",
+    "id": "picture_strip",
+    "kind": "field",
+    "label": "Title strip",
+    "replaces": [
+     "strip"
+    ],
+    "value_labels": {
+     "dark": "Dark",
+     "none": "None",
+     "paper": "Paper",
+     "tint": "Tinted"
+    },
+    "values_from": [
+     "none",
+     "dark",
+     "tint",
+     "paper"
+    ]
+   },
+   {
+    "group": "Layout",
+    "hint": "The variant of this cover type.",
+    "id": "design",
+    "kind": "field",
+    "label": "Design",
+    "replaces": [
+     "motif"
+    ],
+    "value_labels": {
+     "fan": "Fan",
+     "numeral": "Big number",
+     "ring": "Ring"
+    },
+    "values_from": [
+     "numeral",
+     "fan",
+     "ring"
+    ]
+   },
+   {
+    "group": "Artwork",
+    "hint": "How heavy the photocopy screen on a Grindhouse cover is.",
+    "id": "grind_strength",
+    "kind": "field",
+    "label": "Screen strength",
+    "replaces": [
+     "grind_fx"
+    ],
+    "value_labels": {
+     "faint": "Faint",
+     "heavy": "Heavy",
+     "light": "Light",
+     "standard": "Standard"
+    },
+    "values_from": [
+     "faint",
+     "light",
+     "standard",
+     "heavy"
+    ]
+   },
+   {
+    "group": "Layout",
+    "hint": "How coarse the pixels are.",
+    "id": "pixel_size",
+    "kind": "field",
+    "label": "Pixel size",
+    "replaces": [
+     "pixel_size"
+    ],
+    "value_labels": {
+     "fine": "Fine",
+     "huge": "Huge",
+     "large": "Large",
+     "medium": "Medium",
+     "small": "Small"
+    },
+    "values_from": [
+     "fine",
+     "small",
+     "medium",
+     "large",
+     "huge"
+    ]
+   },
+   {
+    "group": "Layout",
+    "hint": "The picture's own colours or a classic machine palette.",
+    "id": "pixel_palette",
+    "kind": "field",
+    "label": "Pixel colours",
+    "replaces": [
+     "pixel_palette"
+    ],
+    "value_labels": {
+     "art": "Picture's own colours",
+     "c64": "Home computer",
+     "gameboy": "Green handheld",
+     "pico8": "16-colour console"
+    },
+    "values_from": [
+     "art",
+     "pico8",
+     "c64",
+     "gameboy"
+    ]
+   },
+   {
+    "group": "Layout",
+    "hint": "The colour of the sleeve edge.",
+    "id": "border",
+    "kind": "choice",
+    "label": "Border",
+    "replaces": [
+     "frame"
+    ],
+    "values": [
+     {
+      "id": "black",
+      "label": "Black"
+     },
+     {
+      "id": "cream",
+      "label": "Cream"
+     }
+    ]
+   },
+   {
+    "group": "Layout",
+    "hint": "The frame around the picture.",
+    "id": "picture_frame",
+    "kind": "field",
+    "label": "Picture frame",
+    "replaces": [
+     "frame_style"
+    ],
+    "value_labels": {
+     "double": "Double line",
+     "gold": "Gold line",
+     "none": "No frame",
+     "ornate": "Ornate",
+     "rounded": "Rounded"
+    },
+    "values_from": [
+     "gold",
+     "double",
+     "rounded",
+     "ornate",
+     "none"
+    ]
+   },
+   {
+    "group": "Layout",
+    "hint": "A cut-out that shows the tape.",
+    "id": "tape_notch",
+    "kind": "choice",
+    "label": "Tape notch",
+    "replaces": [
+     "cutout"
+    ],
+    "values": [
+     {
+      "id": "none",
+      "label": "Off"
+     },
+     {
+      "id": "face",
+      "label": "On the front"
+     },
+     {
+      "id": "spine",
+      "label": "On the spine"
+     }
+    ]
+   },
+   {
+    "group": "Layout",
+    "hint": "Mirror the layout.",
+    "id": "flip",
+    "kind": "bool",
+    "label": "Flip layout",
+    "replaces": [
+     "mirror"
+    ],
+    "value_labels": null,
+    "values_from": [
+     true,
+     false
+    ]
+   },
+   {
+    "group": "Spine",
+    "hint": "How the spine is printed.",
+    "id": "spine",
+    "kind": "choice",
+    "label": "Spine",
+    "replaces": [
+     "spine",
+     "spine_match",
+     "spine_style"
+    ],
+    "values": [
+     {
+      "id": "follow",
+      "label": "Follow the front"
+     },
+     {
+      "id": "contrast",
+      "label": "Contrast with the front"
+     },
+     {
+      "id": "dark",
+      "label": "Dark"
+     },
+     {
+      "id": "artwork",
+      "label": "Artwork colour"
+     },
+     {
+      "id": "frosted",
+      "label": "Frosted"
+     },
+     {
+      "id": "classic",
+      "label": "Classic"
+     },
+     {
+      "id": "mono",
+      "label": "One colour"
+     },
+     {
+      "id": "tint",
+      "label": "Tinted"
+     },
+     {
+      "id": "bone",
+      "label": "Bone"
+     },
+     {
+      "id": "stripe",
+      "label": "Striped"
+     }
+    ]
+   },
+   {
+    "group": "Spine",
+    "hint": "The shade of an artwork-coloured spine.",
+    "id": "spine_hue",
+    "kind": "field",
+    "label": "Spine hue",
+    "replaces": [
+     "spine_hue"
+    ],
+    "value_labels": {
+     "deep": "Deep",
+     "sky": "Sky",
+     "soft": "Soft"
+    },
+    "values_from": [
+     "deep",
+     "soft",
+     "sky"
+    ]
+   },
+   {
+    "group": "Spine",
+    "hint": "A small picture on the spine.",
+    "id": "spine_picture",
+    "kind": "bool",
+    "label": "Spine picture",
+    "replaces": [
+     "spine_thumb"
+    ],
+    "value_labels": null,
+    "values_from": [
+     true,
+     false
+    ]
+   },
+   {
+    "group": "Spine",
+    "hint": "What the emblem on the spine is made from.",
+    "id": "spine_emblem",
+    "kind": "choice",
+    "label": "Spine emblem",
+    "replaces": [
+     "emblem_src"
+    ],
+    "values": [
+     {
+      "id": "auto",
+      "label": "Automatic"
+     },
+     {
+      "id": "icon",
+      "label": "Game icon"
+     },
+     {
+      "id": "character",
+      "label": "Character"
+     },
+     {
+      "id": "letter",
+      "label": "Letter"
+     }
+    ]
+   },
+   {
+    "group": "Colours",
+    "hint": "The ground colour.",
+    "id": "background",
+    "kind": "field",
+    "label": "Background",
+    "replaces": [
+     "ground"
+    ],
+    "value_labels": {
+     "black": "Black",
+     "charcoal": "Charcoal",
+     "cream": "Cream",
+     "paper": "Paper"
+    },
+    "values_from": "grounds"
+   },
+   {
+    "group": "Colours",
+    "hint": "The stripe set.",
+    "id": "stripes",
+    "kind": "field",
+    "label": "Stripes",
+    "replaces": [
+     "stripes"
+    ],
+    "value_labels": {
+     "art": "Artwork colours",
+     "cool": "Cool",
+     "muted": "Muted",
+     "rainbow": "Rainbow",
+     "sunset": "Sunset"
+    },
+    "values_from": "stripes"
+   },
+   {
+    "group": "Colours",
+    "hint": "The accent colour.",
+    "id": "accent",
+    "kind": "color",
+    "label": "Accent",
+    "replaces": [
+     "accent"
+    ]
+   },
+   {
+    "group": "Data",
+    "hint": "Which store data may be printed.",
+    "id": "data",
+    "kind": "multi",
+    "label": "Data to print",
+    "replaces": []
+   }
+  ],
+  "cutout_best_installed": true
+ },
+ "emblem_srcs": [
+  "auto",
+  "icon",
+  "subject",
+  "monogram"
+ ],
+ "emblems": [
+  "ring",
+  "shield",
+  "hex",
+  "star",
+  "globe"
+ ],
+ "families": [
+  "grindhouse",
+  "poster",
+  "budget",
+  "retro",
+  "euro",
+  "kids",
+  "horror",
+  "obi",
+  "wrap",
+  "ribbon",
+  "bars",
+  "grid80",
+  "sunset",
+  "layered",
+  "cutposter",
+  "atari",
+  "frostlabel",
+  "noirpanel",
+  "dotmatrix",
+  "pixelart",
+  "collector",
+  "rental",
+  "colorspine",
+  "noir",
+  "sleeve",
+  "paperprint",
+  "overprint",
+  "tsrposter",
+  "memphis",
+  "brandblock",
+  "arcs",
+  "gigposter",
+  "paperback",
+  "typecard"
+ ],
+ "family_weights": {
+  "arcs": 0.5,
+  "atari": 1.0,
+  "bars": 1.0,
+  "brandblock": 1.0,
+  "budget": 1.0,
+  "collector": 1.0,
+  "colorspine": 1.0,
+  "cutposter": 1.0,
+  "dotmatrix": 1.0,
+  "euro": 1.0,
+  "frostlabel": 1.0,
+  "gigposter": 1.0,
+  "grid80": 1.0,
+  "grindhouse": 1.0,
+  "horror": 1.0,
+  "kids": 0.5,
+  "layered": 1.0,
+  "memphis": 1.0,
+  "noir": 1.0,
+  "noirpanel": 1.0,
+  "obi": 1.0,
+  "overprint": 1.0,
+  "paperback": 1.0,
+  "paperprint": 1.0,
+  "pixelart": 1.0,
+  "poster": 1.0,
+  "rental": 0.5,
+  "retro": 1.0,
+  "ribbon": 1.0,
+  "sleeve": 1.0,
+  "sunset": 1.0,
+  "tsrposter": 1.0,
+  "typecard": 1.0,
+  "wrap": 1.0
+ },
+ "focus": {
+  "faces": true,
+  "title_boxes": "job.scan.title"
+ },
+ "frames": [
+  "black",
+  "cream"
+ ],
+ "grades": [
+  "natural",
+  "film",
+  "dusk",
+  "matte",
+  "vivid"
+ ],
+ "grounds": [
+  "cream",
+  "black",
+  "charcoal",
+  "paper"
+ ],
+ "labels": [
+  "rental",
+  "burst",
+  "new",
+  "rating",
+  "emblem",
+  "score",
+  "tape"
+ ],
+ "layouts": [
+  "frame",
+  "full"
+ ],
+ "lockups": [
+  "plain",
+  "tagline",
+  "studio",
+  "plate"
+ ],
+ "logo_modes": [
+  "auto",
+  "orig",
+  "mono",
+  "accent",
+  "duo"
+ ],
+ "motifs": [
+  "numeral",
+  "fan",
+  "ring"
+ ],
+ "presets": {
+  "busy": [
+   {
+    "desc": "One label or glyph at most, nothing else.",
+    "extras_mult": 0.4,
+    "id": "clean",
+    "label": "Clean",
+    "labels_max": 1,
+    "range": [
+     0.0,
+     0.2
+    ]
+   },
+   {
+    "desc": "A sticker or two plus the spine marks.",
+    "extras_mult": 1.0,
+    "id": "balanced",
+    "label": "Balanced",
+    "labels_max": 2,
+    "range": [
+     0.35,
+     0.55
+    ]
+   },
+   {
+    "desc": "Bursts, price stickers, banners, seals: a rental-shop shelf.",
+    "extras_mult": 2.2,
+    "id": "loaded",
+    "label": "Loaded",
+    "labels_max": 5,
+    "range": [
+     0.85,
+     1.0
+    ]
+   },
+   {
+    "desc": "Any amount of stickers.",
+    "id": "all",
+    "label": "All"
+   }
+  ],
+  "families": [
+   {
+    "group": "pulp-and-dark",
+    "id": "grindhouse",
+    "label": "Grindhouse"
+   },
+   {
+    "group": "retail-classic",
+    "id": "poster",
+    "label": "Poster"
+   },
+   {
+    "group": "pulp-and-dark",
+    "id": "budget",
+    "label": "Budget"
+   },
+   {
+    "group": "screen-and-tech",
+    "id": "retro",
+    "label": "Retro"
+   },
+   {
+    "group": "paper-and-print",
+    "id": "euro",
+    "label": "Euro"
+   },
+   {
+    "group": "graphic-80s",
+    "id": "kids",
+    "label": "Kids"
+   },
+   {
+    "group": "pulp-and-dark",
+    "id": "horror",
+    "label": "Horror"
+   },
+   {
+    "group": "paper-and-print",
+    "id": "obi",
+    "label": "Obi"
+   },
+   {
+    "group": "retail-classic",
+    "id": "wrap",
+    "label": "Wrap"
+   },
+   {
+    "group": "graphic-80s",
+    "id": "ribbon",
+    "label": "Ribbon"
+   },
+   {
+    "group": "graphic-80s",
+    "id": "bars",
+    "label": "Bars"
+   },
+   {
+    "group": "screen-and-tech",
+    "id": "grid80",
+    "label": "Grid 80"
+   },
+   {
+    "group": "graphic-80s",
+    "id": "sunset",
+    "label": "Sunset"
+   },
+   {
+    "group": "art-forward",
+    "id": "layered",
+    "label": "Layered"
+   },
+   {
+    "group": "art-forward",
+    "id": "cutposter",
+    "label": "Cut-out Poster"
+   },
+   {
+    "group": "screen-and-tech",
+    "id": "atari",
+    "label": "Atari"
+   },
+   {
+    "group": "art-forward",
+    "id": "frostlabel",
+    "label": "Frost Label"
+   },
+   {
+    "group": "pulp-and-dark",
+    "id": "noirpanel",
+    "label": "Noir Panel"
+   },
+   {
+    "group": "screen-and-tech",
+    "id": "dotmatrix",
+    "label": "Dot Matrix"
+   },
+   {
+    "group": "screen-and-tech",
+    "id": "pixelart",
+    "label": "Pixel Art"
+   },
+   {
+    "group": "retail-classic",
+    "id": "collector",
+    "label": "Collector"
+   },
+   {
+    "group": "retail-classic",
+    "id": "rental",
+    "label": "Rental"
+   },
+   {
+    "group": "retail-classic",
+    "id": "colorspine",
+    "label": "Colour Spine"
+   },
+   {
+    "group": "pulp-and-dark",
+    "id": "noir",
+    "label": "Noir"
+   },
+   {
+    "group": "paper-and-print",
+    "id": "sleeve",
+    "label": "Sleeve"
+   },
+   {
+    "group": "art-forward",
+    "id": "paperprint",
+    "label": "Paper Print"
+   },
+   {
+    "group": "retail-classic",
+    "id": "overprint",
+    "label": "Overprint"
+   },
+   {
+    "group": "retail-classic",
+    "id": "tsrposter",
+    "label": "TSR Poster"
+   },
+   {
+    "group": "graphic-80s",
+    "id": "memphis",
+    "label": "Memphis"
+   },
+   {
+    "group": "graphic-80s",
+    "id": "brandblock",
+    "label": "Brand Block"
+   },
+   {
+    "group": "graphic-80s",
+    "id": "arcs",
+    "label": "Arcs"
+   },
+   {
+    "group": "paper-and-print",
+    "id": "gigposter",
+    "label": "Gig Poster"
+   },
+   {
+    "group": "paper-and-print",
+    "id": "paperback",
+    "label": "Paperback"
+   },
+   {
+    "group": "paper-and-print",
+    "id": "typecard",
+    "label": "Type Card"
+   }
+  ],
+  "groups": [
+   {
+    "desc": "What a shop shelf actually held: studio art, spine and chips.",
+    "families": [
+     "collector",
+     "rental",
+     "poster",
+     "wrap",
+     "colorspine",
+     "overprint",
+     "tsrposter"
+    ],
+    "id": "retail-classic",
+    "label": "Retail Classic"
+   },
+   {
+    "desc": "The picture is the cover: cut-outs, depth, minimal chrome.",
+    "families": [
+     "cutposter",
+     "layered",
+     "paperprint",
+     "frostlabel"
+    ],
+    "id": "art-forward",
+    "label": "Art-Forward"
+   },
+   {
+    "desc": "Flat colour, stripes and geometry: the generic VHS template look.",
+    "families": [
+     "arcs",
+     "bars",
+     "sunset",
+     "ribbon",
+     "memphis",
+     "kids",
+     "brandblock"
+    ],
+    "id": "graphic-80s",
+    "label": "Graphic 80s"
+   },
+   {
+    "desc": "Typographic, editorial, printed-matter.",
+    "families": [
+     "paperback",
+     "typecard",
+     "gigposter",
+     "euro",
+     "obi",
+     "sleeve"
+    ],
+    "id": "paper-and-print",
+    "label": "Paper & Print"
+   },
+   {
+    "desc": "Grit, ink, horror and exploitation.",
+    "families": [
+     "grindhouse",
+     "horror",
+     "noir",
+     "noirpanel",
+     "budget"
+    ],
+    "id": "pulp-and-dark",
+    "label": "Pulp & Dark"
+   },
+   {
+    "desc": "Synthwave, LED dots, pixel art, arcade and Atari-logo looks.",
+    "families": [
+     "dotmatrix",
+     "pixelart",
+     "retro",
+     "grid80",
+     "atari"
+    ],
+    "id": "screen-and-tech",
+    "label": "Screen & Tech"
+   }
+  ],
+  "style_all": {
+   "desc": "Any family.",
+   "id": "all",
+   "label": "All"
+  },
+  "wear": [
+   {
+    "desc": "Sealed in plastic and mint, or out of the plastic but near-perfect.",
+    "id": "pristine",
+    "label": "Pristine"
+   },
+   {
+    "desc": "Shelf-worn: edge rim, light creases, a little fade.",
+    "id": "average",
+    "label": "Average"
+   },
+   {
+    "desc": "Beat up: torn edges, stains, heavy creasing, sun-bleached.",
+    "id": "poor",
+    "label": "Poor"
+   },
+   {
+    "desc": "Any condition.",
+    "id": "all",
+    "label": "All"
+   }
+  ]
+ },
+ "profiles": [
+  "mint",
+  "nearmint",
+  "rental",
+  "sunned",
+  "basement",
+  "sealed"
+ ],
+ "schema": [
+  {
+   "families": "*",
+   "field": "family",
+   "group": "Layout",
+   "hint": "",
+   "kind": "multi",
+   "label": "Cover types",
+   "tier": "main",
+   "values": "families"
+  },
+  {
+   "families": "*",
+   "field": "cutout",
+   "group": "Layout",
+   "hint": "A notch to grab the tape: on the front edge or on the spine, never both.",
+   "kind": "choice",
+   "label": "Tape cutout",
+   "tier": "main",
+   "value_labels": {
+    "face": "Front edge",
+    "none": "None",
+    "spine": "Spine edge"
+   },
+   "values": [
+    "none",
+    "face",
+    "spine"
+   ]
+  },
+  {
+   "families": "bars grid80 ribbon sunset",
+   "field": "mirror",
+   "group": "Layout",
+   "hint": "",
+   "kind": "bool",
+   "label": "Mirror layout",
+   "tier": "main",
+   "values": [
+    true,
+    false
+   ]
+  },
+  {
+   "families": "grid80 ribbon sunset",
+   "field": "layout",
+   "group": "Layout",
+   "hint": "Picture framed by the design, or full bleed.",
+   "kind": "choice",
+   "label": "Artwork presence",
+   "tier": "main",
+   "value_labels": {
+    "frame": "Framed",
+    "full": "Full bleed"
+   },
+   "values": [
+    "frame",
+    "full"
+   ]
+  },
+  {
+   "families": "poster",
+   "field": "band",
+   "group": "Layout",
+   "hint": "Inset above a tape band, or stretched to the full height.",
+   "kind": "choice",
+   "label": "Poster artwork",
+   "tier": "main",
+   "value_labels": {
+    "bleed": "Full height",
+    "tape": "Inset"
+   },
+   "values": [
+    "tape",
+    "bleed"
+   ]
+  },
+  {
+   "families": "rental",
+   "field": "round_window",
+   "group": "Layout",
+   "hint": "",
+   "kind": "bool",
+   "label": "Rounded picture window",
+   "tier": "main",
+   "values": [
+    true,
+    false
+   ]
+  },
+  {
+   "families": "sleeve",
+   "field": "motif",
+   "group": "Layout",
+   "hint": "",
+   "kind": "choice",
+   "label": "Sleeve motif",
+   "tier": "main",
+   "value_labels": {
+    "fan": "Fan",
+    "numeral": "Big number",
+    "ring": "Ring"
+   },
+   "values": [
+    "numeral",
+    "fan",
+    "ring"
+   ]
+  },
+  {
+   "families": "grindhouse",
+   "field": "grind_fx",
+   "group": "Artwork",
+   "hint": "How heavy the photocopy screen over the picture is. Standard is the usual look; Faint and Light let more of the picture through; Heavy is coarser and harder.",
+   "kind": "choice",
+   "label": "Screen strength",
+   "tier": "main",
+   "value_labels": {
+    "faint": "Faint",
+    "heavy": "Heavy",
+    "light": "Light",
+    "standard": "Standard"
+   },
+   "values": [
+    "faint",
+    "light",
+    "standard",
+    "heavy"
+   ]
+  },
+  {
+   "families": "pixelart",
+   "field": "pixel_size",
+   "group": "Layout",
+   "hint": "How coarse the pixels of the Pixel Art cover are. Fine and Huge are never drawn at random.",
+   "kind": "choice",
+   "label": "Pixel size",
+   "tier": "main",
+   "value_labels": {
+    "fine": "Fine",
+    "huge": "Huge",
+    "large": "Large",
+    "medium": "Medium",
+    "small": "Small"
+   },
+   "values": [
+    "fine",
+    "small",
+    "medium",
+    "large",
+    "huge"
+   ]
+  },
+  {
+   "families": "pixelart",
+   "field": "pixel_palette",
+   "group": "Layout",
+   "hint": "The colours the picture is reduced to: its own, or a fixed palette of an old machine.",
+   "kind": "choice",
+   "label": "Pixel palette",
+   "tier": "main",
+   "value_labels": {
+    "art": "Picture's own colours",
+    "c64": "Home computer",
+    "gameboy": "Green handheld",
+    "pico8": "16-colour console"
+   },
+   "values": [
+    "art",
+    "pico8",
+    "c64",
+    "gameboy"
+   ]
+  },
+  {
+   "families": "atari cutposter dotmatrix frostlabel layered noirpanel poster",
+   "field": "frame",
+   "group": "Layout",
+   "hint": "The sleeve border / paper edge.",
+   "kind": "choice",
+   "label": "Border colour",
+   "tier": "main",
+   "value_labels": {
+    "black": "Black",
+    "cream": "Cream"
+   },
+   "values": [
+    "black",
+    "cream"
+   ]
+  },
+  {
+   "families": "collector",
+   "field": "frame_style",
+   "group": "Layout",
+   "hint": "The frame drawn round the key art on the front.",
+   "kind": "choice",
+   "label": "Picture frame",
+   "tier": "main",
+   "value_labels": {
+    "double": "Double line",
+    "gold": "Gold line",
+    "none": "No frame",
+    "ornate": "Ornate",
+    "rounded": "Rounded"
+   },
+   "values": [
+    "gold",
+    "double",
+    "rounded",
+    "ornate",
+    "none"
+   ]
+  },
+  {
+   "families": "wrap",
+   "field": "wrap_mode",
+   "group": "Layout",
+   "hint": "Overlay: the picture runs under frosted lettering. Extend: the picture is stretched across the spine.",
+   "kind": "choice",
+   "label": "Picture across the spine",
+   "tier": "main",
+   "value_labels": {
+    "extend": "Extend",
+    "overlay": "Overlay"
+   },
+   "values": [
+    "overlay",
+    "extend"
+   ]
+  },
+  {
+   "families": "overprint",
+   "field": "strip",
+   "group": "Layout",
+   "hint": "The strip behind the vertical title.",
+   "kind": "choice",
+   "label": "Title strip",
+   "tier": "main",
+   "value_labels": {
+    "dark": "Dark",
+    "none": "None",
+    "paper": "Paper",
+    "tint": "Tinted"
+   },
+   "values": [
+    "none",
+    "dark",
+    "tint",
+    "paper"
+   ]
+  },
+  {
+   "families": "collector",
+   "field": "spine_style",
+   "group": "Spine",
+   "hint": "",
+   "kind": "choice",
+   "label": "Spine colour",
+   "tier": "main",
+   "value_labels": {
+    "art": "Matches artwork",
+    "black": "Dark",
+    "glass": "Frosted"
+   },
+   "values": [
+    "black",
+    "art",
+    "glass"
+   ]
+  },
+  {
+   "families": "collector colorspine",
+   "field": "spine_hue",
+   "group": "Spine",
+   "hint": "Colours the spine from the picture: a deep vivid tone, a soft pastel, or the colour of the top of the picture. On Collector, choosing one switches the spine to the artwork colour.",
+   "kind": "choice",
+   "label": "Spine colour from the artwork",
+   "tier": "main",
+   "value_labels": {
+    "deep": "Deep",
+    "sky": "Sky",
+    "soft": "Soft"
+   },
+   "values": [
+    "deep",
+    "soft",
+    "sky"
+   ]
+  },
+  {
+   "families": "collector",
+   "field": "spine_thumb",
+   "group": "Spine",
+   "hint": "",
+   "kind": "bool",
+   "label": "Thumbnail on spine",
+   "tier": "main",
+   "values": [
+    true,
+    false
+   ]
+  },
+  {
+   "families": "collector noir overprint paperprint tsrposter",
+   "field": "emblem_src",
+   "group": "Spine",
+   "hint": "The round mark at the top of the spine. Best available = the game icon, or a crop of the picture when the icon is a flat colour.",
+   "kind": "choice",
+   "label": "Spine emblem",
+   "tier": "main",
+   "value_labels": {
+    "auto": "Best available",
+    "icon": "Game icon",
+    "monogram": "Letter",
+    "subject": "Picture crop"
+   },
+   "value_needs": {
+    "icon": "icon"
+   },
+   "values": [
+    "auto",
+    "icon",
+    "subject",
+    "monogram"
+   ]
+  },
+  {
+   "families": "poster",
+   "field": "spine",
+   "group": "Spine",
+   "hint": "",
+   "kind": "choice",
+   "label": "Spine design",
+   "tier": "main",
+   "value_labels": {
+    "bone": "Bone",
+    "classic": "Classic",
+    "mono": "Mono",
+    "stripe": "Stripe",
+    "tint": "Tinted"
+   },
+   "values": [
+    "classic",
+    "mono",
+    "tint",
+    "bone",
+    "stripe"
+   ]
+  },
+  {
+   "families": "*",
+   "field": "spine_match",
+   "group": "Spine",
+   "hint": "Auto: the spine follows the face on 13 families always (Arcs, Bars, Grid 80, Retro, Ribbon, Sleeve, Sunset, TSR Poster, Type Card, Memphis, Kids, Brand Block, Gig Poster), on about 80 % of covers for the others, and never on the 7 with a fixed spine design (Wrap, Overprint, Colour Spine, Atari, Frost Label, Noir Panel, Dot Matrix). Pinning a value applies to every family.",
+   "kind": "choice",
+   "label": "Spine colours",
+   "tier": "main",
+   "value_labels": {
+    "contrast": "Stand apart",
+    "match": "Follow the face"
+   },
+   "values": [
+    "match",
+    "contrast"
+   ]
+  },
+  {
+   "families": "arcs atari bars brandblock cutposter pixelart frostlabel grid80 layered memphis overprint poster ribbon sleeve sunset budget collector colorspine noir paperprint rental",
+   "field": "logo_title",
+   "group": "Title",
+   "hint": "The game's own logo, or its name set in a period typeface.",
+   "kind": "bool",
+   "label": "Title",
+   "needs_assets": [
+    "logo"
+   ],
+   "tier": "main",
+   "value_labels": {
+    "false": "Plain text",
+    "true": "Game logo"
+   },
+   "values": [
+    true,
+    false
+   ]
+  },
+  {
+   "families": "atari collector colorspine cutposter layered noirpanel rental",
+   "field": "logo_mode",
+   "group": "Title",
+   "hint": "",
+   "kind": "choice",
+   "label": "Logo colours",
+   "needs_assets": [
+    "logo"
+   ],
+   "tier": "main",
+   "value_labels": {
+    "accent": "Accent",
+    "auto": "Auto",
+    "duo": "Two colours",
+    "mono": "One colour",
+    "orig": "Original"
+   },
+   "values": [
+    "auto",
+    "orig",
+    "mono",
+    "accent",
+    "duo"
+   ]
+  },
+  {
+   "families": "collector",
+   "field": "lockup",
+   "group": "Title",
+   "hint": "",
+   "kind": "choice",
+   "label": "Print around the logo",
+   "needs_assets": [
+    "logo"
+   ],
+   "tier": "main",
+   "value_labels": {
+    "plain": "Logo only",
+    "plate": "On a plate",
+    "studio": "With studio",
+    "tagline": "With tagline"
+   },
+   "value_needs": {
+    "studio": "developer name",
+    "tagline": "tagline text in the store data"
+   },
+   "values": [
+    "plain",
+    "tagline",
+    "studio",
+    "plate"
+   ]
+  },
+  {
+   "families": "collector",
+   "field": "grade",
+   "group": "Artwork",
+   "hint": "",
+   "kind": "choice",
+   "label": "Artwork grade",
+   "tier": "main",
+   "value_labels": {
+    "dusk": "Dusk",
+    "film": "Film",
+    "matte": "Matte",
+    "natural": "Natural",
+    "vivid": "Vivid"
+   },
+   "values": [
+    "natural",
+    "film",
+    "dusk",
+    "matte",
+    "vivid"
+   ]
+  },
+  {
+   "families": "arcs atari bars budget collector colorspine cutposter dotmatrix euro frostlabel gigposter grid80 horror kids layered memphis noir noirpanel obi overprint paperback paperprint poster rental retro ribbon tsrposter typecard wrap",
+   "field": "art_fx",
+   "group": "Artwork",
+   "hint": "The picture is re-inked as a printing process. Auto picks one on about 14 % of picture covers; \"None\" forces the plain picture.",
+   "kind": "choice",
+   "label": "Printed-art look",
+   "tier": "main",
+   "value_labels": {
+    "comic": "Comic",
+    "engrave": "Engraving",
+    "gradmap": "Colour map",
+    "none": "Plain",
+    "pop": "Pop dots",
+    "posterize": "Screenprint",
+    "riso": "Two-ink halftone",
+    "stencil": "Stencil"
+   },
+   "values": [
+    "none",
+    "gradmap",
+    "posterize",
+    "riso",
+    "pop",
+    "stencil",
+    "engrave",
+    "comic"
+   ]
+  },
+  {
+   "default": "capsule",
+   "families": "arcs atari bars brandblock budget collector colorspine cutposter gigposter grid80 layered memphis noir noirpanel overprint paperprint rental ribbon sleeve sunset tsrposter typecard",
+   "field": "art_source",
+   "group": "Artwork",
+   "hint": "Covers are made from the capsule picture. Choose the hero to use the wide library picture instead (it has no title on it).",
+   "kind": "choice",
+   "label": "Artwork source",
+   "tier": "main",
+   "value_labels": {
+    "capsule": "Capsule (default)",
+    "hero": "Hero picture"
+   },
+   "value_needs": {
+    "hero": "hero"
+   },
+   "values": [
+    "capsule",
+    "hero"
+   ]
+  },
+  {
+   "families": "rental ribbon sleeve tsrposter",
+   "field": "ground",
+   "group": "Colour",
+   "hint": "",
+   "kind": "choice",
+   "label": "Background",
+   "tier": "main",
+   "value_labels": {
+    "black": "Black",
+    "charcoal": "Charcoal",
+    "cream": "Cream",
+    "paper": "Paper"
+   },
+   "values": "grounds"
+  },
+  {
+   "families": "arcs ribbon sleeve sunset",
+   "field": "stripes",
+   "group": "Colour",
+   "hint": "Rainbow, muted, sunset or cool sets, or the colours of the artwork itself (hue-matched to the picture).",
+   "kind": "choice",
+   "label": "Stripe colours",
+   "tier": "main",
+   "value_labels": {
+    "art": "Artwork colours",
+    "cool": "Cool",
+    "muted": "Muted",
+    "rainbow": "Rainbow",
+    "sunset": "Sunset"
+   },
+   "values": "stripes"
+  },
+  {
+   "families": "bars brandblock collector colorspine grid80 paperprint",
+   "field": "accent",
+   "group": "Colour",
+   "hint": "One RGB colour. (Brand Block pairs it with a dark ink.)",
+   "kind": "color",
+   "label": "Accent colour",
+   "tier": "main",
+   "values": null
+  },
+  {
+   "families": "*",
+   "field": "profile",
+   "group": "Wear",
+   "hint": "What kind of damage: mint, nearmint, rental, sunned, basement, sealed. Sealed / mint are in their plastic and carry NO damage; nearmint is unsleeved but near-perfect.",
+   "kind": "multi",
+   "label": "Wear style",
+   "tier": "main",
+   "values": "profiles"
+  },
+  {
+   "families": "*",
+   "field": "wear",
+   "group": "Wear",
+   "hint": "0.3 barely touched .. 2.5 wrecked. On a sealed or mint copy (still in its plastic) it is only the film sheen and the spine-fold depth, never damage.",
+   "kind": "range",
+   "label": "Wear amount",
+   "tier": "main",
+   "values": [
+    0.3,
+    2.5
+   ]
+  },
+  {
+   "families": "*",
+   "field": "tear",
+   "group": "Wear",
+   "hint": "",
+   "kind": "bool",
+   "label": "Allow torn edges",
+   "tier": "main",
+   "values": [
+    true,
+    false
+   ]
+  },
+  {
+   "families": "*",
+   "field": "wear_kinds",
+   "group": "Wear",
+   "hint": "Pin which kinds of damage this cover gets. Empty = the art director chooses by cover type and tone. Sleeved (mint / sealed) copies carry none whatever is chosen.",
+   "kind": "multi",
+   "label": "Damage kinds",
+   "tier": "advanced",
+   "values": [
+    "fray",
+    "edgewear",
+    "creases",
+    "scratches",
+    "residue",
+    "ring",
+    "tide",
+    "strip",
+    "sharpie",
+    "chips"
+   ]
+  },
+  {
+   "families": "*",
+   "field": "wear_bias",
+   "group": "Wear",
+   "hint": "On (default): the art director weights the damage kinds by cover type and tone. Off: a flat random mix.",
+   "kind": "bool",
+   "label": "Art director picks damage",
+   "tier": "advanced",
+   "values": [
+    true,
+    false
+   ]
+  },
+  {
+   "families": "*",
+   "field": "labels",
+   "group": "Print",
+   "hint": "",
+   "kind": "multi",
+   "label": "Stickers / marks",
+   "tier": "main",
+   "values": [
+    "rental",
+    "burst",
+    "new",
+    "rating",
+    "emblem",
+    "score",
+    "tape"
+   ]
+  },
+  {
+   "families": "*",
+   "field": "labels_max",
+   "group": "Print",
+   "hint": "Caps the base stickers; the extras (price tags, seals, banners ...) come from Busy-ness and are not counted here.",
+   "kind": "range",
+   "label": "Sticker count",
+   "tier": "main",
+   "values": [
+    0,
+    5
+   ]
+  },
+  {
+   "families": "*",
+   "field": "busy",
+   "group": "Print",
+   "hint": "How many extras, stickers and marks. A single number pins it; the Busy cards send a range.",
+   "kind": "range",
+   "label": "Busy-ness",
+   "tier": "main",
+   "values": [
+    0,
+    1
+   ]
+  },
+  {
+   "families": "*",
+   "field": "meta_use",
+   "group": "Data",
+   "hint": "UI: toggles; the plugin passes only the enabled fields in `meta`.",
+   "kind": "multi",
+   "label": "Use store data",
+   "tier": "main",
+   "values": [
+    "title",
+    "subtitle",
+    "developer",
+    "publisher",
+    "year",
+    "tags",
+    "rating",
+    "score",
+    "badge",
+    "tagline",
+    "runtime"
+   ]
+  },
+  {
+   "families": "bars",
+   "field": "invert",
+   "group": "Layout",
+   "hint": "",
+   "kind": "bool",
+   "label": "Inverted bars",
+   "tier": "advanced",
+   "values": [
+    true,
+    false
+   ]
+  },
+  {
+   "families": "wrap",
+   "field": "serif",
+   "group": "Layout",
+   "hint": "",
+   "kind": "bool",
+   "label": "Serif title",
+   "tier": "advanced",
+   "values": [
+    true,
+    false
+   ]
+  },
+  {
+   "families": "ribbon",
+   "field": "grid",
+   "group": "Layout",
+   "hint": "",
+   "kind": "bool",
+   "label": "Graph-paper grid",
+   "tier": "advanced",
+   "values": [
+    true,
+    false
+   ]
+  },
+  {
+   "families": "budget",
+   "field": "duo",
+   "group": "Title",
+   "hint": "",
+   "kind": "bool",
+   "label": "Two-colour wordmark",
+   "tier": "advanced",
+   "values": [
+    true,
+    false
+   ]
+  }
+ ],
+ "size": [
+  600,
+  900
+ ],
+ "spine_styles": [
+  "black",
+  "art",
+  "glass"
+ ],
+ "spines": [
+  "auto",
+  "classic",
+  "mono",
+  "tint",
+  "bone",
+  "stripe"
+ ],
+ "stripes": [
+  "rainbow",
+  "muted",
+  "sunset",
+  "cool",
+  "art"
+ ],
+ "version": "3.0.0",
+ "wrap_modes": [
+  "overlay",
+  "extend"
+ ]
+}

@@ -3,7 +3,7 @@ import os, sys, ast, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.argv = ['x']
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
 import vhs_sidecar as S, presets as PR, vhs_engine as v
-src = open(os.path.join(HERE, 'vhs_engine.py'), encoding='utf-8').read().split('\n'); tree = ast.parse('\n'.join(src))
+import engine; src = engine.source().split('\n'); tree = ast.parse('\n'.join(src))
 def fields(cls):
     for n in tree.body:
         if isinstance(n, ast.ClassDef) and n.name == cls:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Family / style weight audit (art_direct only, no rendering, in-memory what-if for the proposal; never edits vhs_engine.py).
+"""ARCHIVED 2026-11-24 (broken since the family odds moved; its proposal shipped; use dev/ad_odds.py and lab.py why). Family / style weight audit (art_direct only, no rendering, in-memory what-if for the proposal; never edits vhs_engine.py).
   python weights_audit.py                 24 corpus games x 300 seeds (seed = appid + k), baseline vs proposal, assets on/off
   python weights_audit.py --seeds 100     fewer seeds      --no-proposal   baseline only      --games 620 1091500   subset
 Paths: tag = choose_family returned a tag family (hard override) | budget = busy-edges+logo rule kept budget | draw = weighted FAMILY_WEIGHTS draw.
@@ -58,7 +58,7 @@ def install_caches():
             if key not in c[tag]: c[tag][key] = fn(art, *a, **k)
             return c[tag][key]
         return w
-    v.plan_fit = memo('pf', orig['plan_fit']); v.find_logo = memo('fl', orig['find_logo'])
+    v.tune('plan_fit', memo('pf', orig['plan_fit'])); v.tune('find_logo', memo('fl', orig['find_logo']))
     return orig
 
 def load_games(ids):
@@ -75,7 +75,7 @@ def collect(ad, games, n, assets, hook=None):
             st = ad(cap, meta, seed, assets)
             if hook: path = hook['path']
             elif cf not in ('poster', 'budget'): path = 'tag'
-            elif cf == 'budget': path = 'draw' if random.Random(seed * 7919 + 13).random() < .6 else 'budget'
+            elif cf == 'budget': path = 'draw' if __import__('engine.dice', fromlist=['stream']).stream('ad.family', seed).random() >= .15 else 'budget'      # the AD's own first family roll (art_direct keeps budget 15 %)
             else: path = 'draw'
             out.append(dict(app=i, seed=seed, fam=st.family, prof=st.profile, frame=st.frame, eff=v.eff_frame(st), labels=st.labels, spine=st.spine, path=path))
     return out
@@ -183,6 +183,6 @@ def main():
             table(rows, ['appid', 'title', 'base top', 'base%', 'prop top', 'prop%', 'E[d10] base', 'E[d10] prop'])
             P2 = runs['prop/assets']; print('\nproposal profile', ', '.join(f'{k} {100 * q:.1f}%' for k, q in share(P2, lambda x: x['prof']).items()), '| eff frame', ', '.join(f'{k} {100 * q:.1f}%' for k, q in share(P2, lambda x: x['eff']).items()),
                   '| base eff frame', ', '.join(f'{k} {100 * q:.1f}%' for k, q in share(R, lambda x: x['eff']).items()))
-    finally: v.plan_fit, v.find_logo = orig['plan_fit'], orig['find_logo']
+    finally: v.tune('plan_fit', orig['plan_fit']); v.tune('find_logo', orig['find_logo'])
 
 if __name__ == '__main__': main()

@@ -11,3 +11,9 @@
 __pycache__/
 *.pyc
 *.tmp
+
+# 2026-11-28: archives and generated review output stay on disk (the 7z is 2.4 GB)
+*.7z
+*.zip
+/Review/
+*.lnk

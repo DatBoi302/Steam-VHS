@@ -24,6 +24,7 @@ job   = {"id": "<free text echoed back>", "capsule": "C:/path/capsule.jpg",     
          "style" may be partial: missing keys are filled by the art director (`auto`) so a user can pin just the family and keep everything else varied.
 result = {"id","ok":true,"out","ms","style":{...the style actually used...},"used":{...see run_job...},"lint":[...what the layout lint found, [] = clean]}   or   {"id","ok":false,"error":"..."}
 v3 rules: the cover is made from the capsule; assets.hero is only used when style.art_source = "hero". A supplied logo is the title unless style.logo_title = false. A family named in style.family (or a one-entry pool.families) is always printed as itself.
+used.wear = {profile, wear, dmg, s, kinds[], forced, where{kind:{placement}}}: which wear profile / strength and which shared damage decals this cover got and where (empty kinds = sleeved or none drawn; see Docs/guides/WEAR-MAP.md).
 used.fallbacks = [{"what","asked","did","why"}]: every place the engine could not do what was asked (show these to the user; nothing is silent)."""
 import sys, os, json, time, traceback, multiprocessing
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -75,17 +76,18 @@ def style_json(st):
 def run_job(job):
     t0 = time.time(); jid = job.get('id')
     try:
-        job = CT.merge_job(job); v.CUTOUT_MODEL = job.get('cutout_model') or os.environ.get('VHS_CUTOUT', 'standard')            # v3 control model: job.controls (player controls) folded into pool / style
+        job = CT.merge_job(job); import vhs_models as _VM; _VM.FILL_OVERRIDE = job.get('fill_model') or None            # v3 optional models: job.fill_model = auto | lama | migan (title paint-out model; unset = auto)
+        v.tune('CUTOUT_MODEL', job.get('cutout_model') or os.environ.get('VHS_CUTOUT', 'standard'))           # v3 control model: job.controls (player controls) folded into pool / style
         meta = apply_meta_use(to_meta(job.get('meta')), job.get('meta_use')); seed = int(job.get('seed', meta.appid or 1)); cap = Image.open(job['capsule']).convert('RGB')
         if cap.size != (v.W, v.H): cap = cap.resize((v.W, v.H), Image.LANCZOS)
         ap_ = job.get('assets') or {}; hero = Image.open(ap_['hero']).convert('RGB') if ap_.get('hero') else None; logo = LG.load_logo(ap_['logo']) if ap_.get('logo') else None
         sav = Image.open(ap_['studio_avatar']).convert('RGB') if ap_.get('studio_avatar') else None; slg = LG.load_logo(ap_['studio_logo']) if ap_.get('studio_logo') else None; ic = Image.open(ap_['icon']).convert('RGB') if ap_.get('icon') else None; dpt = Image.open(ap_['depth']).convert('L') if ap_.get('depth') else None
         assets = dict(hero=hero, logo=logo, studio_avatar=sav, studio_logo=slg, icon=ic, depth=dpt, scan=job.get('scan')); pool_ = dict(job.get('pool') or {}); sb_ = job['style'].get('busy') if isinstance(job.get('style'), dict) else None
         if sb_ is not None: pool_['busy'] = sb_                                           # a pinned style.busy has to reach the draw that places the extras (the renderer itself never reads it)
-        st = to_style(v.art_direct(cap, meta, seed, assets, pool_ or None), job.get('style')); img = v.render(cap, meta, seed, st, assets)
+        st = to_style(v.art_direct(cap, meta, seed, assets, pool_ or None), job.get('style')); __import__('wear_decals').LAST.clear(); img = v.render(cap, meta, seed, st, assets)      # LAST cleared: a sleeved cover draws no decals and must not report the previous job's
         lu_ = v.LAYOUT.get('logo_used') or []; fin_ = v.LAYOUT.get('family') or st.family; used = dict(given={k: bool(ap_.get(k)) for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo', 'depth')}, family=fin_, family_requested=st.family, family_swapped=fin_ != st.family,
                     logo='not supplied' if logo is None else ('real' if lu_ else 'typeset'), logo_panels=sorted(set(lu_)), hero='not supplied' if hero is None else 'not chosen' if st.art_source != 'hero' else ('real' if v.LAYOUT.get('hero_used') else 'capsule'), emblem=v.LAYOUT.get('emblem_kind'),
-                    fallbacks=[dict(n_) for n_ in v.NOTES], subject=(v.FOCUS.get('fg_by') or 'saliency') if v.FOCUS.get('fg') is not None else ('partial' if v.FOCUS.get('fg_soft') is not None else 'none'), assets_present=sorted(k for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo') if ap_.get(k)))
+                    fallbacks=[dict(n_) for n_ in v.NOTES], subject=(v.FOCUS.get('fg_by') or 'saliency') if v.FOCUS.get('fg') is not None else ('partial' if v.FOCUS.get('fg_soft') is not None else 'none'), assets_present=sorted(k for k in ('hero', 'logo', 'icon', 'studio_avatar', 'studio_logo') if ap_.get(k)), wear=dict(dict(dmg=0.0, s=0.0, kinds=[], forced=False, where={}), **{k: v_ for k, v_ in sorted(__import__('wear_decals').LAST.items()) if k not in ('profile', 'wear')}, profile=st.profile, wear=st.wear))      # 2026-11-23 fix: LAST carries its own 'wear' (crashed every damaged cover); defaults = sleeved / no decals
         out = job['out']; os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); img.save(out, compress_level=3)                  # same pixels / size as the default level 6, ~25% faster
         return dict(id=jid, ok=True, out=out, ms=int((time.time() - t0) * 1000), style=style_json(st), used=used, lint=[dict(f) for f in v.LINT])
     except Exception as e:
@@ -114,7 +116,7 @@ def for_job(job):
     if facts.get('short_art'): fam['poster'] = 'Wide, letterboxed picture: not drawn automatically (it leaves an empty block under the picture).'
     data = {k: bool(getattr(meta, fs[0], None)) for k, fs in META_FIELDS.items()}
     import vhs_models as VM
-    return dict(controls=ctl, families=fam, facts=dict(facts, assets=have, data=data, models=dict(depth=bool(VM.available(VM.DEPTH)), cutout=bool(VM.available(VM.U2NETP)))))
+    return dict(controls=ctl, families=fam, facts=dict(facts, assets=have, data=data, models=dict(depth=bool(VM.available(VM.DEPTH)), cutout=bool(VM.available(VM.U2NETP)), cutout_best=bool(VM.available(VM.HQ)), fill_lama=bool(VM.available(VM.LAMA)), fill_migan=bool(VM.available(VM.MIGAN)), fill_in_use=VM.fill_model(), roles=VM.MR.facts(VM.installed, in_use=dict(fill=VM.fill_model())))))
 
 def expand_variants(job):
     """job.variants = N -> N jobs with seeds seed, seed+1 ... (outputs out_v1.png ...): what the plugin's gallery ('show me 12') uses"""
@@ -125,12 +127,30 @@ def expand_variants(job):
         j = dict(job); j['seed'] = base + i; j['out'] = f'{root}_v{i + 1}{ext}'; j['id'] = f"{job.get('id')}#{i + 1}"; j.pop('variants', None); out.append(j)
     return out
 
-def auto_workers(n_jobs):
-    """processes for a batch: the engine is single-threaded numpy/cv2, so jobs scale ~linearly with cores; capped (RAM ~250 MB each) and never more than jobs"""
-    return 1 if n_jobs < 3 else max(1, min((os.cpu_count() or 2) - 1, 6, n_jobs))
+def _free_ram_mb():
+    """available physical memory (Windows GlobalMemoryStatusEx; None elsewhere / on failure)"""
+    try:
+        import ctypes
+        class MS(ctypes.Structure): _fields_ = [('l', ctypes.c_ulong), ('load', ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in ('tot', 'av', 'tpf', 'apf', 'tv', 'avv', 'ext')]
+        m = MS(); m.l = ctypes.sizeof(MS)
+        return m.av // 2 ** 20 if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else None
+    except Exception: return None
 
-def _worker_init():
+def auto_workers(n_jobs):
+    """processes for a batch: the engine is single-threaded numpy/cv2, so jobs scale ~linearly with cores; never more than jobs, and (live test 2026-11-26:
+    6 workers froze the owner's PC on a cold first batch) only as many as free RAM carries: each worker loads every installed model itself
+    (measured peak 1.35 GB with the optional BiRefNet + LaMa, ~0.6 GB without), keeping 3 GB for the rest of the system"""
+    if n_jobs < 3: return 1
+    import vhs_models as VM
+    per = 1400 if (VM.available(VM.HQ) or VM.available(VM.LAMA)) else 650; free = _free_ram_mb()
+    by_ram = 6 if free is None else max(1, int((free - 3000) // per))
+    return max(1, min((os.cpu_count() or 2) - 1, 6, n_jobs, by_ram))
+
+def _worker_init(counter=None):
     import cv2; cv2.setNumThreads(1)                                    # the pool is the parallelism; cv2's own threads would oversubscribe the cores
+    if counter is not None:                                             # live test 2026-11-26: staggered start, so the workers do not all cold-load the libraries + models from disk at the same instant (the owner's PC froze on the first batch)
+        with counter.get_lock(): i_ = counter.value; counter.value += 1
+        time.sleep(min(i_ * .8, 4.))
 
 def _worker_run(ij):
     return ij[0], run_job(ij[1])
@@ -143,7 +163,8 @@ def run_jobs(jobs, workers=None, on_done=None):
             res[i] = run_job(job); done += 1
             if on_done: on_done(done, len(jobs))
         return res
-    with multiprocessing.get_context('spawn').Pool(workers, initializer=_worker_init) as pool:
+    ctx_ = multiprocessing.get_context('spawn')
+    with ctx_.Pool(workers, initializer=_worker_init, initargs=(ctx_.Value('i', 0),)) as pool:
         for i, r in pool.imap_unordered(_worker_run, list(enumerate(jobs)), chunksize=1):
             res[i] = r; done += 1
             if on_done: on_done(done, len(jobs))

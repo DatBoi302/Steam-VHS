@@ -19,9 +19,12 @@ Licences: MI-GAN weights MIT (Places2/FFHQ training data research-licensed, see 
 Gate thresholds are module constants (G_*) so they can be tuned in one place; GATE_VER is part of the cache key."""
 import os, sys, threading, time, json, hashlib
 import numpy as np, cv2
+import model_registry as MR      # which models exist, their roles, ranks, switches and fallbacks live there (codebase pass step 2b)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MIGAN = 'migan_pipeline_v2.onnx'; U2NETP = 'u2netp.onnx'; DEPTH = 'depth_anything_v2_small_q.onnx'      # DEPTH (v3, optional, 26 MB): Depth Anything V2 Small int8. When the file is absent everything depth-based is skipped and the U-2-Netp cut-out is used alone
+MIGAN = MR.file('migan'); U2NETP = MR.file('u2netp'); DEPTH = MR.file('depth_anything')      # DEPTH (v3, optional, 26 MB): Depth Anything V2 Small int8. When the file is absent everything depth-based is skipped and the U-2-Netp cut-out is used alone
+LAMA = MR.file('lama')          # v3 (optional download, 198 MB, Carve/LaMa-ONNX, Apache-2.0): big-hole title fill. Absent -> MI-GAN is used as before. VHS_FILLMODEL = auto (default: LaMa when installed) | lama | migan
+FILL_OVERRIDE = None             # set per job by the sidecar (job.fill_model); beats the env switch
 GATE_VER = 'g4'
 
 # ---- inpaint gate (tuned on the 24 corpus capsules, see Docs/research/MODEL-RESULTS.md section 4)
@@ -70,6 +73,10 @@ def available(name=None):
         if u.find_spec('onnxruntime') is None: return False
     except Exception: return False
     return all(_find(n) for n in ([name] if name else [MIGAN, U2NETP]))
+
+def installed(name):
+    """registry-aware presence: onnxruntime models need the runtime too (available()), the OpenCV-dnn ones (YuNet, PP-OCR detector) only the file"""
+    sp = MR.spec(name); return bool(_find(name)) if sp is not None and sp.runtime != 'onnxruntime' else available(name)
 
 def unload():
     """drop the live session (frees the model's memory)"""
@@ -133,6 +140,50 @@ def _migan(rgb, hole):
         img = np.ascontiguousarray(rgb.transpose(2, 0, 1)[None]); mk = np.ascontiguousarray(((1 - hole) * 255).astype(np.uint8)[None, None])
         o = s.run(None, {'image': img, 'mask': mk})[0][0]
     return np.ascontiguousarray(o.transpose(1, 2, 0))
+
+def fill_model():
+    """which model fills title holes: 'lama' or 'migan'. VHS_FILLMODEL=auto (default) picks LaMa when its file is installed, else MI-GAN"""
+    want = str(FILL_OVERRIDE or os.environ.get('VHS_FILLMODEL') or 'auto').lower()
+    if want == 'migan': return 'migan'
+    return 'lama' if available(LAMA) and want in ('auto', 'lama') else 'migan'
+
+def fill_resolution():
+    """(model key, note) for the fill role: note is '' or a sentence for used.fallbacks (asked X, not installed / unknown name)"""
+    m, note = MR.resolve('fill', available, want=FILL_OVERRIDE or os.environ.get('VHS_FILLMODEL')); return (m.key if m else 'migan'), note
+
+CALM_LAMA = os.environ.get('VHS_CALM_LAMA', '0') == '1'      # dev switch: run the ghost wash on LaMa fills too
+
+def _lama(rgb, hole, ctx=60):
+    """LaMa (big-lama, fixed 512x512, image f32 /255 RGB, mask f32 1 = fill, output 0..255 f32). Crop the hole's bbox plus `ctx` px of picture (grown toward square where the
+    picture allows, so the resize stretches little), run at 512, resize back, return a full-size rgb in which only the crop changed. None when the model is missing/fails."""
+    ys, xs = np.where(hole > 0)
+    if not len(ys): return None
+    H, W = hole.shape; x0, x1, y0, y1 = int(xs.min()), int(xs.max()) + 1, int(ys.min()), int(ys.max()) + 1
+    X0, Y0, X1, Y1 = max(0, x0 - ctx), max(0, y0 - ctx), min(W, x1 + ctx), min(H, y1 + ctx)
+    cw, ch = X1 - X0, Y1 - Y0
+    if cw > 1.6 * ch:                                                         # wide strip: take more picture above / below up to 1.6:1
+        g = int((cw / 1.6 - ch) / 2) + 1; Y0, Y1 = max(0, Y0 - g), min(H, Y1 + g)
+    elif ch > 1.6 * cw:
+        g = int((ch / 1.6 - cw) / 2) + 1; X0, X1 = max(0, X0 - g), min(W, X1 + g)
+    c = rgb[Y0:Y1, X0:X1]; h = (hole[Y0:Y1, X0:X1] > 0).astype(np.uint8)
+    ci = cv2.resize(c, (512, 512), interpolation=cv2.INTER_AREA); hi = (cv2.resize(h, (512, 512), interpolation=cv2.INTER_NEAREST) > 0).astype(np.float32)
+    x = np.ascontiguousarray((ci.astype(np.float32) / 255.).transpose(2, 0, 1)[None]); m = np.ascontiguousarray(hi[None, None])
+    with _lock:
+        s = _session(LAMA)
+        if s is None: return None
+        i = s.get_inputs(); o = s.run(None, {i[0].name: x, i[1].name: m})[0][0]
+    o = o * 255. if float(o.max()) <= 1.5 else o
+    r = cv2.resize(np.clip(o.transpose(1, 2, 0), 0, 255).astype(np.uint8), (X1 - X0, Y1 - Y0), interpolation=cv2.INTER_CUBIC)
+    out = rgb.copy(); out[Y0:Y1, X0:X1] = r; return out
+
+def _fillnet(rgb, hole):
+    """the title-hole filler: LaMa when selected / installed, MI-GAN otherwise (also when LaMa fails). -> (rgb or None, model name)"""
+    if fill_model() == 'lama':
+        try:
+            r = _lama(rgb, hole)
+            if r is not None: return r, 'lama'
+        except Exception: pass
+    return _migan(rgb, hole), 'migan'
 
 def _boxes_mask(shape, boxes, pad):
     h, w = shape[:2]; m = np.zeros((h, w), np.uint8)
@@ -256,16 +307,36 @@ def _dither_fill(src, out, hole):
         return np.clip(np.rint(src.astype(np.float32) * (1 - a) + dz * a), 0, 255).astype(np.uint8)
     except Exception: return None
 
+FILL_GRAIN = os.environ.get('VHS_FILL_GRAIN', '1') != '0'      # switch: match the picture's own film grain inside a painted-out title (a neural fill is smoother than the print around it). '0' = off (A/B)
+FILL_GRAIN_MAX = 5.; FILL_GRAIN_K = .5      # ceiling (levels, std) on the grain added to a fill
+
+def _grain_match(src, out, hole):
+    """the fill model paints SMOOTH; the picture around it has grain / halftone noise, so the patch reads as a clean sticker. Measure the high-pass noise level of the ring round the hole in `src`, and add the shortfall (std of sqrt(ring^2 - fill^2), fine correlation .6 px, mostly luminance) inside the hole, feathered. Deterministic (seeded from the hole). -> rgb or the input unchanged"""
+    try:
+        h, w = hole.shape; r = int(np.clip(.06 * min(h, w), 10, 40)); hm = hole.astype(np.uint8); ring = (cv2.dilate(hm, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))) > 0) & (hm == 0) & (cv2.dilate(hm, np.ones((9, 9), np.uint8)) == 0)
+        if ring.sum() < 400 or hm.sum() < 60: return out
+        f = out.astype(np.float32); sf = src.astype(np.float32); wv = np.array([.299, .587, .114], np.float32)
+        hp = lambda a: (a - cv2.GaussianBlur(a, (0, 0), 2.0)) @ wv
+        mad = lambda v_: 1.4826 * float(np.median(np.abs(v_ - np.median(v_))))      # robust noise level: art edges / stars in the ring are not grain
+        sr = mad(hp(sf)[ring]); sh = mad(hp(f)[hm > 0])
+        if sr <= sh * 1.15 or sr < .8: return out
+        add = min(float(np.sqrt(max(sr * sr - sh * sh, 0.))) * FILL_GRAIN_K, FILL_GRAIN_MAX); rng = np.random.default_rng(int(np.frombuffer(hm.tobytes()[::97], np.uint8).sum()) % (1 << 31))
+        n1 = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), .6); n1 /= max(float(n1.std()), 1e-6); n3 = cv2.GaussianBlur(rng.standard_normal((h, w, 3)).astype(np.float32), (0, 0), .6); n3 /= max(float(n3.std()), 1e-6)
+        a = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 2.5)[..., None]; a = np.clip(np.maximum(a, hole[..., None].astype(np.float32) * .9), 0, 1)
+        return np.clip(np.rint(f + (n1[..., None] * .8 + n3 * .35) * add * a), 0, 255).astype(np.uint8)
+    except Exception: return out
+
 def _fill(rgb, hole, feather, gate, max_hole, info):
     """shared core: fill `hole`, composite, gate. -> rgb or None; info gets the numbers"""
     h, w = hole.shape; frac = float(hole.mean()); info.update(hole_frac=round(frac, 4))
     if frac <= 0: info.update(ok=False, reason='empty_mask'); return None
     if gate and frac > max_hole: info.update(ok=False, reason='hole_too_large'); return None
-    fed = _fed(hole, feather); res = _migan(rgb, fed)
+    fed = _fed(hole, feather); res, mdl = _fillnet(rgb, fed); info['model'] = mdl
     if res is None: info.update(ok=False, reason='no_model'); return None
     out, a = _composite(rgb, res, hole, feather); dz_ = _dither_fill(rgb, out, hole)
     if dz_ is not None: out = dz_; info['dither'] = True
-    else: out = _calm_ghosts(rgb, out, hole)
+    elif mdl != 'lama' or CALM_LAMA: out = _calm_ghosts(rgb, out, hole)      # the ghost wash was written for MI-GAN's invented objects; on LaMa fills it replaces real structure with an olive-grey smear (Hades 2026-11-21): off for LaMa unless VHS_CALM_LAMA=1
+    if FILL_GRAIN and dz_ is None: out = _grain_match(rgb, out, hole); info['grain'] = True
     if gate:
         ok, gi = _gate(rgb, out, hole, dithered=dz_ is not None); info.update(gi)
         if not ok: return None
@@ -303,7 +374,7 @@ def inpaint_title(rgb, boxes_px, pad=4, feather=6, max_hole=G_MAX_HOLE, gate=Tru
         pad = max(0, int(pad)); feather = max(0, int(feather)); hole = _boxes_mask(rgb.shape, boxes_px, pad)
         if mask is not None and mask.shape == hole.shape: hole = (mask > 0).astype(np.uint8)                          # round 12 (S4, Hades): a pixel-accurate glyph hole (the logo asset matched on the capsule), not the boxes: a rectangle across a painted figure fills as a mauve smear, letter-shaped holes keep the picture between the letters
         run = lambda inf: _fill(rgb, hole, feather, gate, max_hole, inf)
-        return _with_cache(rgb, ('title', 'calm6', pad, feather, max_hole, gate, hole.tobytes()), run, info) if cache else run(info)
+        return _with_cache(rgb, ('title', 'calm9', FILL_GRAIN, FILL_GRAIN_K, FILL_GRAIN_MAX, fill_model(), pad, feather, max_hole, gate, hole.tobytes()), run, info) if cache else run(info)
     except Exception as e: info.update(ok=False, reason='error:' + type(e).__name__); return None
 
 def inpaint_strip(rgb, side='top', px=60, extend=False, feather=6, max_hole=.25, gate=True, cache=True, info=None):
@@ -474,7 +545,7 @@ def subject_depth(rgb, d, sal=None):
         return al.astype(np.float32), main.astype(np.float32), q
     except Exception: return None
 
-HQ = 'birefnet_lite_fp16.onnx'
+HQ = MR.file('birefnet')
 def cutout_hq(rgb, cache=True):
     """optional best-quality cut-out (BiRefNet lite, 109 MB, about 10 s a capsule on CPU): float32 HxW alpha 0..1, or None when the model is not installed. Cached."""
     try:

@@ -19,7 +19,7 @@ def _site():
     """(function, lineno) of the vhs_engine frame that called a wrapper"""
     f = sys._getframe(2)
     while f is not None:
-        if f.f_code.co_filename.endswith('vhs_engine.py'): return f.f_code.co_name, f.f_lineno
+        if f.f_code.co_filename.endswith('vhs_engine.py') or (os.sep + 'engine' + os.sep) in f.f_code.co_filename: return f.f_code.co_name, f.f_lineno      # the engine is split into Scipts/engine/ (codebase pass step 4)
         f = f.f_back
     return '?', 0
 
@@ -35,7 +35,7 @@ def install():
         orig = getattr(v, name)
         def w(*a, **k):
             r = orig(*a, **k); fn, ln = _site(); r.info['_sym'] = (keyfn(a, k), ln, fn); return r
-        setattr(v, name, w)
+        v.tune(name, w)
     tagged('emblem', lambda a, k: 'emblem:' + str(a[0] if a else k.get('kind')))
     tagged('make_emblem', lambda a, k: 'make_emblem')
     tagged('starburst', lambda a, k: 'starburst'); tagged('rating_box', lambda a, k: 'rating_box'); tagged('score_stamp', lambda a, k: 'score_stamp'); tagged('studio_mark', lambda a, k: 'studio_mark')
@@ -53,7 +53,7 @@ def install():
             r = orig(*a, **k); fn, ln = _site(); g = geom(a, k, r)
             if g: _ev(name, *g, ln, fn)
             return r
-        setattr(v, name, w)
+        v.tune(name, w)
     direct('rings_logo', lambda a, k, r: (a[2] - a[4] * 1.95, a[3] - a[4], a[4] * 3.9, a[4] * 2))
     direct('code_chip', lambda a, k, r: (a[1][0], a[1][1], r[0], r[1]))
     direct('hq_chip', lambda a, k, r: (a[1], a[2], k.get('w', a[5] if len(a) > 5 else 74), k.get('h', a[6] if len(a) > 6 else 38)))
@@ -68,7 +68,7 @@ def install():
         if isinstance(text, str) and text.strip().upper() == 'VHS':
             fn, ln = _site(); sc = d.im.size[0] / W; wd = 30; x = xy[0] - (wd / 2 if (a[3:4] == ('m',) or k.get('anchor') == 'm') else 0); _ev('vhs_text', x / sc, xy[1] / sc - 8, wd / sc, 16 / sc, ln, fn)
         return orig_spaced(d, xy, text, *a, **k)
-    v.spaced = spaced
+    v.tune('spaced', spaced)
     orig_text = ImageDraw.ImageDraw.text
     def text(self, xy, text_, *a, **k):
         if isinstance(text_, str) and text_.strip().upper() == 'VHS':
@@ -79,12 +79,12 @@ def install():
     orig_bi = v.build_ink
     def build_ink(art, m, st, pal, plan, n, seed):
         EV.clear(); CUR.update(family=st.family, labels=tuple(st.labels), title=m.title, dev=m.dev); return orig_bi(art, m, st, pal, plan, n, seed)
-    v.build_ink = build_ink
+    v.tune('build_ink', build_ink)
     if os.environ.get('SYMBOL_AUDIT_FIX'):        # simulate the proposed patches (docs/SYMBOL-DUPLICATES.md) by dropping the redundant front label per family, in memory only
         from dataclasses import replace
         DROP = {'emblem': ('wrap', 'noir'), 'rating': ('colorspine',), 'burst': ('kids',), 'studio': ('collector', 'paperprint')}; orig_al = v.apply_labels
         def apply_labels(ink, m, st, pal): return orig_al(ink, m, replace(st, labels=tuple(l for l in st.labels if st.family not in DROP.get(l, ()))), pal)
-        v.apply_labels = apply_labels
+        v.tune('apply_labels', apply_labels)
     return v
 
 def _init():
@@ -155,11 +155,13 @@ def analyze(rows, radius):
 
 def static_map():
     import ast, re
-    src = open(os.path.join(HERE, 'vhs_engine.py'), encoding='utf8').read(); tree = ast.parse(src)
-    funcs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
-    bl = None
-    for n in tree.body:
-        if isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == 'BUILDERS' for t in n.targets): bl = {k.value: v.id for k, v in zip(n.value.keys, n.value.values)}
+    import engine                                  # the engine is split over Scipts/engine/: lines below are file:line in those files
+    funcs, where, bl = {}, {}, None
+    for p in engine.source_files():
+        tree = ast.parse(open(p, encoding='utf-8').read()); short = os.path.basename(p)[:-3]
+        for n in tree.body:
+            if isinstance(n, ast.FunctionDef): funcs[n.name] = n; where[n.name] = short
+            if isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == 'BUILDERS' for t in n.targets): bl = {k.value: v.id for k, v in zip(n.value.keys, n.value.values)}
     def sites(fn, seen):
         res = []
         for n in ast.walk(funcs[fn]):
@@ -170,8 +172,8 @@ def static_map():
             if isinstance(n, ast.Constant) and n.value == 'VHS': res.append((n.lineno, "'VHS'", fn))
         return res
     for fam, fn in bl.items():
-        s = sorted(set(sites(fn, {fn}))); print(f'{fam:<11} {fn}:{funcs[fn].lineno}  ' + ', '.join(f'{nm}@{ln}' + ('' if f == fn else f'[{f}]') for ln, nm, f in s))
-    s = sorted(set(sites('apply_labels', {'apply_labels'}))); print('apply_labels (all families, runs after builder): ' + ', '.join(f'{nm}@{ln}' for ln, nm, f in s))
+        s = sorted(set(sites(fn, {fn}))); print(f'{fam:<11} {fn} ({where[fn]}:{funcs[fn].lineno})  ' + ', '.join(f'{nm}@{where[f]}:{ln}' + ('' if f == fn else f'[{f}]') for ln, nm, f in s))
+    s = sorted(set(sites('apply_labels', {'apply_labels'}))); print('apply_labels (all families, runs after builder): ' + ', '.join(f'{nm}@{where[f]}:{ln}' for ln, nm, f in s))
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--static', action='store_true'); ap.add_argument('--sweep', choices=['natural', 'family', 'emblem']); ap.add_argument('--seeds', type=int, default=8)
