@@ -78,3 +78,13 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT45 Made-up marks are opt-in.** "Rental Only" on a Free-to-Play game, invented prices, edition seals and banners, 'genuine' holograms: removed from the default spawn pool (`ad.CLAIM_LABELS`); the Tune control `invented_marks` (`pool.claims`) turns them back on. Ledgered in FLAGS section 0 and `--options`. Seen: the Cowpocalypse stamp is gone.
 - [x] **LT46 Washed-out wear still too heavy and too inward** (Cowpocalypse 1076430): the water-tide decal reached 45-120 px inward and its pale bloom on dark ink was strong. Now 26-68 px and about half the bloom.
 - [~] **LT47 Same stickers on 3 of 4 gens** (DEATHLOOP: 17+ box, score, PVP burst): the age-rating box odds at 16+ went from 1.0 to .65. The true-data marks (score .5, burst .55) were already dice; watch next round.
+
+## Round 4, 2026-11-28 (`live_trio.py`: Soundodger+ 247140 / BattleBit Remastered 1611740 / The Walking Fish 2 1281200, `Review/live/trio_r4/`). Claude's critique; owner's notes to be added
+- [x] **LT48 Invented "RATED R"** on a Grindhouse billing line when the game has no rating (Soundodger+ 248143). Fixed: no rating, no "RATED" (`grindhouse.py`).
+- [x] **LT49 Placeholder studio prints** ("UNKNOWN STUDIO", "A UNKNOWN STUDIO PRODUCTION", BattleBit all 4). Fixed in `Meta.__post_init__`: 'Unknown Studio' / 'Studio Name' / 'N/A' count as no studio, so nothing prints. The plugin's own meta builder should stop sending a placeholder (plugin agent).
+- [ ] **LT50 A baked title is not protected** (Walking Fish 2 1282200): the capsule's own soft white title is not in the focus map, so the TF emblem sits on the "W". Fix the baked-title detection for soft / low-contrast titles, or protect the logo's known position when the logo is supplied.
+- [x] **LT51 Dark-on-dark burst** (Walking Fish 2): FREE TO PLAY in deep red on near-black vanished. On a dark picture (mean luma < .30) a dark accent burst now takes a lifted shade of its own hue (`labels.py`). Now legible, a bit loud (pink): look again.
+- [ ] **LT52 Dot-matrix on dark art** (BattleBit 1612741, same as LT39): the subject becomes a black blob.
+- [ ] **LT53 Round ghost reads as a lens bubble** (BattleBit 1612743, HOME, L4D2): the circular sticker-residue ghost looks like a bubble on the picture. Consider squarer / label-shaped ghosts or lower strength.
+- [ ] **LT54 Pixel-art spine blotch** (Soundodger 248141): a magenta dye patch on the spine's left edge.
+- Good this round: Soundodger+ 248140 / 248142 (retro stripes / teal) strong; BattleBit 1612740 and 1612743 strong; the burst and the tape-label mixes are varied.

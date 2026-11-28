@@ -35,7 +35,7 @@ def build_grindhouse(art, m, st, pal, plan, n, seed):
         d.text((360 + 4, ty + i * lh + 4), l, font=f, fill=SPOT, anchor='mm'); d.text((360, ty + i * lh), l, font=f, fill=PAPER, anchor='mm')
     ft = font('type', 17); tg = [t.upper() for t in m.tags if t] or ['VHS']; tl = next(('  *  '.join(tg[:k]) for k in range(len(tg), 0, -1) if swidth('  *  '.join(tg[:k]), ft, 2) <= 420), ellipsize(tg[0], ft, 420, 2)); spaced(d, (360, by1 + 24), tl, ft, K, 2, 'm')
     cr, fc = credit(m, 440, 13, 10, 2); spaced(d, (360, by1 + 52), cr, fc, K, 2, 'm'); d.line([AX0 + 4, by1 + 70, AX1 - 4, by1 + 70], fill=K, width=2)
-    fr_ = font('semi', 15); rl_ = f'{m.year}    *    NTSC STEREO' if ('rating' in st.labels and m.rating) else f'RATED {m.rating or "R"}    *    {m.year}    *    NTSC STEREO'[:70]     # the rating box already says it: the billing line must not run under the box's corner slot
+    fr_ = font('semi', 15); rl_ = f'{m.year}    *    NTSC STEREO' if ('rating' in st.labels and m.rating) or not m.rating else f'RATED {m.rating}    *    {m.year}    *    NTSC STEREO'[:70]     # the rating box already says it: the billing line must not run under the box's corner slot
     spaced(d, (max(360, 215 + swidth(rl_, fr_, 3) / 2) if 'rating' in st.labels and m.rating else 360, 884), rl_, fr_, K, 3, 'm')
     # 'NOW ON VIDEO' burst, tipped, over the picture's corner: the family's look of the 'burst' label (optional, one badge per cover, keeps off faces / baked titles / other stickers)
     if 'burst' in st.labels and PRINT.once('badge'):

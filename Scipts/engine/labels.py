@@ -192,7 +192,9 @@ def _apply_labels(ink, m, st, pal):
     if x1 - x0 < 340:                                                                                   # small picture window: big stickers would bury it
         st = replace(st, labels=tuple(l for l in st.labels if l in ('rating', 'score', 'emblem'))[:2])
     if 'burst' in st.labels and PRINT.once('badge'):                                                    # duplicate rules live in CN.DUP_RULES: a badge (burst XOR ribbon), studio, rating, emblem, score once per cover, spine included (replaces the hand-written DUP table)
-        b, hr_ = hand_applied(starburst(m.badge or (m.tags[0] if m.tags else 'NEW'), ac), 'burst'); LAYOUT['phys'] = True; rc = slot(b.width, b.height, ['tr', 'tl', 'br'], kind='burst'); LAYOUT['phys'] = False      # owner 2026-11-26: the burst is a STICKER (shadow, tilt, on the wrap)
+        gl_ = float(np.asarray(ink.crop((int(x0), int(y0), int(x1), int(y1))).resize((24, 36)).convert('L'), np.float32).mean()) / 255.; bac_ = ac                       # LT51: a deep-red burst on near-black art vanished: on a dark picture the burst takes a lifted shade of the same hue
+        if gl_ < .30 and lum(ac) < .40: k_ = .40 / max(lum(ac), .06); bac_ = tuple(int(min(255, c_ * k_ + 6)) for c_ in ac)
+        b, hr_ = hand_applied(starburst(m.badge or (m.tags[0] if m.tags else 'NEW'), bac_), 'burst'); LAYOUT['phys'] = True; rc = slot(b.width, b.height, ['tr', 'tl', 'br'], kind='burst'); LAYOUT['phys'] = False      # owner 2026-11-26: the burst is a STICKER (shadow, tilt, on the wrap)
         if rc: rc = nudge(rc, hr_); stick(ink, b, int(rc[0]), int(rc[1]), film_); reg('burst', rc)
     if 'new' in st.labels and LAYOUT.get('no_ribbon') and PRINT.once('badge'):                         # no true picture corner (arch / round window, full-bleed under a plate): the same message as a printed banner sticker instead of a corner ribbon
         try:

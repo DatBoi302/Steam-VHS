@@ -8,7 +8,8 @@ class Meta:
     title: str = 'Untitled'; dev: str = 'Studio Name'; publisher: str = ''; year: str = '2026'
     tags: tuple = ('Action', 'Adventure'); badge: str = ''; slogan: str = ''; rating: str = ''; emblem: str = ''
     subtitle: str = ''; score: str = ''; catno: str = ''; runtime: str = '120 MIN'; appid: int = 0; all_tags: tuple = ()   # score = 'NUM|LABEL' e.g. '89|CRITIC SCORE'
-    def __post_init__(self):                                                                          # near-synonym tags (Roguelike / Roguelite, Action Roguelike / Roguelite) would print twice on one band
+    def __post_init__(self):                                                                          # near-synonym tags
+        if str(self.dev or '').strip().lower() in ('unknown studio', 'unknown', 'studio name', 'n/a'): self.dev = ''       # LT49 (live test): a placeholder studio is no studio: nothing prints ("A UNKNOWN STUDIO PRODUCTION") (Roguelike / Roguelite, Action Roguelike / Roguelite) would print twice on one band
         for f_ in ('tags', 'all_tags'):
             seen, out = set(), []
             for t in getattr(self, f_) or ():
