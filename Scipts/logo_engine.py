@@ -15,6 +15,23 @@ def _rgba(im):
     if isinstance(im, (str, bytes)) or hasattr(im, 'read'): im = Image.open(im)
     return im.convert('RGBA')
 
+def drop_baked_shadow(arr):
+    """live test 2026-11-26 (DERELIKT): a logo with a big soft drop-shadow / glow baked into its transparency (dense, nearly opaque next to the
+    letters) printed as a blurred blob wherever the logo is used in one ink (budget, spines, noir). When a large share of the logo is SOFT
+    (semi-transparent) and that soft zone's colour is far from the letters' own fill, the soft zone is a shadow: its pixels lose alpha by how
+    close their colour is to the shadow colour - opaque ones too (the shadow is solid right next to the letters). Only a UNIFORM soft zone counts
+    (one shadow colour), so a multi-colour soft glow or plain anti-aliasing is left alone."""
+    a = arr[..., 3].astype(np.float32); rgb = arr[..., :3].astype(np.float32); on = a > 16; soft = on & (a < 250) & (a > 60)
+    if soft.sum() < .3 * on.sum(): return arr
+    shade = np.median(rgb[soft], 0)
+    if float(np.median(np.linalg.norm(rgb[soft] - shade, axis=1))) > 30: return arr               # the soft zone is not one colour: not a shadow
+    dist = np.linalg.norm(rgb - shade, axis=2); letters = on & (a >= 250) & (dist > 90)
+    if letters.sum() < 200: return arr                                                              # no letters in another colour: the soft edge IS the lettering
+    near = cv2.distanceTransform((~letters).astype(np.uint8), cv2.DIST_L2, 3) <= max(4., .12 * arr.shape[0]); sh_ = on & (dist < 45)
+    if (near[sh_]).mean() < .92: return arr                                                          # a shadow hugs the letters; dark lettering of its own (Hitman's ABSOLUTION, a rule line) sits apart from them
+    span = float(np.median(dist[letters])); k = np.clip((dist / span - .25) / .45, 0, 1)
+    out = arr.copy(); out[..., 3] = (a * k).astype(np.uint8); return out
+
 def load_logo(src, min_w=40, alpha_floor=16):
     try: im = _rgba(src)
     except Exception: return None
@@ -23,10 +40,13 @@ def load_logo(src, min_w=40, alpha_floor=16):
     ys, xs = np.nonzero(a > alpha_floor)
     if len(xs) < 50: return None
     arr = np.asarray(im).copy(); arr[..., 3] = np.clip((arr[..., 3].astype(np.float32) - 36) * (255. / (255 - 36)), 0, 255).astype(np.uint8)     # drop glow / faint halo: recolouring would turn it into a solid blob
+    raw = arr; arr = drop_baked_shadow(arr)
     im = Image.fromarray(arr, 'RGBA'); ys, xs = np.nonzero(arr[..., 3] > alpha_floor)
     if len(xs) < 50: return None
     im = im.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
     if im.width < min_w or im.height < 8: return None
+    if raw is not arr:                                                                                  # the logo as printed on the capsule (shadow included): finding the baked title matches against THIS (engine/focus.logo_title_box)
+        ry, rx = np.nonzero(raw[..., 3] > alpha_floor); im.match_src = Image.fromarray(raw, 'RGBA').crop((int(rx.min()), int(ry.min()), int(rx.max()) + 1, int(ry.max()) + 1))
     return im
 
 def logo_stats(logo):

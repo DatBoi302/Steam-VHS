@@ -34,7 +34,8 @@ STICKERS = frozenset(('sticker', 'ribbon', 'badge', 'studio', 'rating', 'emblem'
 DUP_RULES = {'studio': dict(cover=1), 'rating': dict(cover=1), 'players': dict(cover=1), 'badge': dict(cover=1), 'emblem': dict(cover=1), 'score': dict(cover=1),
              'title': dict(panel=1), 'logo': dict(panel=1)}
 KIND_TAGS = {'burst': ('sticker', 'badge'), 'ribbon': ('ribbon', 'sticker', 'badge'), 'tape': ('sticker', 'physical'), 'rental sticker': ('sticker', 'physical'), 'studio mark': ('studio',), 'rating box': ('rating',),
-             'emblem': ('emblem',), 'score stamp': ('score',), 'logo': ('logo', 'title'), 'thumb': ('thumb',), 'spine logo': ('logo', 'title'), 'cutout': ('bleed',)}
+             'emblem': ('emblem',), 'score stamp': ('score',), 'logo': ('logo', 'title'), 'thumb': ('thumb',), 'spine logo': ('logo', 'title'), 'cutout': ('bleed',),
+             'extra credits': ('studio',)}                                    # step 5 item 4: the credits block reads 'A <studio> PRODUCTION': a studio print, once per cover like the studio mark
 GENERIC = frozenset('GAMES GAME STUDIOS STUDIO ENTERTAINMENT INTERACTIVE PUBLISHING THE AND SOFTWARE DIGITAL PRODUCTIONS PRODUCTION PRESENTS INC LLC LTD GMBH CORP DESIGNED DEVELOPER PUBLISHER'.split())
 SUFFIX = frozenset('INC INC. LLC LTD LTD. CO CO. GMBH S.A S.A. CORP CORP. CORPORATION ENTERTAINMENT INTERACTIVE PUBLISHING STUDIO STUDIOS GAME GAMES WORLDWIDE THE SOFTWARE DIGITAL PRODUCTIONS'.split())
 BIG_TITLE = 26.        # typeset title text at least this tall counts as 'the title' for the once-per-panel rule (captions / credits that repeat title words do not)

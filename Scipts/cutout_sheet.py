@@ -16,12 +16,12 @@ def main():
     for ai, aid in enumerate('ABCDEF'):
         for j in range(a.per):
             k = games[(ai * a.per + j) % len(games)]; meta, cap, assets = ref55.load(k, idx[k]); seed = idx[k]['appid'] + a.seed + j
-            v.NOTCH_FORCE = aid
+            v.tune('NOTCH_FORCE', aid)
             try:
                 st = replace(v.art_direct(cap, meta, seed, assets), cutout='face', family=a.family, pin=True, profile='mint' if j % 2 else 'rental'); r = v.render(cap, meta, seed, st, assets)
                 M = v.LAYOUT.get('cutout'); import numpy as np; ys, xs = np.nonzero(M > .5) if M is not None else ([0], [0])
                 lab = f"{aid} {NAMES[aid][3:]} | {int(v.W - xs.min())}x{int(ys.max() - ys.min())}px @{((ys.min() + ys.max()) / 2 / v.H):.2f}"
-            finally: v.NOTCH_FORCE = None
+            finally: v.tune('NOTCH_FORCE', None)
             t = r.resize((int(600 * a.scale), int(900 * a.scale)), Image.LANCZOS); T = Image.new('RGB', (t.width, t.height + 26), (24, 24, 26)); T.paste(t, (0, 26)); ImageDraw.Draw(T).text((4, 6), lab[:int(t.width / 6.2)], fill=(235, 235, 235), font=f); tiles.append(T)
     S = Image.new('RGB', (sum(t.width + 6 for t in tiles[:3]), (tiles[0].height + 6) * ((len(tiles) + 2) // 3)), (14, 14, 16))
     for i, t in enumerate(tiles): S.paste(t, ((i % 3) * (t.width + 6), (i // 3) * (t.height + 6)))

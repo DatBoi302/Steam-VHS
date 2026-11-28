@@ -1,0 +1,604 @@
+{
+ "FACE_BASE": {
+  "order": [
+   "atari",
+   "bars"
+  ],
+  "type": "dict",
+  "value": {
+   "atari": 1.3,
+   "bars": 0.7
+  }
+ },
+ "FADE_CAP": {
+  "order": [
+   "noirpanel",
+   "dotmatrix",
+   "pixelart"
+  ],
+  "type": "dict",
+  "value": {
+   "dotmatrix": 0.6,
+   "noirpanel": 0.28,
+   "pixelart": 0.6
+  }
+ },
+ "FAMILY_TAGS": {
+  "order": [
+   "horror",
+   "obi",
+   "retro",
+   "kids",
+   "grindhouse",
+   "euro"
+  ],
+  "type": "dict",
+  "value": {
+   "euro": {
+    "abstract": 0.8,
+    "architecture": 0.6,
+    "minimalist": 1,
+    "puzzle": 0.45,
+    "relaxing": 0.6,
+    "walking simulator": 0.6
+   },
+   "grindhouse": {
+    "b-movie": 1,
+    "beat em up": 0.7,
+    "blood": 0.5,
+    "bullet hell": 0.3,
+    "exploitation": 1,
+    "gore": 0.6,
+    "grindhouse": 1,
+    "hack and slash": 0.45,
+    "violent": 0.55
+   },
+   "horror": {
+    "cosmic horror": 0.8,
+    "gore": 0.35,
+    "horror": 1,
+    "lovecraftian": 0.8,
+    "psychological horror": 1,
+    "survival horror": 1,
+    "zombies": 0.8
+   },
+   "kids": {
+    "cartoon": 0.7,
+    "casual": 0.25,
+    "colorful": 0.3,
+    "cozy": 0.3,
+    "cute": 0.5,
+    "family friendly": 1,
+    "kids": 1
+   },
+   "obi": {
+    "anime": 1,
+    "dating sim": 0.7,
+    "japanese": 0.6,
+    "jrpg": 0.9,
+    "manga": 1,
+    "otome": 1,
+    "visual novel": 1
+   },
+   "retro": {
+    "arcade": 0.6,
+    "cyberpunk": 0.8,
+    "neon": 0.6,
+    "outrun": 1,
+    "retro": 0.5,
+    "rhythm": 0.35,
+    "synthwave": 1,
+    "vaporwave": 1
+   }
+  }
+ },
+ "FAMILY_WEIGHTS": {
+  "order": [
+   "collector",
+   "rental",
+   "colorspine",
+   "noir",
+   "sleeve",
+   "paperprint",
+   "overprint",
+   "tsrposter",
+   "memphis",
+   "brandblock",
+   "arcs",
+   "gigposter",
+   "paperback",
+   "typecard",
+   "poster",
+   "wrap",
+   "ribbon",
+   "bars",
+   "grid80",
+   "sunset",
+   "budget",
+   "retro",
+   "euro",
+   "kids",
+   "horror",
+   "grindhouse",
+   "obi",
+   "layered",
+   "cutposter",
+   "atari",
+   "frostlabel",
+   "noirpanel",
+   "dotmatrix",
+   "pixelart"
+  ],
+  "type": "dict",
+  "value": {
+   "arcs": 0.03,
+   "atari": 0.05,
+   "bars": 0.05,
+   "brandblock": 0.03,
+   "budget": 0.05,
+   "collector": 0.16,
+   "colorspine": 0.06,
+   "cutposter": 0.1,
+   "dotmatrix": 0.05,
+   "euro": 0.03,
+   "frostlabel": 0.05,
+   "gigposter": 0.07,
+   "grid80": 0.06,
+   "grindhouse": 0.04,
+   "horror": 0.04,
+   "kids": 0.03,
+   "layered": 0.22,
+   "memphis": 0.03,
+   "noir": 0.05,
+   "noirpanel": 0.05,
+   "obi": 0.04,
+   "overprint": 0.14,
+   "paperback": 0.04,
+   "paperprint": 0.09,
+   "pixelart": 0.05,
+   "poster": 0.1,
+   "rental": 0.05,
+   "retro": 0.06,
+   "ribbon": 0.07,
+   "sleeve": 0.04,
+   "sunset": 0.08,
+   "tsrposter": 0.04,
+   "typecard": 0.03,
+   "wrap": 0.2
+  }
+ },
+ "FRAME_BY_FAMILY": {
+  "order": [
+   "memphis",
+   "brandblock",
+   "arcs",
+   "gigposter",
+   "paperback",
+   "typecard",
+   "tsrposter",
+   "overprint",
+   "paperprint",
+   "noir",
+   "sleeve",
+   "rental",
+   "colorspine",
+   "collector",
+   "wrap",
+   "ribbon",
+   "bars",
+   "grid80",
+   "sunset",
+   "euro",
+   "grindhouse",
+   "kids",
+   "obi",
+   "budget",
+   "retro",
+   "horror"
+  ],
+  "type": "dict",
+  "value": {
+   "arcs": "cream",
+   "bars": "black",
+   "brandblock": "cream",
+   "budget": "black",
+   "collector": "black",
+   "colorspine": "black",
+   "euro": "cream",
+   "gigposter": "cream",
+   "grid80": "cream",
+   "grindhouse": "cream",
+   "horror": "black",
+   "kids": "cream",
+   "memphis": "cream",
+   "noir": "black",
+   "obi": "cream",
+   "overprint": "black",
+   "paperback": "cream",
+   "paperprint": "cream",
+   "rental": "black",
+   "retro": "black",
+   "ribbon": "cream",
+   "sleeve": "cream",
+   "sunset": "black",
+   "tsrposter": "cream",
+   "typecard": "cream",
+   "wrap": "black"
+  }
+ },
+ "FX_FAMS": {
+  "type": "set",
+  "value": [
+   "arcs",
+   "atari",
+   "collector",
+   "colorspine",
+   "cutposter",
+   "frostlabel",
+   "gigposter",
+   "grid80",
+   "layered",
+   "overprint",
+   "paperback",
+   "paperprint",
+   "poster",
+   "rental",
+   "ribbon",
+   "sleeve",
+   "sunset",
+   "typecard",
+   "wrap"
+  ]
+ },
+ "HERO_OWN_FAMS": {
+  "type": "set",
+  "value": [
+   "arcs",
+   "bars",
+   "brandblock",
+   "gigposter",
+   "grid80",
+   "memphis",
+   "paperback",
+   "ribbon",
+   "sleeve",
+   "sunset",
+   "tsrposter",
+   "typecard"
+  ]
+ },
+ "KIND_BIAS_FAMILY": {
+  "order": [
+   "grindhouse",
+   "horror",
+   "noir",
+   "wrap",
+   "sleeve",
+   "collector",
+   "rental",
+   "kids",
+   "memphis",
+   "brandblock",
+   "arcs",
+   "euro",
+   "paperprint",
+   "paperback",
+   "gigposter",
+   "sunset",
+   "retro",
+   "ribbon",
+   "bars"
+  ],
+  "type": "dict",
+  "value": {
+   "arcs": {
+    "ring": 0.6,
+    "tide": 0.5
+   },
+   "bars": {
+    "edgewear": 1.2
+   },
+   "brandblock": {
+    "ring": 0.5,
+    "tide": 0.4
+   },
+   "collector": {
+    "residue": 1.6,
+    "ring": 1.2,
+    "strip": 1.3
+   },
+   "euro": {
+    "creases": 1.4,
+    "edgewear": 1.2,
+    "fray": 0.8
+   },
+   "gigposter": {
+    "creases": 1.4,
+    "edgewear": 1.2
+   },
+   "grindhouse": {
+    "creases": 1.6,
+    "residue": 1.3,
+    "ring": 0.5,
+    "scratches": 1.5,
+    "tide": 0.5
+   },
+   "horror": {
+    "edgewear": 1.2,
+    "ring": 1.3,
+    "scratches": 1.4,
+    "tide": 1.8
+   },
+   "kids": {
+    "creases": 0.8,
+    "ring": 0.4,
+    "scratches": 0.7,
+    "tide": 0.35
+   },
+   "memphis": {
+    "ring": 0.5,
+    "tide": 0.4
+   },
+   "noir": {
+    "edgewear": 1.2,
+    "residue": 0.7,
+    "scratches": 1.4
+   },
+   "paperback": {
+    "creases": 1.4,
+    "edgewear": 1.2
+   },
+   "paperprint": {
+    "creases": 1.4,
+    "edgewear": 1.2
+   },
+   "rental": {
+    "residue": 1.7,
+    "ring": 1.2,
+    "strip": 1.4
+   },
+   "retro": {
+    "creases": 1.1,
+    "edgewear": 1.2
+   },
+   "ribbon": {
+    "edgewear": 1.2
+   },
+   "sleeve": {
+    "edgewear": 1.2,
+    "residue": 0.7,
+    "scratches": 1.3
+   },
+   "sunset": {
+    "edgewear": 1.2,
+    "tide": 0.8
+   },
+   "wrap": {
+    "edgewear": 1.2,
+    "scratches": 1.3
+   }
+  }
+ },
+ "LOGO_PRINT_FAMS": {
+  "type": "set",
+  "value": [
+   "collector",
+   "noir",
+   "paperprint"
+  ]
+ },
+ "LOUD_OFF": {
+  "order": [
+   "kids",
+   "memphis",
+   "brandblock"
+  ],
+  "type": "dict",
+  "value": {
+   "brandblock": 0.6,
+   "kids": 0.45,
+   "memphis": 0.55
+  }
+ },
+ "MATCH_ALWAYS": {
+  "type": "tuple",
+  "value": [
+   "arcs",
+   "bars",
+   "gigposter",
+   "grid80",
+   "retro",
+   "ribbon",
+   "sleeve",
+   "sunset",
+   "tsrposter",
+   "typecard",
+   "memphis",
+   "kids",
+   "brandblock"
+  ]
+ },
+ "NEEDS_LOGO": {
+  "type": "set",
+  "value": [
+   "collector",
+   "noir",
+   "paperprint"
+  ]
+ },
+ "NOASSET": {
+  "order": [
+   "collector",
+   "noir",
+   "paperprint"
+  ],
+  "type": "dict",
+  "value": {
+   "collector": 0.35,
+   "noir": 0.5,
+   "paperprint": 0.5
+  }
+ },
+ "OWN_TITLE_FAMS": {
+  "type": "set",
+  "value": [
+   "arcs",
+   "atari",
+   "bars",
+   "brandblock",
+   "budget",
+   "dotmatrix",
+   "euro",
+   "gigposter",
+   "grid80",
+   "grindhouse",
+   "horror",
+   "kids",
+   "memphis",
+   "noir",
+   "noirpanel",
+   "obi",
+   "paperback",
+   "pixelart",
+   "retro",
+   "ribbon",
+   "sleeve",
+   "sunset",
+   "tsrposter",
+   "typecard"
+  ]
+ },
+ "PLAYFUL_F": {
+  "order": [
+   "kids",
+   "memphis",
+   "brandblock",
+   "bars",
+   "grid80",
+   "sunset",
+   "retro",
+   "tsrposter",
+   "obi"
+  ],
+  "type": "dict",
+  "value": {
+   "bars": 0.35,
+   "brandblock": 0.3,
+   "grid80": 0.5,
+   "kids": 0.2,
+   "memphis": 0.3,
+   "obi": 0.75,
+   "retro": 0.5,
+   "sunset": 0.45,
+   "tsrposter": 0.5
+  }
+ },
+ "ROUGH_FAMS": {
+  "type": "set",
+  "value": [
+   "atari",
+   "budget",
+   "cutposter",
+   "gigposter",
+   "grindhouse",
+   "horror",
+   "kids",
+   "memphis",
+   "rental"
+  ]
+ },
+ "SERIOUS_F": {
+  "order": [
+   "collector",
+   "noir",
+   "layered",
+   "overprint",
+   "wrap",
+   "horror",
+   "grindhouse",
+   "poster"
+  ],
+  "type": "dict",
+  "value": {
+   "collector": 1.5,
+   "grindhouse": 1.2,
+   "horror": 1.5,
+   "layered": 1.3,
+   "noir": 1.6,
+   "overprint": 1.3,
+   "poster": 1.15,
+   "wrap": 1.2
+  }
+ },
+ "SPINE_BASE": {
+  "order": [
+   "atari",
+   "pixelart",
+   "typecard",
+   "paperback",
+   "brandblock",
+   "colorspine",
+   "arcs",
+   "sleeve"
+  ],
+  "type": "dict",
+  "value": {
+   "arcs": 1.8,
+   "atari": 2.2,
+   "brandblock": 1.5,
+   "colorspine": 1.5,
+   "paperback": 1.5,
+   "pixelart": 1.0,
+   "sleeve": 1.8,
+   "typecard": 1.6
+  }
+ },
+ "SPINE_STOCK": {
+  "type": "tuple",
+  "value": [
+   "wrap",
+   "overprint",
+   "colorspine",
+   "atari",
+   "frostlabel",
+   "noirpanel",
+   "dotmatrix",
+   "pixelart",
+   "grindhouse"
+  ]
+ },
+ "SPINE_TYPESET_FAMS": {
+  "type": "set",
+  "value": [
+   "dotmatrix",
+   "euro",
+   "gigposter",
+   "grindhouse",
+   "horror",
+   "noirpanel",
+   "obi",
+   "paperback",
+   "retro",
+   "tsrposter",
+   "typecard"
+  ]
+ },
+ "SUBJECT_FAMS": {
+  "type": "tuple",
+  "value": [
+   "cutposter",
+   "atari",
+   "noirpanel"
+  ]
+ },
+ "TITLE_SAFE_FAMS": {
+  "type": "list",
+  "value": [
+   "wrap",
+   "layered",
+   "collector",
+   "overprint",
+   "poster"
+  ]
+ }
+}
