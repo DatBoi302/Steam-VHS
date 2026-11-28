@@ -62,3 +62,15 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 
 
 - [x] **LT36 (owner, OVR 1069823 + L4D2 1553) EXTREME wear.** Fixed 2026-11-28: `ad.WEAR_RANGE` tops pulled in (rental 1.5 -> 1.3, sunned 1.4 -> 1.3, basement 1.8 -> 1.5) and the scratches decal is capped at 3 lines. Seen on both re-renders: calmer. The teal camo blotch on OVR (LT23) is still open.
+
+## Round 3, 2026-11-28 (`live_trio.py`: HOME 1067900 / Cowpocalypse: Episode 0 1075430 / DEATHLOOP 1252330, 4 gens each, `Review/live/trio_r3/`). Claude's critique; owner's notes to be added
+- [x] **LT37 Rule line strikes through a two-line title** (budget family, Cowpocalypse 1076432/33): two 76 px lines overran the band and the lower rule cut line 2. Fixed: two-line titles take 58 px and the rule is placed under the LAST line (`budget.py`).
+- [x] **LT38 "Best of 2019" handwritten note** is an invented award claim (same class as LT18). Replaced by "Watch again" in the tape-note pool (`labels.py`). Rule: no sticker or note may claim an award, rank or review that the Steam data does not show.
+- [ ] **LT39 Dot-matrix on dark art loses the subject.** Cowpocalypse 1076431: the cow is a black blob inside the dots. Gate the dotmatrix family (or lift the shadows before dotting) when the art is dark.
+- [~] **LT40 Face notch covers the character.** DEATHLOOP 1253333 (frostlabel): the tape-grab notch on the right edge sits over the fist. Added a subject-overlap penalty to the notch spot choice, but the subject mask does not include the hand, so it is unchanged here. Next: check `subject_out()` on this cover.
+- [ ] **LT41 Spine strays on HOME.** 1068902: a grey arrow shape behind the spine title; 1068901: an empty white circle at the top of the spine; 1068900: an unexplained pale disc on the face (lens ring). Find what draws each with `inspect_cover.py`.
+- [ ] **LT42 "HIFI" boxed glyph** (DEATHLOOP 1253333, Syberia 47510) reads as a bare word without the hyphen; check the `hifi_block` glyph.
+- [ ] **LT43 Low contrast** "RENTAL ONLY" stamp (blue on dark red, Cowpocalypse 1076430).
+- [ ] **LT44 Variety on minimal art.** HOME: the FREE TO PLAY burst sits top-left on 4 of 4 and the face is empty; consider a bigger composition range for near-blank art.
+- Good this round: DEATHLOOP (overprint, wrap, frostlabel) all excellent; Cowpocalypse 1076430 (rental / retro stripes) a standout; HOME 1068903 clean.
+

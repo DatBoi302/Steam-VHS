@@ -59,8 +59,10 @@ def build_budget(art, m, st, pal, plan, n, seed):
         al = logo['alpha']; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (int(al.shape[1] * sc), int(al.shape[0] * sc)), interpolation=cv2.INTER_AREA)
         reg('logo', (362 - al.shape[1] / 2, 790 - al.shape[0] / 2, 362 + al.shape[1] / 2, 790 + al.shape[0] / 2)); paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2)
     else:
-        ls, f = wrap2(m.title.upper(), 'black', 430, 76, 26); lh = int(f.size * 1.02); ty = 790 - (len(ls) - 1) * lh / 2
+        ls, f = wrap2(m.title.upper(), 'black', 430, 76, 26)
+        if len(ls) > 1 and f.size > 58: f = font('black', 58)                                  # LT37: two 76 px lines overran the band and the lower rule struck through the second line
+        lh = int(f.size * 1.02); ty = 790 - (len(ls) - 1) * lh / 2
         for i, l in enumerate(ls): d.text((362, ty + i * lh), l, font=f, fill=ac, anchor='mm')
-        reg('title', (362 - 215, ty - lh / 2, 362 + 215, ty + (len(ls) - .5) * lh)); yb = ty + (len(ls) - 1) * lh / 2 + f.size * .62; d.rectangle([150, yb, 574, yb + 3], fill=ac); d.rectangle([150, 706, 574, 709], fill=ac)
+        reg('title', (362 - 215, ty - lh / 2, 362 + 215, ty + (len(ls) - .5) * lh)); yb = ty + (len(ls) - 1) * lh + f.size * .62; d.rectangle([150, yb, 574, yb + 3], fill=ac); d.rectangle([150, 706, 574, 709], fill=ac)
     ct, f3 = credit(m, 430, 12, 9, 3); spaced(d, (362, 876), ct, f3, tuple(int(c * .6) for c in ac), 3, 'm')
     LAYOUT['box'] = (wx, y0, wx + ww, y1); return ink
