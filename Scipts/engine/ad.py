@@ -60,15 +60,16 @@ FRAME_DECK = ['black'] * 78 + ['cream'] * 22
 LABEL_ODDS = (                       # (label, dice name, when it can appear, when(P, family, labels so far), chance(P)); this order feeds the shuffle
     ('rating', 'label.rating', 'the game has an age rating (always at 16+)', lambda P, f, lab: bool(P.meta.rating), lambda P: .65 if P.age >= 16 else .3),      # was 1.0 at 16+: the same 17+ box on every gen of a mature game (owner live test, DEATHLOOP)
     ('new', 'label.new', 'released 2024 or later', lambda P, f, lab: P.meta.year.isdigit() and int(P.meta.year) >= 2024, lambda P: .35),          # live test 2026-11-26: .7 put the corner ribbon on 7 of 12 covers of a new game
-    ('burst', 'label.burst', 'a store badge other than 1 PLAYER', lambda P, f, lab: bool(P.meta.badge) and P.meta.badge != '1 PLAYER', lambda P: .55),
+    ('burst', 'label.burst', 'a store badge other than 1 PLAYER', lambda P, f, lab: bool(P.meta.badge) and P.meta.badge != '1 PLAYER', lambda P: .45),
     ('burst', 'label.burst_grind', "grindhouse's own NOW ON VIDEO burst, when no badge burst", lambda P, f, lab: f == 'grindhouse' and 'burst' not in lab, lambda P: .5),
-    ('score', 'label.score', 'the game has a review score', lambda P, f, lab: bool(P.meta.score), lambda P: .5),
-    ('emblem', 'label.emblem', 'any game', lambda P, f, lab: True, lambda P: .35),
+    ('score', 'label.score', 'the game has a review score', lambda P, f, lab: bool(P.meta.score), lambda P: .4),
+    ('emblem', 'label.emblem', 'any game', lambda P, f, lab: True, lambda P: .3),
     ('tape', 'label.tape', 'any game', lambda P, f, lab: True, lambda P: .12),
     ('studio', 'label.studio', 'the developer or publisher is known', lambda P, f, lab: bool(P.meta.dev or P.meta.publisher), lambda P: .28),
 )
 BUSY_BASE = {'sealed': .75, 'mint': .65, 'nearmint': .6, 'rental': .45, 'sunned': .4, 'basement': .35}      # sticker crowding by wear profile
-GLYPH_POOL = ['hifi', 'ntsc', 'diamond', 'banner', 'laurel', 'vhsbox', 'credits', 'vhsbox', 'credits', 'tagband']                 # printed with the art (owner's sort 2026-11-26, Review/Item4c)
+GLYPH_POOL = ['hifi', 'ntsc', 'diamond', 'laurel', 'vhsbox', 'credits', 'tagband']      # LT57 (owner: some marks spawn far more than others): vhsbox and credits were listed twice (20 % each vs 10 %); the banner is a claim and was filtered after the draw anyway; the laurel is drawn only when the game has a true award (below)
+from engine.labels import true_award as _true_award                 # printed with the art (owner's sort 2026-11-26, Review/Item4c)
 CLAIM_LABELS = ('price', 'lowprice', 'seal', 'banner', 'stamp', 'holo')      # 2026-11-28 (owner): made-up claims about the game (a price, an edition, "rental only", "genuine"): never drawn by default; opt-in through pool.claims (control `invented_marks`) or by naming the label in pool.labels
 STICKER_POOL = {'mint': ['seal', 'holo', 'price', 'barcode', 'gridbadge', 'globe', 'tile'], 'rental': ['price', 'lowprice', 'strip', 'stamp', 'barcode', 'gridbadge', 'globe', 'tile']}   # stuck on afterwards, by profile group (sleeved / near-new vs handled); grid badge / globe / tile moved here from the glyphs (owner's sort)
 
@@ -129,8 +130,9 @@ def art_direct(capsule, meta, seed, assets=None, pool=None):
     busy_s = float(np.clip(base_b + g_, 0, 1)) if busy is None else (float(rb.uniform(busy[0], busy[1])) if isinstance(busy, (list, tuple)) else float(busy))
     busy = float(np.clip(.5 + g_, 0, 1)) if pool.get('busy') is None else busy_s
     stick_pool = STICKER_POOL['mint'] if profile in ('mint', 'sealed', 'nearmint') else STICKER_POOL['rental'] if profile in ('rental', 'sunned', 'basement') else []
+    gp_ = [g_ for g_ in GLYPH_POOL if g_ != 'laurel' or _true_award(P.meta)]      # no award, no laurel slot: it would be a wasted draw that thinned the other glyphs
     rs_ = D('stickers'); mult_ = FACE_BASE.get(fam, 1.) * float(pool.get('extras_mult', 1.))
-    n_g = max(0, int(round(busy * 2.2 * mult_ + rg_.uniform(-.5, .5)))); n_s = max(0, int(round(busy_s * 1.0 * mult_ + rs_.uniform(-.4, .4)))); extras = (tuple(rg_.sample(GLYPH_POOL, min(n_g, len(GLYPH_POOL)))) if n_g else ()) + (tuple(rs_.sample(stick_pool, min(n_s, len(stick_pool)))) if n_s and stick_pool else ()); labels = labels + tuple(e_ for e_ in dict.fromkeys(extras) if e_ not in labels and (e_ not in CLAIM_LABELS or pool.get('claims') or e_ in (pool.get('labels') or ())))      # filtered AFTER the draw, so no other die moves
+    n_g = max(0, int(round(busy * 2.2 * mult_ + rg_.uniform(-.5, .5)))); n_s = max(0, int(round(busy_s * 1.0 * mult_ + rs_.uniform(-.4, .4)))); extras = (tuple(rg_.sample(gp_, min(n_g, len(gp_)))) if n_g else ()) + (tuple(rs_.sample(stick_pool, min(n_s, len(stick_pool)))) if n_s and stick_pool else ()); labels = labels + tuple(e_ for e_ in dict.fromkeys(extras) if e_ not in labels and (e_ not in CLAIM_LABELS or pool.get('claims') or e_ in (pool.get('labels') or ())))      # filtered AFTER the draw, so no other die moves
     note('crowding', 'busy = .5 + gauss(.22) (glyphs); stickers = BUSY_BASE[profile] + the same gauss; counts x the family face budget (FACE_BASE)', reads='profile, family', busy=round(busy, 2), stickers_busy=round(busy_s, 2), glyphs=n_g, stickers=n_s, extras=extras)
     # 10 frame / ground follow the art's brightness
     ra = D('frame_fix'); la = P.luma

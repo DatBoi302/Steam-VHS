@@ -137,8 +137,8 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 
 | name | value |
 |---|---|
-| `EDGE_HALO` | 0.5 |
-| `EDGE_HALO_R` | 12.0 |
+| `EDGE_HALO` | 0.32 |
+| `EDGE_HALO_R` | 10.0 |
 | `EDGE_HALO_T` | 0.5 |
 | `EDGE_HALO_W` | 0.3 |
 | `EDGE_INK_KEEP` | 0.1 |

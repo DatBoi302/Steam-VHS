@@ -11,29 +11,29 @@ Reading guide: **dice** = the choice's own named random stream (a pin or another
 
 | # | choice | how | dice | reads (measured factor / Steam data / earlier choice) | what decides it | at |
 |---|---|---|---|---|---|---|
-| 1 | logo as title | yes / no chance | `ad.logo_title` | have_logo | the game's logo on ~80 % of covers, a period typeface on the rest (only when a logo is supplied) | ad.py:93 |
-| 2 | family suggestion | fixed: no dice |  | tags, plan, logo | store tags (score >= .55) or busy edges + a findable wordmark (budget), else poster | ad.py:96 |
-| 3 | keep budget | yes / no chance | `ad.family` |  | choose_family's budget rule fires on many busy capsules: keep it only now and then | ad.py:99 |
-| 4 | keep the tag family | yes / no chance | `ad.family` | tags | tag-driven family: theme-leaning, not a lock (Subnautica was 100 % horror) | ad.py:100 |
-| 5 | family suggestion | fixed: no dice |  | title_baked, title_erasable, logo_card, title_free_hero | hard rule: it would print its own title over a baked one that cannot be painted out; drawn from the library instead | ad.py:101 |
-| 6 | family | weighted pick + rules `FAMILY_RULES` | `ad.family` | title_baked, title_erasable, logo_card, title_free_hero, tags, have_logo, logo, grim, subject, short_art | library draw: FAMILY_WEIGHTS x rules (pool curve flat = equal odds) | ad.py:103 |
-| 7 | wear profile | weighted pick | `ad.profile` |  | fixed odds (PROFILE_ODDS), narrowed by pool.profiles | ad.py:106 |
-| 8 | wear amount | value in a range | `ad.wear` | profile | uniform in the profile's range (WEAR_RANGE) or pool.wear | ad.py:109 |
-| 9 | wear band | weighted pick | `ad.band` |  | preset band '<pool>' (WEAR_BANDS): profile + amount range | ad.py:112 |
-| 10 | wear amount (band) | value in a range | `ad.band` |  | uniform in the band's range | ad.py:114 |
-| 11 | spine style | weighted pick | `ad.spine` |  | poster family only (SPINE_ODDS) | ad.py:116 |
-| 12 | frame | one of a list, equal odds | `ad.frame` |  | 78 % black, 22 % cream (FRAME_DECK) or pool.frames | ad.py:117 |
-| 13 | label (each) | yes / no chance | `ad.label.*` | (per label, A3) | see A3 | ad.py:121 |
-| 14 | rental sticker | yes / no chance | `ad.rental` |  | rolled for every profile, used on rental only; added after the shuffle, so it never displaces another label | ad.py:122 |
-| 15 | label from pool (each) | yes / no chance | `ad.label.*` |  | a label the user allowed but the AD did not draw | ad.py:123 |
-| 16 | labels | fixed: no dice |  |  | shuffled, cut to labels_max | ad.py:124 |
-| 17 | crowding | fixed: no dice |  | profile, family | busy = .5 + gauss(.22) (glyphs); stickers = BUSY_BASE[profile] + the same gauss; counts x the family face budget (FACE_BASE) | ad.py:134 |
-| 18 | frame: dark art -> black | yes / no chance | `ad.frame_fix` | luma | mean brightness < .30 | ad.py:138 |
-| 19 | frame: light art -> cream | yes / no chance | `ad.frame_fix` | luma | mean brightness > .62 | ad.py:139 |
-| 20 | black ground | yes / no chance | `ad.ground` | luma | dark art (< .30) on ribbon / sleeve / rental | ad.py:140 |
-| 21 | cut-out | one roll against thresholds | `ad.cutout` |  | face 17 %, spine 7 %, none 76 %: ~24 % of covers (owner: 'be careful not to overdo their usage') | ad.py:142 |
-| 22 | lock | fixed: no dice |  |  | the user's fixed fields override the draws | ad.py:147 |
-| 23 | measured | fixed: no dice |  |  | what the AD measured about this artwork | ad.py:148 |
+| 1 | logo as title | yes / no chance | `ad.logo_title` | have_logo | the game's logo on ~80 % of covers, a period typeface on the rest (only when a logo is supplied) | ad.py:94 |
+| 2 | family suggestion | fixed: no dice |  | tags, plan, logo | store tags (score >= .55) or busy edges + a findable wordmark (budget), else poster | ad.py:97 |
+| 3 | keep budget | yes / no chance | `ad.family` |  | choose_family's budget rule fires on many busy capsules: keep it only now and then | ad.py:100 |
+| 4 | keep the tag family | yes / no chance | `ad.family` | tags | tag-driven family: theme-leaning, not a lock (Subnautica was 100 % horror) | ad.py:101 |
+| 5 | family suggestion | fixed: no dice |  | title_baked, title_erasable, logo_card, title_free_hero | hard rule: it would print its own title over a baked one that cannot be painted out; drawn from the library instead | ad.py:102 |
+| 6 | family | weighted pick + rules `FAMILY_RULES` | `ad.family` | title_baked, title_erasable, logo_card, title_free_hero, tags, have_logo, logo, grim, subject, short_art | library draw: FAMILY_WEIGHTS x rules (pool curve flat = equal odds) | ad.py:104 |
+| 7 | wear profile | weighted pick | `ad.profile` |  | fixed odds (PROFILE_ODDS), narrowed by pool.profiles | ad.py:107 |
+| 8 | wear amount | value in a range | `ad.wear` | profile | uniform in the profile's range (WEAR_RANGE) or pool.wear | ad.py:110 |
+| 9 | wear band | weighted pick | `ad.band` |  | preset band '<pool>' (WEAR_BANDS): profile + amount range | ad.py:113 |
+| 10 | wear amount (band) | value in a range | `ad.band` |  | uniform in the band's range | ad.py:115 |
+| 11 | spine style | weighted pick | `ad.spine` |  | poster family only (SPINE_ODDS) | ad.py:117 |
+| 12 | frame | one of a list, equal odds | `ad.frame` |  | 78 % black, 22 % cream (FRAME_DECK) or pool.frames | ad.py:118 |
+| 13 | label (each) | yes / no chance | `ad.label.*` | (per label, A3) | see A3 | ad.py:122 |
+| 14 | rental sticker | yes / no chance | `ad.rental` |  | rolled for every profile, used on rental only; added after the shuffle, so it never displaces another label | ad.py:123 |
+| 15 | label from pool (each) | yes / no chance | `ad.label.*` |  | a label the user allowed but the AD did not draw | ad.py:124 |
+| 16 | labels | fixed: no dice |  |  | shuffled, cut to labels_max | ad.py:125 |
+| 17 | crowding | fixed: no dice |  | profile, family | busy = .5 + gauss(.22) (glyphs); stickers = BUSY_BASE[profile] + the same gauss; counts x the family face budget (FACE_BASE) | ad.py:136 |
+| 18 | frame: dark art -> black | yes / no chance | `ad.frame_fix` | luma | mean brightness < .30 | ad.py:140 |
+| 19 | frame: light art -> cream | yes / no chance | `ad.frame_fix` | luma | mean brightness > .62 | ad.py:141 |
+| 20 | black ground | yes / no chance | `ad.ground` | luma | dark art (< .30) on ribbon / sleeve / rental | ad.py:142 |
+| 21 | cut-out | one roll against thresholds | `ad.cutout` |  | face 17 %, spine 7 %, none 76 %: ~24 % of covers (owner: 'be careful not to overdo their usage') | ad.py:144 |
+| 22 | lock | fixed: no dice |  |  | the user's fixed fields override the draws | ad.py:149 |
+| 23 | measured | fixed: no dice |  |  | what the AD measured about this artwork | ad.py:150 |
 
 `label` rows come from `LABEL_ODDS` (A3), one roll each. "fixed" rows record a value without rolling (a pin, a lock, a value read off the artwork).
 
@@ -57,10 +57,10 @@ Tag-driven family: kept with chance min(0.4, 0.15 + 0.2 x tag score); budget kep
 |---|---|---|---|---|
 | `rating` | the game has an age rating (always at 16+) | `.65 if P.age >= 16 else .3` | steam rating, age | `ad.label.rating` |
 | `new` | released 2024 or later | `.35` | steam year | `ad.label.new` |
-| `burst` | a store badge other than 1 PLAYER | `.55` | steam badge | `ad.label.burst` |
+| `burst` | a store badge other than 1 PLAYER | `.45` | steam badge | `ad.label.burst` |
 | `burst` | grindhouse's own NOW ON VIDEO burst, when no badge burst | `.5` |  | `ad.label.burst_grind` |
-| `score` | the game has a review score | `.5` | steam score | `ad.label.score` |
-| `emblem` | any game | `.35` |  | `ad.label.emblem` |
+| `score` | the game has a review score | `.4` | steam score | `ad.label.score` |
+| `emblem` | any game | `.3` |  | `ad.label.emblem` |
 | `tape` | any game | `.12` |  | `ad.label.tape` |
 | `studio` | the developer or publisher is known | `.28` | steam dev, steam publisher | `ad.label.studio` |
 
@@ -74,7 +74,7 @@ Tag-driven family: kept with chance min(0.4, 0.15 + 0.2 x tag score); budget kep
 | `SPINE_ODDS` (poster only) | auto 0.45, classic 0.15, bone 0.15, stripe 0.13, mono 0.12 |
 | `FRAME_DECK` | black 78 %, cream 22 % |
 | `BUSY_BASE` (sticker crowding) | sealed 0.75, mint 0.65, nearmint 0.6, rental 0.45, sunned 0.4, basement 0.35 |
-| `GLYPH_POOL` | hifi, ntsc, diamond, banner, laurel, vhsbox, credits, vhsbox, credits, tagband |
+| `GLYPH_POOL` | hifi, ntsc, diamond, laurel, vhsbox, credits, tagband |
 | `STICKER_POOL` | mint-like: seal, holo, price, barcode, gridbadge, globe, tile; rental-like: price, lowprice, strip, stamp, barcode, gridbadge, globe, tile |
 
 ### A5. What the art director measures (`ArtworkProfile` in `engine/ad_factors.py`: each factor computed once, only if a choice asks for it)
@@ -109,11 +109,11 @@ The art director's choices above are made before any drawing; these are made by 
 
 | choice | how | dice | reads | what decides it | at |
 |---|---|---|---|---|---|
-| cover type (title) | one of a list, equal odds | `random.Random(seed * 211 + 3)` | title_baked, title_erasable | the baked title can't be painted out: a family whose title IS the artwork's | pipeline.py:104 |
-| art look | weighted pick | `random.Random(seed * 131 + 23)` |  | a gig poster always prints its picture in its own inks | pipeline.py:111 |
-| tear | yes / no chance | `rng` | profile, wear | profile tear x wear | pipeline.py:187 |
-| tear | fixed: no dice |  |  | set by the style | pipeline.py:188 |
-| tear | fixed: no dice |  |  | hard rule: a sleeved cover is never damaged (the pinned tear is refused) | pipeline.py:189 |
+| cover type (title) | one of a list, equal odds | `random.Random(seed * 211 + 3)` | title_baked, title_erasable | the baked title can't be painted out: a family whose title IS the artwork's | pipeline.py:106 |
+| art look | weighted pick | `random.Random(seed * 131 + 23)` |  | a gig poster always prints its picture in its own inks | pipeline.py:113 |
+| tear | yes / no chance | `rng` | profile, wear | profile tear x wear | pipeline.py:190 |
+| tear | fixed: no dice |  |  | set by the style | pipeline.py:191 |
+| tear | fixed: no dice |  |  | hard rule: a sleeved cover is never damaged (the pinned tear is refused) | pipeline.py:192 |
 | cover type (redraw) | weighted pick | `random.Random(seed * 157 + 11)` | subject, logo_card, grim | no clean character to cut out: drawn again among the families that suit the capsule (weights x tone) | subject.py:54 |
 | art look | weighted pick | `_r.Random(seed * 131 + 17)` | picture flatness | how the picture is printed (engrave leans away on a mostly flat picture) | art_look.py:55 |
 | art look | fixed: no dice |  |  | this family prints the picture as it is | art_look.py:56 |
@@ -124,8 +124,8 @@ The art director's choices above are made before any drawing; these are made by 
 | spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:104 |
 | spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:105 |
 | face marks | fixed: no dice |  | family | planned marks with no free spot (each would bury the title, a face, the printed text or another mark), a family that prints the item itself (studio line), or an inset picture that already carries two | labels.py:394 |
-| damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:453 |
-| damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:455 |
+| damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:454 |
+| damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:456 |
 <!-- /generated:ad -->
 
 ## B. Decisions made inside `render` (not in `art_direct`)
