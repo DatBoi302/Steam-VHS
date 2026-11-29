@@ -448,6 +448,12 @@ def darken_rows(A, y0, y1, k0=1., k1=.4):
     if y1 > y0: A[y0:y1] *= np.linspace(k0, k1, y1 - y0)[:, None, None].astype(np.float32)
     return A
 
+def darken_rows_to(A, y0, y1, k1=.42, goal=.22, floor=.12):
+    """darken_rows, but the foot strip is taken down only as far as needed for light type to read: the picture ends up at luminance `goal` (0..1) 40 px above the bottom edge, where the small line sits, or darker than k1 asks for (LT20: a snow-white picture kept a pale-grey foot, so the thin subtitle vanished)"""
+    z = 255. if float(A.max()) > 1.5 else 1.; yb = min(y1, A.shape[0]); lm = float(A[max(0, yb - 100):yb].mean()) / z; n = max(1, yb - y0)
+    need = goal / lm if lm > 1e-3 else k1; k = 1. - (1. - need) / max(.2, 1. - 40. / n)
+    return darken_rows(A, y0, y1, 1., max(floor, min(k1, k)))
+
 # ---------------------------------------------------------------- collector family (the dominant look in the user's 55 reference covers) + font bank by mood
 # ASSETS (per-render logo / hero, set by render) lives in engine/state.py
 

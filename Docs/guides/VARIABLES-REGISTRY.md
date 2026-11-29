@@ -243,7 +243,7 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 | `SYMBOL_KINDS` | `('rating box', 'score stamp', 'emblem', 'studio mark', 'burst')` | 1 |
 | `TAG_P` | `(0.15, 0.2, 0.4)` | 3 |
 | `TEAR_JIT` | `2.6` | 2 |
-| `TITLE_DETECT` | `True` | 2 |
+| `TITLE_DETECT` | `True` | 3 |
 | `TITLE_W` | `1.0` | 1 |
 | `VHS_COMBOS` | `((0.3, (('vhs_box', 58),)), (0.14, (('fmt_vhsc', 64),)), (0.12, (('hif...` | 7 |
 | `VHS_SWAP` | `(('vhs_box', 0.3), ('fmt_vhsc', 0.2), ('fmt_hi8', 0.12), ('hifi_vhs_st...` | 2 |

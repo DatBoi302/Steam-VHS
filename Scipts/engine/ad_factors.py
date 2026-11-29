@@ -31,7 +31,8 @@ class ArtworkProfile:
     costs nothing when no rule needs it. A new factor = one property here; rules cite it by name (codebase pass step 5)."""
 
     def __init__(self, capsule, meta, assets=None, hero_on=False):
-        self.capsule, self.meta, self.assets = capsule, meta, assets or {}
+        from engine.focus import drop_baked_rating
+        self.capsule, self.meta, self.assets = capsule, drop_baked_rating(capsule, meta), assets or {}
         self.art = capsule.convert('RGB')
         self.have_logo = self.assets.get('logo') is not None                     # v3: the logo alone (the hero is an override, not a condition)
         self.hero_on = bool(hero_on) and self.assets.get('hero') is not None     # the user chose art_source 'hero' (the render drops a hero otherwise)

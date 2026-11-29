@@ -13,7 +13,7 @@ from engine.ad_factors import grim_level
 from engine.draw import Noise, blur, palette
 from engine.cutout import apply_cutout
 from engine.fit import unletterbox, unletterbox_box, surround_crop, plan_fit
-from engine.focus import title_boxes_art, note, focus_reset, _area, _ov, subject_cov, obstacle_pen, lint_findings
+from engine.focus import drop_baked_rating, title_boxes_art, note, focus_reset, _area, _ov, subject_cov, obstacle_pen, lint_findings
 from engine.art_look import FLAT_SHARE_T, ENGRAVE_FLAT_W, flat_share, set_art_fx
 from engine.spine import spine_logo_fix, spine_match
 from engine.parts import eff_frame, title_only_art, hero_window, hero_ok, EXPOSED_TEX
@@ -63,7 +63,7 @@ def preflight(capsule, meta=None, assets=None):
 def render(capsule, meta=None, seed=1, style=None, assets=None):
     ASSETS.clear(); ASSETS.update({k: v for k, v in (assets or {}).items() if v is not None}); NOTES.clear(); TRACE.clear(); DC.at_render()
     if ASSETS.get('logo') is not None: ASSETS['logo'] = trim_logo(ASSETS['logo'].convert('RGBA'))
-    meta = meta or Meta(); style = style or Style()
+    meta = drop_baked_rating(capsule, meta or Meta()); style = style or Style()
     if style.art_source != 'hero': ASSETS.pop('hero', None)                  # v3: the cover is made from the capsule. The hero is an override the user chooses (art_source = 'hero'), never a hidden condition: a supplied-but-unchosen hero changes nothing, so the same seed + style gives the same cover whether or not one was downloaded
     elif ASSETS.get('hero') is None: note('artwork source', 'hero', 'capsule', 'no hero picture was supplied')
     if style.logo_title is False and ASSETS.get('logo') is not None: ASSETS.pop('logo')        # 'Plain text' title: no family prints the logo (v2: 8 families ignored the switch)

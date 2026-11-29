@@ -1,6 +1,7 @@
 """What a crop / sticker must not cut or cover: baked-title boxes, logo masks, faces, protect maps, lint, stamp() registration.
 Moved verbatim out of vhs_engine.py (codebase pass step 4); the old names stay importable from vhs_engine."""
 import math, zlib
+from dataclasses import replace
 import numpy as np, cv2
 from PIL import Image
 import logo_engine as LG
@@ -313,3 +314,12 @@ def mark_mask(x, y, a):
     if mm is None: mm = LAYOUT['mark_mask'] = np.zeros((H, W), np.float32)
     a = np.asarray(a, np.float32); a = a / 255. if a.max() > 1.5 else a; h_, w_ = a.shape[:2]; x0, y0 = max(int(x), 0), max(int(y), 0); x1, y1 = min(int(x) + w_, W), min(int(y) + h_, H)
     if x1 > x0 and y1 > y0: mm[y0:y1, x0:x1] = np.maximum(mm[y0:y1, x0:x1], a[y0 - int(y):y1 - int(y), x0 - int(x):x1 - int(x)])
+
+
+def drop_baked_rating(capsule, meta):
+    """LT17: a capsule that prints its own age-rating box (old PEGI / ESRB box art) gets no rating mark from the engine: the meta with its rating blanked, else the meta unchanged"""
+    if not (TITLE_DETECT and getattr(meta, 'rating', '')): return meta
+    try:
+        if VS.baked_rating(np.asarray(capsule.convert('RGB'))): note('rating', 'dropped', 'the art carries its own age-rating box'); return replace(meta, rating='')
+    except Exception: pass
+    return meta

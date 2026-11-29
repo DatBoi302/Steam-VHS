@@ -10,7 +10,7 @@ from engine.draw import font, lum, spaced, swidth
 from engine.focus import _po, note, title_free, _ov, title_clip_risk, prot_win, PRINT, stamp
 from engine.art_look import ink_treat
 from engine.parts import (
-    put_logo, crop_window, wrap2, wide_art, is_wide, fit_extend, ss_layer, put, paste_arr, frosted_spine, vspine_text, darken_rows, MOOD_FONTS, mood_of,
+    put_logo, crop_window, wrap2, wide_art, is_wide, fit_extend, ss_layer, put, paste_arr, frosted_spine, vspine_text, darken_rows, darken_rows_to, MOOD_FONTS, mood_of,
     studio_mark, hero_window, title_logo, grade_hero, soft_spine_colour, make_emblem)
 
 def rounded_thumb(img, w, h, rad=6):
@@ -86,7 +86,7 @@ def build_collector(art, m, st, pal, plan, n, seed):
     if use_logo_front:
         lw_, lh_ = (FW - 84, 230) if place != 'center' else (FW - 110, 300); lg = LG.fit(logo, lw_, lh_)
         if place == 'top': A = darken_rows(A, 0, int(lg.height + 190), .52, 1.)[:, :, :]; cy_ = 66 + lg.height / 2
-        elif place == 'foot': A = darken_rows(A, H - int(lg.height + 230), H, 1., .42); cy_ = H - 70 - lg.height / 2
+        elif place == 'foot': A = darken_rows_to(A, H - int(lg.height + 230), H, .42); cy_ = H - 70 - lg.height / 2
         else: cy_ = H * .5
     paste_arr(ink, A, FX0, 0)
     if use_logo_front:

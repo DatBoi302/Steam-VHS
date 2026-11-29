@@ -7,7 +7,7 @@ from engine.draw import font, lum, spaced, swidth
 from engine.focus import _po
 from engine.parts import (
     tags_fit, tagtxt, tagline, wrap2, ss_layer, put, text_shadow, GROUNDS, stripe_set, vhs_code, rings_logo, boxed, grid_bg, vspine_text, logo_title,
-    paste_masked, window_art, code_chip, rec_mins, rec_table, ultra_chip, hq_chip, layout_flags, darken_rows)
+    paste_masked, window_art, code_chip, rec_mins, rec_table, ultra_chip, hq_chip, layout_flags, darken_rows, darken_rows_to)
 
 def ribbon_corner(d, k, box, cols, sw, r, corner='bl'):
     """concentric rounded stripes around a panel on two sides (left+bottom or right+bottom); the other two sides run off-canvas"""
@@ -49,7 +49,7 @@ def build_ribbon(art, m, st, pal, plan, n, seed):
     if _po(st.grid, r.random() < .5 and gname in ('cream', 'paper')): put(ink, ss_layer(lambda dd, k: grid_bg(dd, k, 119, 0, 600, 900, 36, G['line'] + (255,), 1)))
     put(ink, ss_layer(lambda dd, k: ribbon_corner(dd, k, (X0, 0, X1, Y1), cols, SW, R, 'br' if mir else 'bl')))
     A = window_art(art, X1 - X0, Y1, n, seed)
-    if full: A = darken_rows(A, Y1 - 300, Y1, 1., .42)
+    if full: A = darken_rows_to(A, Y1 - 300, Y1, .42)
     if mir: paste_masked(ink, A, X0, 0, lambda dd, k: dd.rounded_rectangle([-300 * k, -R * k * 2, (X1 - X0) * k, Y1 * k], R * k, fill=255))
     else: paste_masked(ink, A, X0, 0, lambda dd, k: dd.rounded_rectangle([0, -R * k * 2, (X1 - X0) * k + 300, Y1 * k], R * k, fill=255))
     d = ImageDraw.Draw(ink); cw_ = swidth(vhs_code(m), font('orb', 20), 1) + 26; code_chip(d, ((X0 + 14) if chip_side == 'l' else (X1 - 14 - cw_), 16), vhs_code(m), 'orb', 20, G['ink'], G['bg'], pad=(12, 6))

@@ -54,6 +54,19 @@ def title_boxes(rgb):
     """the text lines that are TITLE-sized (cap height >= 3% of the height or width >= 30% of the width): what a crop must keep whole and a sticker must not cover"""
     h, w = rgb.shape[:2]; return [b for b in text_boxes(rgb) if (b[3] - b[1]) >= .03 * h or (b[2] - b[0]) >= .30 * w]
 
+_BR = {}
+def baked_rating(rgb):
+    """True when the capsule carries its own age-rating box (an old PEGI / ESRB box-art corner): small, near-square text in a bottom corner. Then the engine adds no rating mark of its own (LT17: a baked '3+' beside a stamped '13+ TEEN').
+    Rare by design (about 1 capsule in 40 has such a corner box); memoised per picture; False without the text net."""
+    import hashlib
+    key = hashlib.sha1(cv2.resize(rgb, (48, 72), interpolation=cv2.INTER_AREA).tobytes()).hexdigest()[:20]
+    if key in _BR: return _BR[key]
+    h, w = rgb.shape[:2]; out = False
+    for x0, y0, x1, y1 in text_boxes(rgb):
+        bw, bh = x1 - x0, y1 - y0
+        if .033 * h <= bh <= .075 * h and .8 <= bw / max(bh, 1) <= 1.4 and y0 > .70 * h and (x0 < .25 * w or x1 > .75 * w): out = True; break
+    _BR[key] = out; return out
+
 def _cache_dir():
     d = os.environ.get('VHS_SCAN_CACHE') or os.path.join(os.environ.get('TEMP') or os.environ.get('TMPDIR') or '/tmp', 'vhs_scan_cache'); os.makedirs(d, exist_ok=True); return d
 
