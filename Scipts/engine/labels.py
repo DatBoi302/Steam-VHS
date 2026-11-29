@@ -294,6 +294,7 @@ def place_extras(ink, m, st, pal):
         return SK.laurel_badge(t_, (m.year if str(m.year).isdigit() else ''), col=(240, 232, 210), seed=sd_)
     jobs = [(k, False) for k in ex]; built = {}                                                                   # step 5 item 4 (AD3): pass 1 = each mark on its own corners (as before); a mark left over gets pass 2 on the other free corners, so a fallback never takes a corner another mark prefers
     for k, fall in jobs:
+        if k == 'tagband' and LAYOUT.get('tags_printed'): continue
         if not PRINT.once('extra ' + k): continue
         if fall:
             im, gname, kg_, hr_ = built[k]

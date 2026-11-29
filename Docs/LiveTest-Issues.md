@@ -133,3 +133,13 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [ ] **LT70 Spine foot text clipped at the crease** (Door Kickers 249612, gigposter): SCREENPRINT is cut at its left end.
 - [ ] **LT71 Tape-notch on a mint dot-matrix** (Radius 1013791): the notch shows a white cassette-label strip cut by the right edge; reads as a glitch on a clean cover.
 - [ ] **LT73 Blood drips cross the production line** (Radius 1013792): the studio / year text at the top sits in the drips.
+
+## Round 7 (trio_r7: Lost in Anomaly 3312020, Fistful of Frags 265630, Occupy Mars 1802390) - reviewed 2026-11-28 (autonomous)
+- Good: Lost in Anomaly 3313021 / 3313023, Fistful 266630, Occupy 1803391.
+- [x] **LT74 Wide horror title ran off both edges** (3313020, Archivo Black): wrap2 sized the font from the line with MORE characters, so on a tie the narrower line set the size and the wider one overflowed. The widest line (measured) now sets it.
+- [x] **LT75 Tag band text clipped at both ends** (3313022 / 3313023): the band drops tags (3, 2, 1) until the line fits.
+- [x] **LT76 "A  PRODUCTION"** (Occupy Mars 1803392): no studio, no publisher: no credit line.
+- [x] **LT77 18+ box on the horror tagline** (3313022): the tagline and the title block are registered as printed text, so marks are placed clear of them.
+- [x] **LT78 Tags printed twice** (Fistful budget 266631 / 266632): the budget header says the tags, the tag band repeated them; the band is skipped when the family already prints the tags.
+- [ ] **LT79 Plate left behind by an erased title** (Occupy Mars 1803393 / 1803392): the capsule's CO-OP PLAYTEST sits on a yellow parallelogram; the text is erased, the plate stays as a stray yellow wedge. `title_erase._plate_hole` (new, `dev/proto/plate_probe.py` tests it) finds the plate, but this capsule's total hole (41 %) is over the fill gate (21 %), so the paint-out is refused as a whole. Open: either split the title boxes (the three top logo boxes are not needed for a family that keeps the logo) or let a flat plate be filled with its own colour.
+- [ ] **LT80 Notch looks like a glitch on 3 of 12 covers** (Fistful 266631 / 266633, Occupy 1803390 / 1803392): the tape-grab notch shows a white / blue strip at the right edge. It is the owner's feature (24 % of covers); worth asking whether the strip should be darker / smaller.

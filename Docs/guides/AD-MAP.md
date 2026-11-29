@@ -124,7 +124,7 @@ The art director's choices above are made before any drawing; these are made by 
 | spine colour | fixed: no dice |  |  | this family prints a stock spine | spine.py:103 |
 | spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:104 |
 | spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:105 |
-| face marks | fixed: no dice |  | family | planned marks with no free spot (each would bury the title, a face, the printed text or another mark), a family that prints the item itself (studio line), or an inset picture that already carries two | labels.py:396 |
+| face marks | fixed: no dice |  | family | planned marks with no free spot (each would bury the title, a face, the printed text or another mark), a family that prints the item itself (studio line), or an inset picture that already carries two | labels.py:397 |
 | damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:465 |
 | damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:467 |
 <!-- /generated:ad -->

@@ -18,11 +18,36 @@ def _glyph_hole(art, boxes, shape):
         else: hole[y0:y1, x0:x1] = 1
     return hole if cov else None
 
+PLATE_TOL = 34.; PLATE_MAX = 6.0      # LT79: colour distance within which a pixel counts as the flat plate behind a title; the plate may be at most this many times the title box's area
+def _plate_hole(rgb, hole, boxes):
+    """a title that sits on a FLAT coloured plate (Occupy Mars: white lettering on a yellow parallelogram) left the plate behind once the glyphs were painted out, a stray yellow wedge on the picture. The plate = the region of the ring colour round the glyphs, connected to the title box; it joins the fill hole when it is a clean flat colour and not larger than PLATE_MAX x the box"""
+    h_, w_ = rgb.shape[:2]; was_none = hole is None; lab = rgb.astype(np.float32)
+    if was_none:
+        hole = np.zeros((h_, w_), np.uint8)
+        for b in boxes: hole[max(0, int(b[1]) - 8):min(h_, int(b[3]) + 8), max(0, int(b[0]) - 8):min(w_, int(b[2]) + 8)] = 1      # no glyph mask: the title rectangles are the hole (what the fill does by default)
+    out = hole.copy(); grown = False
+    for b in boxes:
+        x0, y0, x1, y1 = max(0, int(b[0])), max(0, int(b[1])), min(w_, int(b[2])), min(h_, int(b[3]))
+        if x1 - x0 < 8 or y1 - y0 < 6: continue
+        X0, Y0, X1, Y1 = max(0, x0 - 90), max(0, y0 - 50), min(w_, x1 + 90), min(h_, y1 + 50)
+        hw = hole[Y0:Y1, X0:X1].astype(np.uint8); ring = cv2.dilate(hw, np.ones((9, 9), np.uint8)) - hw; near_box = np.zeros_like(ring); near_box[max(0, y0 - 14 - Y0):(y1 + 14 - Y0), max(0, x0 - 14 - X0):(x1 + 14 - X0)] = 1; ring = ring * near_box
+        if int(ring.sum()) < 60: continue
+        px = lab[Y0:Y1, X0:X1][ring > 0]; med = np.median(px, 0)
+        if (np.linalg.norm(px - med, axis=1) < PLATE_TOL).mean() < .6 or (med.max() - med.min()) < 40: continue      # not a flat, coloured plate (a photo / gradient / grey plate is left to the normal fill)
+        near = (np.linalg.norm(lab[Y0:Y1, X0:X1] - med, axis=2) < PLATE_TOL).astype(np.uint8) | hw
+        n_, cc = cv2.connectedComponents(near, connectivity=4)
+        ids = [i for i in np.unique(cc[ring > 0]) if i > 0]
+        if not ids: continue
+        plate = np.isin(cc, ids).astype(np.uint8); area = (x1 - x0) * (y1 - y0)
+        if plate.sum() > PLATE_MAX * area or plate.sum() < .3 * area: continue
+        out[Y0:Y1, X0:X1] |= cv2.dilate(plate, np.ones((5, 5), np.uint8)).astype(out.dtype); grown = True
+    return out if (grown or not was_none) else None
+
 def inpaint_baked(art, boxes, max_hole=.21, gate=True, soften=False):
     """the capsule art with its baked title painted out (MI-GAN through vhs_models, gated), or None when onnxruntime / the model is missing or the result would smear.
     The owner's idea (2026-11-02): when the 1x fill is rejected for a seam / ghost letters / busy ring, retry on an UPSCALED copy (2x, then 3x: finer mask edges and more pixels around the glyphs) and downsample the result; measured 3 of 12 stubborn capsules rescued (Palia, Prototype, House Flipper); a hole the gate calls too large or a smear is never retried"""
     try:
-        import vhs_models as VM; rgb = np.asarray(art.convert('RGB')); bx = [tuple(int(v_) for v_ in b) for b in boxes]; info = {}; gh_ = _glyph_hole(art, bx, rgb.shape)
+        import vhs_models as VM; rgb = np.asarray(art.convert('RGB')); bx = [tuple(int(v_) for v_ in b) for b in boxes]; info = {}; gh_ = _plate_hole(rgb, _glyph_hole(art, bx, rgb.shape), bx)
         res = VM.inpaint_title(rgb, bx, pad=8, max_hole=max_hole, info=info, gate=gate, mask=gh_)
         if res is None and info.get('reason') in ('seam', 'residual_text', 'busy_ring'):
             for sc in (2, 3):
