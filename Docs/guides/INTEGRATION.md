@@ -1,5 +1,7 @@
 # Wiring the VHS engine into Game Page Enhancer
 
+> **Plugin agent: start with `PLUGIN-AGENT-START-HERE.md`** (menu rebuild, module install, optional models) and `PLUGIN-FLAGS-FULL.md` (every flag, generated).
+
 For the agent that owns `D:\Code Projects\Steam Plugins\Game Page Enhancer`. Everything here was built and tested in this folder; nothing was changed in the plugin.
 
 ## Decision: ship the engine as a frozen sidecar the Lua backend starts hidden
