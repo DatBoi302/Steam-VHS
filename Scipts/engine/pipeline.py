@@ -174,6 +174,7 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
     grime = 1 - .16 * wr * pf['grime'] * np.exp(-de / 30.)[..., None] * (.5 + n.lf(30, 17)[..., None])
     out = paper * grime * (Lm + (1 - Lm) * T) * shade[..., None] + spec[..., None]                      # subtractive print model
     if exb_ and float(Lm.max()) > .05: E_ = np.clip((Lm - .30) / .5, 0, 1); fb_, tn_, _ = _ex(); out = out * (1 + E_ * (tn_ - 1)) + E_ * fb_            # exposed paper: dirt / yellow patches (many shades of white) and fibre grain
+    if pf['edge'] > 0 and WD.EDGE_LIP_BASE > 0: lipb_ = np.clip(blur(edge, .7) * (1 - blur(edge, .7)) * 4., 0, 1); out = out * (1 - WD.EDGE_LIP_BASE * lipb_[..., None])      # where the ink film ends on the worn edge: a thin dark line (the print has thickness): on a light cover the pale board alone would not show the edge at all (owner 2026-11-29)
     if wet is not None:
         k = pf['stain'] * min(wr, 2) / 1.3
         out = out * (1 - np.clip(wet * .30 * k, 0, .8)[..., None] * np.array([.10, .18, .34], np.float32))         # brown/yellow stain

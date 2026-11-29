@@ -345,9 +345,17 @@ STRIPES = {'rainbow': [(84, 22, 170), (176, 34, 196), (244, 42, 72), (255, 112, 
 
 def hsv_hue(rgb): return float(cv2.cvtColor(np.uint8([[rgb]]), cv2.COLOR_RGB2HSV)[0, 0, 0]) * 2
 
+def art_sat(pal):
+    """how colourful the artwork is, 0..1 (HSV saturation of its dominant colour)"""
+    return float(cv2.cvtColor(np.uint8([[pal['dominant']]]), cv2.COLOR_RGB2HSV)[0, 0, 1]) / 255.
+
+def match_stripes(name, st, pal):
+    """B2 (owner 2026-11-29: a full rainbow on neutral / grey art is jarring): when the player did not choose a stripe set and the picture is nearly colourless, the stripes take the picture's own hue family (stripe_set 'art', whose saturation also follows the picture)"""
+    return 'art' if (getattr(st, 'stripes', None) is None and name in ('rainbow', 'sunset', 'cool') and art_sat(pal) < .26) else name
+
 def stripe_set(name, pal):
     if name == 'art':
-        h = hsv_hue(pal['raw_accent']); return [hsv_to_rgb((h + o) % 360, s_, v_) for o, s_, v_ in ((-26, .55, .98), (-13, .76, .96), (0, .88, .90), (13, .92, .74), (26, .86, .52))]          # round 7 (owner): hue-matched to the picture = ONE colour family stepped pale -> deep (it was a full rainbow centred on the hue, which matched nothing)
+        h = hsv_hue(pal['raw_accent']); k_ = float(np.clip(.5 + 2.0 * art_sat(pal), .5, 1.)); return [hsv_to_rgb((h + o) % 360, s_ * k_, v_) for o, s_, v_ in ((-26, .55, .98), (-13, .76, .96), (0, .88, .90), (13, .92, .74), (26, .86, .52))]          # round 7 (owner): hue-matched to the picture = ONE colour family stepped pale -> deep (it was a full rainbow centred on the hue, which matched nothing)
     return STRIPES[name]
 
 def ell(text, f, max_w, sp=0): return text if swidth(text, f, sp) <= max_w else ellipsize(text, f, max_w, sp)

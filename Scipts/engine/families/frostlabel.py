@@ -57,10 +57,10 @@ def build_frostlabel(art, m, st, pal, plan, n, seed):
     fill_ = has_baked and ph >= 76; compact_ = ph < 120                                                                          # a plate with only a credit line is bare paper: a light spec strip gives it a purpose (the owner 2026-11-05)
     ct, fc = credit(m, FW - 60, 17, 12, 3); spaced(d, (cx, H - (16 if (fill_ and compact_) else 30 if (not has_baked or fill_) else ph // 2 + 4)), ct, fc, tuple(int(c * .45) for c in DK), 3, 'm')
     if fill_:
-        rf = random.Random(seed * 29 + 5); x0f, x1f = FX0 + 30, W - 30; y0f = py0 + (16 if compact_ else 26); y1f = H - (32 if compact_ else 56); lab = tuple(int(c * .5) for c in DK); fL = font('med', 13); fV = font('bebas', 28); code = vhs_code(m); gen = (m.tags[0] if m.tags else 'VIDEO').upper()
+        rf = random.Random(seed * 29 + 5); x0f, x1f = FX0 + 30, W - 30; y0f = py0 + (16 if compact_ else 26); y1f = H - (32 if compact_ else 56); lab = tuple(int(c * .5) for c in DK); fL = font('med', 14 if compact_ else 15); fV = font('bebas', 28); code = vhs_code(m); gen = (m.tags[0] if m.tags else 'VIDEO').upper()
         if compact_ or rf.random() < .62:                                                                                  # three ruled spec cells: label over value
             cells_ = [('RUNNING TIME', code.split('-')[1] + ' MIN'), ('RELEASED', str(m.year)), rf.choice([('SOUND', 'HI-FI STEREO'), ('SOUND', 'NTSC STEREO'), ('FORMAT', 'VHS HQ'), ('GENRE', min([t_.upper() for t_ in m.tags] or ['VIDEO'], key=len)[:14])])]
-            cw_ = (x1f - x0f) / 3; yc_ = (y0f + y1f) / 2; ly_, vy_, vh_ = (-10, 11, 25) if compact_ else (-15, 14, 29)
+            cw_ = (x1f - x0f) / 3; yc_ = (y0f + y1f) / 2; ly_, vy_, vh_ = (-10, 11, 25) if compact_ else (-17, 16, 32)
             for i, (lb_, vl_) in enumerate(cells_):
                 xc_ = x0f + cw_ * (i + .5); spaced(d, (xc_, yc_ + ly_), lb_, fL, lab, 2, 'm'); fv_, _ = fit_font('bebas', vl_, cw_ - 18, vh_, 14, 1); spaced(d, (xc_, yc_ + vy_), vl_, fv_, DK, 1, 'm')
                 if i: d.line([x0f + cw_ * i, yc_ - (20 if compact_ else 26), x0f + cw_ * i, yc_ + (22 if compact_ else 28)], fill=lab, width=1)

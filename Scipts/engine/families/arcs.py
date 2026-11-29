@@ -8,12 +8,12 @@ from engine.state import ASSETS, LAYOUT
 from engine.base import ImageDraw, W, H
 from engine.draw import font, lum, spaced, swidth, fit_font, hsv_to_rgb
 from engine.focus import _po, reg
-from engine.parts import put_logo, tagtxt, tagline, ss_layer, put, paste_arr, stripe_set, vspine_text, window_art, rec_mins, MOOD_FONTS, mood_of
+from engine.parts import match_stripes, put_logo, tagtxt, tagline, ss_layer, put, paste_arr, stripe_set, vspine_text, window_art, rec_mins, MOOD_FONTS, mood_of
 
 def build_arcs(art, m, st, pal, plan, n, seed):
     """rainbow-arc sleeve v3 (round 6 overhaul, PROTOTYPE): a 70s supergraphic - one fat rainbow band runs up the side of the cover, TURNS the corner round the picture and runs off the far edge; the picture panel is the innermost shape of that turn (one big rounded corner, white mat, soft shadow), title in the clear zone above the turn, format plate in the foot. Mirrored on half the seeds; band width, corner radius and panel top are seeded. (v2 - a fan of arcs behind an arch / round window + a corner echo - is in git before round 6)"""
     import random
-    r = random.Random(seed * 131 + 59); fsub, fbig = MOOD_FONTS[mood_of(m)]; logo = ASSETS.get('logo'); cols = stripe_set(_po(st.stripes, r.choice(['rainbow', 'cool', 'sunset', 'muted', 'art'])), pal); K = len(cols)
+    r = random.Random(seed * 131 + 59); fsub, fbig = MOOD_FONTS[mood_of(m)]; logo = ASSETS.get('logo'); cols = stripe_set(match_stripes(_po(st.stripes, r.choice(['rainbow', 'cool', 'sunset', 'muted', 'art'])), st, pal), pal); K = len(cols)
     h_, s_, v_ = cv2.cvtColor(np.uint8([[pal['raw_accent']]]), cv2.COLOR_RGB2HSV)[0, 0] / np.array([1., 255., 255.]); tint = hsv_to_rgb(float(h_) * 2, float(np.clip(s_ * .5, .12, .5)), .16)
     g0, g1 = r.choice([((226, 226, 224), (150, 152, 156)), ((240, 234, 222), (186, 176, 160)), ((60, 62, 68), (16, 16, 20)), (tuple(int(c * 1.5) for c in tint), tint), ((244, 232, 204), (222, 196, 150)), ((38, 44, 74), (12, 14, 30)), ((232, 214, 190), (196, 150, 120)), (tuple(int(c * 1.5) for c in tint), tint)]); dark = lum(g0) < .2; INK = (236, 230, 220) if dark else (58, 52, 54)                                      # softened inks: no pure black / white type on the sleeve        # v3: + warm cream, deep navy, clay, and the art-tinted ground twice (the two pale greys made most Arcs sleeves look washed out; they stay as two of eight)
     cols = [tuple(int(c * .90 + g * .10) for c, g in zip(cc, g1)) for cc in cols]                                        # the bands sit in the paper, a touch of the ground in every colour

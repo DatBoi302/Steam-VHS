@@ -127,7 +127,7 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 | `peel` | 0.0 |
 | `lift` | 0.0 |
 | `nibble` | 0.0 |
-| `residue` | 1.0 |
+| `residue` | 0.55 |
 | `ring` | 0.0 |
 | `tide` | 0.5 |
 | `strip` | 0.22 |
@@ -137,16 +137,19 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 
 | name | value |
 |---|---|
+| `EDGE_CRISP` | 1 |
 | `EDGE_HALO` | 0.32 |
 | `EDGE_HALO_R` | 10.0 |
 | `EDGE_HALO_T` | 0.5 |
 | `EDGE_HALO_W` | 0.3 |
 | `EDGE_INK_KEEP` | 0.1 |
-| `EDGE_LIP` | 0.085 |
-| `EDGE_LIP_S` | 1.3 |
+| `EDGE_LIP` | 0.12 |
+| `EDGE_LIP_BASE` | 0.16 |
+| `EDGE_LIP_S` | 0.8 |
 | `EDGE_LONG_P` | 0.22 |
 | `EDGE_SOFT` | 0.07 |
 | `EDGE_STREAK` | 0.42 |
+| `EDGE_WISP` | 0.3 |
 
 ### C5. Other wear constants
 

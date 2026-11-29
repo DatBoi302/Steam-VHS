@@ -111,9 +111,9 @@ The art director's choices above are made before any drawing; these are made by 
 |---|---|---|---|---|---|
 | cover type (title) | one of a list, equal odds | `random.Random(seed * 211 + 3)` | title_baked, title_erasable | the baked title can't be painted out: a family whose title IS the artwork's | pipeline.py:106 |
 | art look | weighted pick | `random.Random(seed * 131 + 23)` |  | a gig poster always prints its picture in its own inks | pipeline.py:113 |
-| tear | yes / no chance | `rng` | profile, wear | profile tear x wear | pipeline.py:191 |
-| tear | fixed: no dice |  |  | set by the style | pipeline.py:192 |
-| tear | fixed: no dice |  |  | hard rule: a sleeved cover is never damaged (the pinned tear is refused) | pipeline.py:193 |
+| tear | yes / no chance | `rng` | profile, wear | profile tear x wear | pipeline.py:192 |
+| tear | fixed: no dice |  |  | set by the style | pipeline.py:193 |
+| tear | fixed: no dice |  |  | hard rule: a sleeved cover is never damaged (the pinned tear is refused) | pipeline.py:194 |
 | cover type (redraw) | weighted pick | `random.Random(seed * 157 + 11)` | subject, logo_card, grim | no clean character to cut out: drawn again among the families that suit the capsule (weights x tone) | subject.py:54 |
 | art look | weighted pick | `_r.Random(seed * 131 + 17)` | picture flatness | how the picture is printed (engrave leans away on a mostly flat picture) | art_look.py:57 |
 | art look | fixed: no dice |  |  | this family prints the picture as it is | art_look.py:58 |
@@ -125,8 +125,8 @@ The art director's choices above are made before any drawing; these are made by 
 | spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:107 |
 | spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:108 |
 | face marks | fixed: no dice |  | family | planned marks with no free spot (each would bury the title, a face, the printed text or another mark), a family that prints the item itself (studio line), or an inset picture that already carries two | labels.py:398 |
-| damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:465 |
-| damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:467 |
+| damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:472 |
+| damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:474 |
 <!-- /generated:ad -->
 
 ## B. Decisions made inside `render` (not in `art_direct`)

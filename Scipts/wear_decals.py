@@ -11,7 +11,7 @@ import os, sys, numpy as np, cv2
 W, H, SPINE = 600, 900, 121
 KINDS = ['fray', 'edgewear', 'creases', 'scratches', 'peel', 'lift', 'nibble', 'residue', 'ring', 'tide', 'strip', 'sharpie']
 # peel / lift / nibble are BLOCKED from the pool (weight 0, owner 2026-11-20): they expose a clean second layer of card under the print, but a VHS sleeve is one thick board (particle-board like): tearing the top off shows more of the same worn board, never a clean sheet. They stay in the code and still run when forced (FORCE_DAMAGE / force=[...]).
-WEIGHTS = {'fray': 1.6, 'edgewear': 2.2, 'creases': 1.3, 'scratches': 1.0, 'peel': 0., 'lift': 0., 'nibble': 0., 'residue': 1.0, 'ring': 0., 'tide': .5, 'strip': .22, 'sharpie': .05}
+WEIGHTS = {'fray': 1.6, 'edgewear': 2.2, 'creases': 1.3, 'scratches': 1.0, 'peel': 0., 'lift': 0., 'nibble': 0., 'residue': .55, 'ring': 0., 'tide': .5, 'strip': .22, 'sharpie': .05}
 PAPER = np.array([244, 240, 228], np.float32)
 _RES = os.path.join(os.environ.get('VHS_RES_DIR') or (os.path.join(os.path.dirname(sys.executable), 'resources') if getattr(sys, 'frozen', False) else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'Resources')), 'wear')      # frozen sidecar: <exe dir>/resources/wear (build_sidecar.ps1 copies it)
 _CACHE = {}; _C = {}
@@ -328,6 +328,9 @@ def sharpie(out, rng, s, card):
     m = np.clip(_blur(m, .8) * 1.5, 0, 1) * (.8 + .2 * _noise(rng, 2)); return _mix(out, col, m * .88)
 
 # Worn-edge fade + fibre fuzz (owner 2026-11-20): the believable edges do not go ink -> clean white in one pixel. The ink THINS over a few px (a halo where some colour is still there), the board that shows is not quite white (a little of the ink stays: INK_KEEP), and short fibres / fingers of lifted ink run INTO the sheet from the edge. Shared by the base `edge` layer in render() and by `edgewear`; the one place to tune it.
+FLUFF = .17; EDGE_WISP = .30      # fine fibre noise on the crisp loss boundary (score units), and how much ink the wisps beyond it lift
+EDGE_LIP_BASE = .16      # darkness of the thin line where the ink ends on the base worn edge (0 = none)
+EDGE_CRISP = 1      # 1 = crisp hard-threshold edge loss (no thinned-ink halo): 0 brings the graded halo back
 EDGE_SOFT = .07      # antialiasing width of the ink / paper boundary in the erosion score (0 = the old hard threshold, which stair-stepped into black pixel teeth at full res; owner B1 2026-11-21)
 EDGE_HALO = .32; EDGE_INK_KEEP = .10; EDGE_STREAK = .42; EDGE_HALO_R = 10.; EDGE_HALO_T = .50; EDGE_HALO_W = .30      # halo: reach (px, x k), where it starts (score) and how fast it deepens; max ink lifted in the halo = EDGE_HALO
 
@@ -340,10 +343,14 @@ def edge_fields(seed):
 
 def edge_grade(sc, thr, stip, sch, soft=None):
     """erosion score -> graded alpha: the core (score `sc` over the threshold) keeps a trace of ink; around it a wide HALO (score `sch`, same noise but a longer reach) where the ink has only thinned, broken up by ink flecks (stip 0..1)"""
+    if EDGE_CRISP:        # owner 2026-11-29: the graded halo / skirt look read blurry and low-res. Now a crisp fluffy boundary: the loss threshold carries fine isotropic fibre noise (cauliflower lobes of 1-3 px, like the scanned tuft the owner likes), wisps of thinned ink break up into the same noise instead of a smooth haze
+        r_ = np.random.default_rng(int(abs(float(sc[::7, ::7].sum())) * 1000) % (1 << 31)); fz = sum(cv2.GaussianBlur(r_.standard_normal(sc.shape).astype(np.float32), (0, 0), sg) / (cv2.GaussianBlur(r_.standard_normal(sc.shape).astype(np.float32), (0, 0), sg).std() + 1e-6) * w for sg, w in ((.65, .6), (1.5, .4)))
+        core = (sc + FLUFF * fz > thr).astype(np.float32); wisp = np.clip((sch + FLUFF * fz - EDGE_HALO_T) / EDGE_HALO_W, 0, 1) ** 1.4 * EDGE_WISP * np.clip(.6 + .8 * fz, 0, 1)
+        return np.maximum(core * (1 - EDGE_INK_KEEP * (.4 + 1.2 * stip)), wisp * (1 - core))
     soft = EDGE_SOFT if soft is None else soft; core = ((sc > thr).astype(np.float32) if soft <= 0 else np.clip((sc - thr) / soft + .5, 0, 1)); halo = np.clip((sch - EDGE_HALO_T) / EDGE_HALO_W, 0, 1) ** 1.4 * EDGE_HALO * stip
     return np.maximum(core * (1 - EDGE_INK_KEEP * (.4 + 1.2 * stip)), halo * (1 - core))
 
-PAPER_FIBRE = 8.; PAPER_FIBRE_LF = 3.2; EDGE_LIP = .085; EDGE_LIP_S = 1.3      # exposed board: fibre grain (grey levels), slow cloud, and the thin darker lip where the ink film ends (ink has thickness)
+PAPER_FIBRE = 8.; PAPER_FIBRE_LF = 3.2; EDGE_LIP = .12; EDGE_LIP_S = .8      # exposed board: fibre grain (grey levels), slow cloud, and the thin darker lip where the ink film ends (ink has thickness)
 def _fibre(rng):
     """felted-board structure for an exposed paper area (grey levels, +-): short hair fibres running every way (two stretched noise fields, crossed), a faint slow cloud, no dots. Reads as paper, not as a flat cream fill"""
     a = cv2.GaussianBlur(rng.standard_normal((H, W)).astype(np.float32), (0, 0), sigmaX=2.6, sigmaY=.55); b = cv2.GaussianBlur(rng.standard_normal((H, W)).astype(np.float32), (0, 0), sigmaX=.55, sigmaY=2.6)
@@ -360,7 +367,7 @@ def exposed_paper(seed):
     return fib, tone.astype(np.float32), _blur(rm, .8)
 
 # INK SHIFT (owner 2026-11-21, tier 3 of his edge benchmark): between the intact print and the bare paper there is a layer that is still clearly inked but blotchy, like water damage: the ink has thinned unevenly, shifted and bled into uneven shapes, pooled darker at the rims of the blotches. Patchy along the edge, soft shapes only (never dots).
-INKSHIFT = 1.; INKSHIFT_R = 16.; INKSHIFT_LOSS = .26; INKSHIFT_WARP = 3.0; INKSHIFT_POOL = .20; INKSHIFT_BLEED = .5; INKSHIFT_T = .56; INKSHIFT_EDGE = .05
+INKSHIFT = 1.; INKSHIFT_R = 16.; INKSHIFT_LOSS = .26; INKSHIFT_WARP = 3.0; INKSHIFT_POOL = .20; INKSHIFT_BLEED = .25; INKSHIFT_T = .56; INKSHIFT_EDGE = .05
 def ink_shift(T, seed, de, k):
     """print T (H,W,3 in 0..1) -> the same print with ink-shift blotches near the sheet edge; k = worn-edge strength (wear x profile edge). Blotches have DEFINED uneven edges (a threshold of two noise scales + the fibre streaks, antialiased), a mottled thin-ink fill, and a darker pooled rim"""
     if INKSHIFT <= 0 or k <= 0: return T
@@ -384,7 +391,7 @@ def _fill(rng):
 EDGEWEAR_SOFT = .07; BITE_FIBRE = 16.; BITE_SOFT = 3.5      # antialiased loss boundary (the hard threshold stair-stepped at full res: owner B1 2026-11-21); bite rim fibre amplitude (px) and softness (px)
 EDGE_LONG_P = .22; CORNER_LOSS_P = .35; CORNER_R = (20., 46.)      # edgewear variety: chance of a long gentle run along a whole edge; chance of a corner loss and its radius range (px)
 REMNANT_T = .42; REMNANT_W = .30; REMNANT_R = 6.; REMNANT_A = .62      # leftover-ink streaks inside an edge loss: threshold / softness of the streak field (x2), reach (px x k), how much of the ink they keep
-EDGEWEAR_SKIRT = .42; EDGEWEAR_SKIRT_S = 3.6; EDGEWEAR_HF = .24; EDGEWEAR_STIP = 1.0; EDGEWEAR_MIN_ISLAND = 70; EDGEWEAR_ISLAND_EDGE = 10      # edgewear speckle control (owner 2026-11-21: 'I really do not like that speckling style'): pixel-scale noise in the erosion score (was .5) / in the ink-fleck map (was x2.4) made confetti islands; the boundary is now lumpy + fibre-streaked, and detached islands under EDGEWEAR_MIN_ISLAND px are dropped
+EDGEWEAR_SKIRT = .24; EDGEWEAR_SKIRT_S = 2.2; EDGEWEAR_HF = .24; EDGEWEAR_STIP = 1.0; EDGEWEAR_MIN_ISLAND = 70; EDGEWEAR_ISLAND_EDGE = 10      # edgewear speckle control (owner 2026-11-21: 'I really do not like that speckling style'): pixel-scale noise in the erosion score (was .5) / in the ink-fleck map (was x2.4) made confetti islands; the boundary is now lumpy + fibre-streaked, and detached islands under EDGEWEAR_MIN_ISLAND px are dropped
 def _islands(m, lim=None):      # a detached piece must reach the sheet edge (EDGEWEAR_ISLAND_EDGE px) or be big: a paper-white island floating inside the ink reads as a speck
     """drop detached specks from an edge-loss mask (keeps the loss connected to the sheet edge, no confetti)"""
     lim = EDGEWEAR_MIN_ISLAND if lim is None else lim; b = (m > .25).astype(np.uint8); n, lab, st, _ = cv2.connectedComponentsWithStats(b, connectivity=8)
