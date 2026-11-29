@@ -13,6 +13,8 @@ from engine.subject import _logo_card, _subject_redraw, _subject_art, _subject_g
 def build_noirpanel(art, m, st, pal, plan, n, seed):
     """roadmap V2 experiment (Max Payne 3 sleeve): a black, chipped sleeve; a blank white panel carrying the SUBJECT as a hard two-tone ink print (the backdrop is left as paper); a small white header over it, the title below in the accent colour (a trailing numeral in white), the credit line above the title; the spine is black with the studio mark, a big vertical accent title and the VHS box. Needs the cut-out character (like cutposter / atari), else falls back to `layered`"""
     fgA = _subject_gate(art)
+    from engine.art_look import colour_driven
+    if colour_driven(art) and not (st.pin or st.allowed) and not _logo_card(art): LAYOUT.pop('hero_used', None); note('noirpanel', 'two-tone ink', 'redrawn as a subject card', 'the picture is told apart by colour, not brightness: a luminance ink would be black blobs (LT88)'); return _subject_redraw(art, m, st, pal, plan, n, seed)
     import art_styles as AS
     r = random.Random(seed * 79 + 17); FX0 = CN.GEO.face_x0; FW = W - FX0; BLK = (15, 14, 15); TX = (244, 242, 236); PAP = np.array(r.choice([(244, 242, 236), (240, 238, 228), (247, 246, 242)]), np.float32) / 255; INK = np.array([13, 12, 14], np.float32) / 255
     h_, s_, v_ = cv2.cvtColor(np.uint8([[pal['raw_accent']]]), cv2.COLOR_RGB2HSV)[0, 0] / np.array([1., 255., 255.]); RED = hsv_to_rgb(float(h_) * 2, .86, .86) if (s_ > .42 and v_ > .3 and (float(h_) * 2 < 52 or float(h_) * 2 > 349)) else (206, 38, 46)                      # accent only when it is already red / orange / gold; any other hue -> the sleeve's red

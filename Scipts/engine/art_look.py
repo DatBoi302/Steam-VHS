@@ -47,6 +47,15 @@ def fx_weights(art):
     if flat_share(art) > FLAT_SHARE_T: w[1 + FX_KINDS.index('engrave')] *= ENGRAVE_FLAT_W
     return ['none'] + FX_KINDS, w
 
+COLOUR_DRIVEN_T = .70      # luma spread / chroma spread of the picture below which its structure lives in HUE, not brightness
+def colour_driven(art):
+    """LT88: True when the picture is told apart by colour more than by brightness (flat low-poly / vector art: ski lifts .65, Crystal Crisis .55; painted or photographic art .9 and up): a hard luminance ink (the noirpanel two-tone) turns it into black blobs"""
+    try:
+        lab = cv2.cvtColor(np.asarray(art.convert('RGB').resize((150, 225))), cv2.COLOR_RGB2LAB).astype(np.float32); sl = float(lab[..., 0].std()) / 255. * 100.; sc = float(np.sqrt(lab[..., 1].var() + lab[..., 2].var()))
+        return sc > 1e-3 and sl / sc < COLOUR_DRIVEN_T
+    except Exception: return False
+
+HIGHKEY_MED = .62      # LT88: the median luma above which a hard art look is dropped
 DARK_ART_P85 = .40      # LT61: the 85th-percentile luma below which a hard art look is swapped for the soft colour map
 
 def set_art_fx(style, seed, art, soft_only=False):
@@ -60,6 +69,7 @@ def set_art_fx(style, seed, art, soft_only=False):
     if soft_only and kind not in (None, 'none', 'gradmap'): kind = 'none'; DC.note('art look', 'an inpainted capsule: only soft looks (a hard look shows the painted-out seam)', result='none')                                   # an inpainted capsule: posterising / halftoning amplifies the faint seam of the painted-out title into a ghost band
     if kind not in (None, 'none', 'gradmap') and subject_edges(cv2.cvtColor(np.asarray(art.convert('RGB')), cv2.COLOR_RGB2GRAY).astype(np.float32)) < .11: kind = 'gradmap'; DC.note('art look', 'a hazy picture has no detail to quantise: the soft colour-map look', result='gradmap')      # a hazy, blurred render (Aim Lab) has no detail to quantise: posterise / stencil / comic turn its smooth gradients into lumpy contour blobs, so only the soft colour-map look runs
     if kind not in (None, 'none', 'gradmap') and float(np.percentile(np.asarray(art.convert('L'), np.float32) / 255., 85)) < DARK_ART_P85: kind = 'none'; DC.note('art look', 'a dark picture has no highlights to quantise: a hard look (stencil, poster, riso ...) turns the subject into a flat blob (LT61 / LT52); printed plain instead (the colour map leaves the un-mapped baked-title box as a grey band under the logo, LT67)', result='none')
+    if kind not in (None, 'none', 'gradmap') and float(np.median(np.asarray(art.convert('L'), np.float32) / 255.)) > HIGHKEY_MED: kind = 'none'; DC.note('art look', 'a high-key picture (mostly snow / sky / paper white) has nothing to cut a stencil from: the three inks turn it into black blobs on paper (LT88)', result='none')
     if kind in (None, 'none'): return
     r = _r.Random(seed * 131 + 19); hh, ss, vv = hue_stats(art)[0], 0, 0
     mid_h = [cv2.cvtColor(np.uint8([[c[1]]]), cv2.COLOR_RGB2HSV)[0, 0, 0] * 2. for c in FX_RAMPS]; dist = [min(abs(m_ - hh), 360 - abs(m_ - hh)) for m_ in mid_h]

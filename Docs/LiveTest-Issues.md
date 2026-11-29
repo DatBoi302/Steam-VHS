@@ -178,3 +178,8 @@ Re-rendered all 10 backlog games x 4 gens on the current engine (`Review/live/re
 - [x] Worn edges second pass: the crisp boundary is resolved at 2x (`wear_decals.EDGE_SS`) and area-averaged back: sub-pixel fibre lobes and true antialiasing instead of 1-px stair-steps.
 - [x] **LT87 Pixel-art palette lost a small colourful subject** (Blockpost Legacy, pixelart family: the character became a pale-blue ghost on dark art). `art_styles.PIX_VIVID`: vivid cells count 5x extra when the palette is cut. Seen on 3 seeds: blue helmet, skin, rifle readable.
 - Round 12 critique gens (`Review/live/trio_r12/`, Brawlhalla / House of the Dying Sun / Blockpost Legacy): otherwise clean.
+
+## Round 14, 2026-11-30 (When Ski Lifts Go Wrong / Deceit / Crystal Crisis, then S.T.A.L.K.E.R. / Grog / Everspace)
+- [x] **LT88 Hard ink on colour-told art** (When Ski Lifts Go Wrong, noirpanel: the skier became black blobs on paper). `art_look.colour_driven` (luma spread / chroma spread < .70: flat low-poly / vector art) now sends an AD-drawn noirpanel to the subject-card path; `art_look.HIGHKEY_MED` (.62) drops a hard art look on a mostly-white picture. A pinned noirpanel is still printed as asked.
+- [x] **LT89 Title clipped by the crop** (same game, paperprint: the G of WRONG cut at the sheet edge, title only 5 px narrower than the window). `focus.title_clip_risk`: a title line within `TITLE_CLIP_MARGIN` (26 px) of the window width counts as clipped, and `TITLE_CLIP_WORST` .035 -> .018; the art is scaled to the width and extended instead.
+- Round 14 second trio (`Review/live/trio_r14/`): clean.
