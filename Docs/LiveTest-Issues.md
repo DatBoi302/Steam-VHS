@@ -115,3 +115,11 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT61 / LT52 / LT39 Subject blob** (2652332): not dot-matrix: the stencil art look (3 % odds) on a dark picture. A hard art look on a picture whose 85th-percentile luma is below .40 now falls back to the soft colour map (`art_look.DARK_ART_P85`). Seen on 2652332: the soldier reads again.
 - [ ] **LT67 Grey band under the logo's second line** (2652332 with gradmap): the gradmap art look turns something behind MERCENARISM into a grey strip (visible only when the map is on; probably the baked-title keep box). Open.
 - [ ] **LT68 18+ box mid-left over the arm** (collector, foot lockup): the fallback corner is the picture box's bottom-left, which sits over the subject. A forced-label probe shows bottom-right is chosen on most seeds. Open.
+
+## Autonomous backlog pass 1 (owner: "I like Black ... let loose on the backlog", 2026-11-28)
+- [x] **LT29 Horror font (decided)**: Archivo Black leads. Modular pool `horror.HORROR_FACES` (Archivo Black 42 %, Cinzel 20 %, Bebas 14 %, Pirata One 12 %, Creepster 8 %); Pirata One and Metal Mania were downloaded from Google Fonts (OFL) into `Resources/fonts` (Metal Mania was dropped from the pool: its tall caps crowd the tagline). Two-line titles now stop above the tagline.
+- [x] **LT50 Baked title protected** (partial): a 10 px margin (`focus.TITLE_PAD`) round every baked-title box, so stickers no longer sit touching the lettering. The original covering case (a family whose picture window is not the capsule) could not be reproduced after the dice moved; a probe over six seeds of Walking Fish 2 shows clear space.
+- [x] **LT67 Grey band under the logo**: gradmap leaves the baked-title box un-mapped (a grey strip behind the logo's second line); the dark-art fallback is now a plain print instead.
+- [x] **LT53 Round ghost reads as a lens bubble**: the 22 round genre-dot ghosts are drawn a quarter as often (`wear_decals.ROUND_GHOST_P`).
+- [x] **LT60 Horror repeats**: the spine box says WARNING 40 %, HORROR 30 %, VHS 20 %, NIGHT SHIFT 10 %.
+- [ ] LT68 (18+ over the arm on collector foot lockup): not reproduced; open.

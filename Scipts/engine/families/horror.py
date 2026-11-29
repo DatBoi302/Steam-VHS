@@ -8,7 +8,7 @@ from engine.draw import font, spaced
 from engine.parts import tags_fit, wrap2, fit_extend, vspine_text
 
 HORROR_FONT = 'mix'      # title face (front and spine): 'mix' draws from HORROR_FACES by seed, or one face key; dev/proto/horror_fonts.py renders the candidates
-HORROR_FACES = (('serif', .42), ('bebas', .28), ('black', .18), ('creep', .12))      # LT29 (owner: 'a more appealing horror font'): Creepster alone read cheap; the serif (Cinzel) is the new lead face, Creepster stays as the rarer one
+HORROR_FACES = (('black', .42), ('serif', .20), ('bebas', .14), ('pirata', .12), ('creep', .08))      # LT29 (owner: 'a more appealing horror font'): Creepster alone read cheap; Archivo Black leads (owner's pick 2026-11-28); the pool is modular: add a face to engine/base.FONTS and a weight here
 
 def blood(d, x0, x1, y0, rng, n_drips=9, col=(150, 10, 16)):
     """blood running down from the top edge (y0 should be the real edge). Round 10 (owner: 'looks like paint that dried running down a wall'): the mask is a THICKNESS field, not flat columns. Wet blood is dark and nearly black where it is thick and a clearer red toward its thin edges (translucent: the picture shows through), with a sharp specular glint along each rounded edge, a soft shadow on the picture, uneven stream widths with teardrop ends, hair-thin runs, merged pools under the top edge and spatter. Drawn 3x"""
@@ -51,7 +51,7 @@ def build_horror(art, m, st, pal, plan, n, seed):
     yy_, xx_ = np.mgrid[0:h, 0:w].astype(np.float32); vig = 1 - .62 * np.clip(np.hypot((xx_ - w / 2) / (w * .62), (yy_ - h * .45) / (h * .62)), 0, 1) ** 2.2
     bot = 1 - .88 * np.clip((yy_ - (h - 250)) / 250, 0, 1) ** 1.3; A = A * (vig * bot)[..., None]
     ink.paste(Image.fromarray((np.clip(A, 0, 1) * 255).astype(np.uint8)), (AX0, 0)); blood(d, AX0, AX1, 0, rg)      # the art starts at the sleeve's top edge, and so does the blood (was 8 px lower, leaving a black strip)
-    ls, f = wrap2(m.title.upper(), hfk, 440, 92, 34, 2); lh = int(f.size * .95); ty = 790 - (len(ls) - 1) * lh / 2
+    ls, f = wrap2(m.title.upper(), hfk, 440, 92, 34, 2); lh = int(f.size * .95); ty = min(790 - (len(ls) - 1) * lh / 2, 822 - (len(ls) - 1) * lh - f.size * .12)      # the last line never reaches the tagline at 868 (tall faces on two lines overlapped it)
     for i, l in enumerate(ls):
         for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3), (3, 3), (-3, 3)): d.text((360 + ox, ty + i * lh + oy), l, font=f, fill=(10, 0, 0), anchor='mm')
         d.text((360, ty + i * lh), l, font=f, fill=RED, anchor='mm')
@@ -59,5 +59,5 @@ def build_horror(art, m, st, pal, plan, n, seed):
     # spine: black, blood title
     d.rectangle([115, 0, 118, H], fill=(40, 12, 12)); blood(d, 0, 110, 0, np.random.default_rng(seed + 9), 5)
     vspine_text(ink, m.title.upper(), hfk, 72, 26, RED, 58, 470, 520, 2)
-    d.rectangle([14, 822, 100, 876], outline=(214, 206, 190), width=2); spaced(d, (58, 838), 'WARNING', font('semi', 14), (214, 206, 190), 2, 'm'); spaced(d, (58, 860), str(m.year), font('semi', 18), RED, 2, 'm')
+    d.rectangle([14, 822, 100, 876], outline=(214, 206, 190), width=2); spaced(d, (58, 838), _r.Random(seed * 61 + 5).choices(['WARNING', 'HORROR', 'VHS', 'NIGHT SHIFT'], [.4, .3, .2, .1])[0], font('semi', 14), (214, 206, 190), 2, 'm')      # LT60: the same WARNING box on every horror gen; spaced(d, (58, 860), str(m.year), font('semi', 18), RED, 2, 'm')
     LAYOUT['box'] = (AX0, 8, AX1, 700); return ink
