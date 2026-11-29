@@ -31,6 +31,7 @@ def build_budget(art, m, st, pal, plan, n, seed):
     for c_ in cands_:
         f_, ok_ = fit_font('black', c_.upper(), 410, 46, 22)
         if ok_: slogan, f = c_.upper(), f_; break
+    LAYOUT['tags_printed'] = bool(slogan)      # LT78: the header already says the tags / slogan, so the tag band is not drawn again under it
     if f is None: slogan = ellipsize((cands_[-1] if cands_ else 'VHS').upper(), font('black', 22), 410); f = font('black', 22)
     d.text((362, 52), slogan, font=f, fill=ac, anchor='mm')
     # window

@@ -66,7 +66,9 @@ def an(name):
 
 def credit(m, max_w, hi=15, lo=10, sp=2):
     """'PUBLISHER PRESENTS . A DEV PRODUCTION' that always fits: falls back to dev-only, then ellipsis. returns (text, font)"""
-    d_ = m.dev.upper(); cands = ([f'{m.publisher.upper()} PRESENTS  \u00b7  {an(d_)} {d_} PRODUCTION'] if m.publisher else []) + [f'{an(d_)} {d_} PRODUCTION', f'{d_} PRESENTS', d_]
+    d_ = m.dev.upper()
+    if not d_ and not m.publisher: return '', fit_font('med', 'X', max_w, hi + 1, lo + 1, sp)[0]      # LT76: no studio, no credit line (it printed 'A  PRODUCTION')
+    cands = ([f'{m.publisher.upper()} PRESENTS  \u00b7  {an(d_)} {d_} PRODUCTION'] if m.publisher else []) + [f'{an(d_)} {d_} PRODUCTION', f'{d_} PRESENTS', d_]
     for t in cands:
         f, ok = fit_font('med', t, max_w, hi + 1, lo + 1, sp)                                               # round 10 (owner): the credit lines read a hair small; +1 px, no more
         if ok: return t, f
@@ -185,7 +187,7 @@ def wrap2(text, fkey, max_w, hi, lo, sp=0):
     f, ok = fit_font(fkey, text, max_w, hi, int(lo * 1.6), sp)
     if ok or ' ' not in text: return [text], fit_font(fkey, text, max_w, hi, lo, sp)[0]
     ws = text.split(); best = min(range(1, len(ws)), key=lambda i: abs(len(' '.join(ws[:i])) - len(' '.join(ws[i:]))))
-    ls = [' '.join(ws[:best]), ' '.join(ws[best:])]; return ls, fit_font(fkey, max(ls, key=len), max_w, hi, lo, sp)[0]
+    ls = [' '.join(ws[:best]), ' '.join(ws[best:])]; return ls, fit_font(fkey, max(ls, key=lambda l_: swidth(l_, font(fkey, hi), sp)), max_w, hi, lo, sp)[0]      # LT74: the WIDEST line sets the size (by character count a tie picked the narrower one and a wide face ran off the sleeve)
 
 def barcode(d, x, y, w, h, col, seed):
     rg = np.random.default_rng(seed); cx = x
@@ -215,8 +217,15 @@ def credits_block(m, col):
 TAGBAND_LINES = ['BE KIND, REWIND', 'FIRST TIME ON VIDEO', 'NOW ON VIDEO', 'HI-FI STEREO', 'VIDEO CASSETTE']                                  # round 12 (de-slop): only lines a tape sleeve really carries; the invented hype ('THE ONE EVERYONE IS TALKING ABOUT', 'ONE LAST ADVENTURE', 'FROM THE HOME OF GREAT GAMES', 'PLAY IT LOUD' ...) is gone
 def tagband(m, col, rr):
     """a slim tagline band across the foot (23% of the fan covers carry one): the store's slogan, else a tag list, else a stock line; dark strip, spaced caps, end ticks"""
-    S = 3      # LT72: a tag that IS the printed slogan is not repeated in the band (Henry Stickmin printed CHOOSE YOUR OWN ADVENTURE twice)
-    txt = (m.slogan.upper() if m.slogan else '  *  '.join(t.upper() for t in [t_ for t_ in m.tags if t_.strip().upper() != (m.slogan or '').strip().upper()][:3]) if rr.random() < .6 and [t_ for t_ in m.tags if t_.strip().upper() != (m.slogan or '').strip().upper()] else rr.choice(TAGBAND_LINES)); f, _ = fit_font('semi', txt, 300 * S, 15 * S, 9 * S, 3 * S)
+    S = 3      # LT72: a tag that IS the printed slogan is not repeated; LT75: fewer tags until the line fits (it was clipped at both ends)
+    tg_ = [t_ for t_ in m.tags if t_.strip().upper() != (m.slogan or '').strip().upper()]; use_tags = bool(not m.slogan and tg_ and rr.random() < .6)
+    if m.slogan: txt = m.slogan.upper()
+    elif use_tags:
+        for n_ in (3, 2, 1):
+            txt = '  *  '.join(t.upper() for t in tg_[:n_]); f, ok_ = fit_font('semi', txt, 300 * S, 15 * S, 9 * S, 3 * S)
+            if ok_: break
+    else: txt = rr.choice(TAGBAND_LINES)
+    f, _ = fit_font('semi', txt, 300 * S, 15 * S, 9 * S, 3 * S)
     im = Image.new('RGBA', (340 * S, 26 * S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); d.rectangle([0, 0, 340 * S, 26 * S], fill=(14, 12, 12, 215)); d.rectangle([0, 0, 340 * S, 2 * S], fill=col + (255,)); d.rectangle([0, 24 * S, 340 * S, 26 * S], fill=col + (255,))
     spaced(d, (170 * S, 13 * S), txt, f, col + (255,), 3 * S, 'm'); im = im.resize((340, 26), Image.LANCZOS); return im
 
