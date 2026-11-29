@@ -150,3 +150,5 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 ## Round 9 (trio_r9, 6 games: Ethan Carter, Prey, TF2, Rainbow Six Siege, Tropico 4, Star Wars Droid Repair Bay) - autonomous
 - Strong overall. [x] **LT82 TF2 logo a yellow blob** (budget 1441) and **LT83 Tropico 4 logo flooded** (budget 58691): a multi-tone logo printed in one ink flooded its whole alpha. budget now keeps the logo light-dark range inside the ink (`budget._paste_ink_logo`, BUDGET_LOGO_FLOOR/GAMMA); both read as lettering. `dev/proto/logo_plates_probe.py` shows what plates() keeps.
 - [ ] **LT84 Capsule title paint-out ghosts** (Tropico 4 memphis / brandblock / kids 58690-58692): a dark smudge sits where the capsule title was erased, and the real logo is printed over it. Open.
+
+- [x] **LT84 Tropico 4 sun smudge** (memphis / brandblock / kids): a bright glow behind a logo printed in dark ink on a light ground became a grey blob. `logo_engine.drop_glow` fades a big pale mass out of the alpha (light-ground lift and dark-ink recolor only). Seen on memphis 58690-58692: clean lettering. (The earlier note called it a paint-out ghost: it was the logo.)

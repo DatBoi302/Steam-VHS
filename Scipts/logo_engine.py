@@ -85,6 +85,7 @@ def recolor(logo, col):
     a = np.asarray(logo).copy()
     if logo_stats(logo)['tone_sd'] > .2:
         logo = plates(logo); a = np.asarray(logo).copy()
+        if float(np.mean(col)) < 128: a = drop_glow(a); logo = Image.fromarray(a, 'RGBA')      # LT84: dark ink on a light ground: a bright glow behind the lettering would print as a grey smudge
         rgb = a[..., :3].astype(np.float32) / 255.; L = (rgb * [.2126, .7152, .0722]).sum(2); w = a[..., 3] > 40
         if w.sum() > 50:
             lo, hi = np.percentile(L[w], (8, 92)); Ln = np.clip((L - lo) / (hi - lo + 1e-3), 0, 1)[..., None]; c = np.array(col, np.float32)
@@ -123,11 +124,21 @@ def has_slab(logo):
     if oth.sum() < .15 * op.sum() or abs(float(np.median(rgb[oth] @ np.array([.299, .587, .114], np.float32))) - bl) < 70: return None                 # the tile must carry lettering that contrasts with it
     return bl / 255.
 
+GLOW_L = .80; GLOW_SPAN = .14
+def drop_glow(a):
+    """LT84 (Tropico 4): a logo with a bright sun / glow behind silver lettering. Darkened for a light ground by multiplying, the glow became a dark smudge. Pale, low-saturation, bright pixels fade out of the alpha instead (on a light ground they are invisible anyway); the lettering's own pale highlights stay because only the big bright mass (> 6 % of the logo) is touched."""
+    rgb = a[..., :3].astype(np.float32) / 255.; L = (rgb * [.2126, .7152, .0722]).sum(2); on = a[..., 3] > 40
+    if on.sum() < 400: return a
+    br = on & (L > GLOW_L)
+    if br.sum() < .06 * on.sum(): return a
+    k = np.clip((L - GLOW_L) / GLOW_SPAN, 0, 1); k = cv2.GaussianBlur(k * br, (0, 0), 1.5); out = a.copy(); out[..., 3] = np.clip(a[..., 3].astype(np.float32) * (1 - k), 0, 255).astype(np.uint8); return out
+
 def lift(logo, bg_lum, need=.34):
     """keep the logo's hues but push its lightness away from the background until it is legible (blend toward white on dark bg / toward black on light bg). None if it never gets there."""
     if has_slab(logo) is not None: return logo                                                            # round 9 (Disco Elysium): a logo that carries its OWN flat tile (black slab, cream letters) has its ground with it; lifting it toward white turned the slab grey and washed the letters
     a = np.asarray(plates(logo)).copy(); tgt = 255. if bg_lum < .5 else 0.                    # (a dark ornate plate behind part of the lettering would only turn into a heavy slab once the logo is pushed away from the ground)
     if bg_lum >= .5:                                             # light ground: darken by MULTIPLYING (keeps the logo's inner shading and hue; blending a pale logo toward black left Kingdom Come's a washed grey on cream)
+        a = drop_glow(a)
         b = a
         for f in (.6, .42, .3, .2):
             b = a.copy(); b[..., :3] = (a[..., :3] * f).astype(np.uint8)
