@@ -152,3 +152,5 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [ ] **LT84 Capsule title paint-out ghosts** (Tropico 4 memphis / brandblock / kids 58690-58692): a dark smudge sits where the capsule title was erased, and the real logo is printed over it. Open.
 
 - [x] **LT84 Tropico 4 sun smudge** (memphis / brandblock / kids): a bright glow behind a logo printed in dark ink on a light ground became a grey blob. `logo_engine.drop_glow` fades a big pale mass out of the alpha (light-ground lift and dark-ink recolor only). Seen on memphis 58690-58692: clean lettering. (The earlier note called it a paint-out ghost: it was the logo.)
+
+- [x] **LT79 Plate behind an erased title** (Occupy Mars): the flat plate joins the fill hole (`title_erase._plate_hole`, search +-150 px) and the size gate is relaxed for a plated hole (`PLATE_HOLE_MAX` .50; seam / ghost gates stay). The big yellow wedge is gone; a thin sliver at the plate tip can remain (bars 1803393). `dev/proto/erase_probe.py APPID [max_hole]` shows before / after.
