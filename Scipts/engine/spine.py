@@ -53,6 +53,7 @@ def spine_logo_fix(out):
         sh_ = shift_tone(reg, a, .8 if light_ else .24, .5); out[y:y1, x:x1] = reg * (1 - m_ / max(k, 1e-3)) + sh_ * (m_ / max(k, 1e-3)); return out
     out[y:y1, x:x1] = reg * (1 - m_) + tgt * m_; return out
 
+LOGO_LUM_GAP = .22; LOGO_LOW_SHARE = .20      # keyline when this share of the logo is within this luminance gap of the ground under it
 def _logo_keyline(ink, lg, cx, cy, kw):
     """round 9 (Dave the Diver): a COLOURED logo printed on a ground of its own colour (yellow letters on a gold sleeve) loses those letters; when >22% of its pixels sit within a small colour distance of the ground under it, a hard keyline in the contrasting extreme is added (colours kept)"""
     if kw.get('outline'): return kw
@@ -62,7 +63,9 @@ def _logo_keyline(ink, lg, cx, cy, kw):
         g_ = np.asarray(box.convert('RGB'), np.float32); l_ = np.asarray(lg.convert('RGBA'), np.float32); w = l_[..., 3] > 200
         if w.sum() < 300: return kw
         bg = np.median(g_.reshape(-1, 3), 0); dist = np.sqrt(((l_[..., :3] - bg) ** 2).sum(2))
-        if float(((dist < 70) & w).sum() / w.sum()) < .22: return kw
+        wv_ = np.array([.299, .587, .114], np.float32); lgl = (l_[..., :3] @ wv_) / 255.; bgl = cv2.GaussianBlur((g_ @ wv_) / 255., (0, 0), 3)      # the ground under each letter, not one median (a logo over a half-dark picture)
+        low_ = float(((np.abs(lgl - bgl) < LOGO_LUM_GAP) & w).sum() / w.sum())      # LT85 (Broken Arrow): a two-tone logo whose darker half has about the ground's own brightness (blue-grey letters on a dark tank) is a different colour but reads as nothing
+        if float(((dist < 70) & w).sum() / w.sum()) < .22 and low_ < LOGO_LOW_SHARE: return kw
         gl = float(bg @ np.array([.299, .587, .114]) / 255.); kw = dict(kw); kw['outline'] = 2; kw['outline_col'] = (22, 18, 16) if gl > .38 else (246, 242, 230); return kw
     except Exception: return kw
 def spine_contrast(sp, M, flipped):

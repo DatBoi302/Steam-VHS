@@ -121,9 +121,9 @@ The art director's choices above are made before any drawing; these are made by 
 | art look | fixed: no dice |  |  | an inpainted capsule: only soft looks (a hard look shows the painted-out seam) | art_look.py:60 |
 | art look | fixed: no dice |  |  | a hazy picture has no detail to quantise: the soft colour-map look | art_look.py:61 |
 | art look | fixed: no dice |  |  | a dark picture has no highlights to quantise: a hard look (stencil, poster, riso ...) turns the subject into a flat blob (LT61 / LT52); printed plain instead (the colour map leaves the un-mapped baked-title box as a grey band under the logo, LT67) | art_look.py:62 |
-| spine colour | fixed: no dice |  |  | this family prints a stock spine | spine.py:103 |
-| spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:104 |
-| spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:105 |
+| spine colour | fixed: no dice |  |  | this family prints a stock spine | spine.py:106 |
+| spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:107 |
+| spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:108 |
 | face marks | fixed: no dice |  | family | planned marks with no free spot (each would bury the title, a face, the printed text or another mark), a family that prints the item itself (studio line), or an inset picture that already carries two | labels.py:398 |
 | damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:465 |
 | damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:467 |
