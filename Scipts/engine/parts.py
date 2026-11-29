@@ -64,6 +64,16 @@ def an(name):
     if w[0] in 'AEIO' or w.startswith(('HONEST', 'HOUR')): return 'AN'
     return 'A'
 
+def letters_alpha(logo):
+    """LT82: alpha of a logo for a ONE-INK print. A logo drawn as bright lettering on a big extruded shadow (Team Fortress 2: white letters, orange extrusion) printed as one flat blob when its whole alpha was flooded with the ink. When the logo has two clear tone clusters (Otsu on luma inside the alpha) and the bright one is a plausible lettering share (18-72 % of the ink area), the lettering alone is returned, with the extrusion at a faint .28 so it keeps a little depth; else the plain alpha."""
+    a = np.asarray(logo.split()[3], np.float32) / 255
+    if LG.logo_stats(logo)['tone_sd'] < .2: return a
+    rgb = np.asarray(logo.convert('RGB'), np.float32); lu = (rgb @ np.array([.299, .587, .114], np.float32)).astype(np.uint8); ink = a > .5
+    if ink.sum() < 200: return a
+    t, _ = cv2.threshold(lu[ink].reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU); br = ink & (lu > t); share = br.sum() / ink.sum()
+    if not (.18 <= share <= .72) or float(lu[br].mean() - lu[ink & ~br].mean()) < 50: return a
+    soft = cv2.GaussianBlur(br.astype(np.float32), (0, 0), 1.0); return np.clip(np.maximum(soft, .28 * a * (1 - soft)), 0, 1) * (a > .02)
+
 def credit(m, max_w, hi=15, lo=10, sp=2):
     """'PUBLISHER PRESENTS . A DEV PRODUCTION' that always fits: falls back to dev-only, then ellipsis. returns (text, font)"""
     d_ = m.dev.upper()
