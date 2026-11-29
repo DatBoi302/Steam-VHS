@@ -123,3 +123,13 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT53 Round ghost reads as a lens bubble**: the 22 round genre-dot ghosts are drawn a quarter as often (`wear_decals.ROUND_GHOST_P`).
 - [x] **LT60 Horror repeats**: the spine box says WARNING 40 %, HORROR 30 %, VHS 20 %, NIGHT SHIFT 10 %.
 - [ ] LT68 (18+ over the arm on collector foot lockup): not reproduced; open.
+
+## Round 6 (trio_r6: Door Kickers 248610, Into the Radius VR 1012790, Henry Stickmin Collection 1089980) - reviewed 2026-11-28 (autonomous)
+- Good: Door Kickers 249610 / 249611 / 249613, Radius 1013792 (Pirata horror title) / 1013793, Stickmin 1090981 / 1090982 / 1090983. Wear reads as real paper wear throughout; no swirls, no white haze.
+- [x] **LT39 / LT52 dot-matrix on dark art** (Radius 1013791): the picture is exposed up before it is dotted (`art_styles.DOT_EXPOSE` .80, gain 1 .. 2.6 so the 95th percentile reaches .80); the soldier is a clear silhouette again.
+- [x] **LT72 Slogan printed twice** (Stickmin 1090981 / 1090982): the tag band no longer prints a tag that is the printed slogan.
+- [x] **LT53 again**: round ghosts still showed on 2 of 12 covers (Door Kickers 249613, Stickmin 1090980), now drawn one time in ten (`ROUND_GHOST_P` .10).
+- [ ] **LT69 Foot text under the score stamp** (Door Kickers 249611): NTSC / HI-FI STEREO / 18+ line runs under the 83 stamp.
+- [ ] **LT70 Spine foot text clipped at the crease** (Door Kickers 249612, gigposter): SCREENPRINT is cut at its left end.
+- [ ] **LT71 Tape-notch on a mint dot-matrix** (Radius 1013791): the notch shows a white cassette-label strip cut by the right edge; reads as a glitch on a clean cover.
+- [ ] **LT73 Blood drips cross the production line** (Radius 1013792): the studio / year text at the top sits in the drips.

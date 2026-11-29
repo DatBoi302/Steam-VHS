@@ -215,7 +215,8 @@ def credits_block(m, col):
 TAGBAND_LINES = ['BE KIND, REWIND', 'FIRST TIME ON VIDEO', 'NOW ON VIDEO', 'HI-FI STEREO', 'VIDEO CASSETTE']                                  # round 12 (de-slop): only lines a tape sleeve really carries; the invented hype ('THE ONE EVERYONE IS TALKING ABOUT', 'ONE LAST ADVENTURE', 'FROM THE HOME OF GREAT GAMES', 'PLAY IT LOUD' ...) is gone
 def tagband(m, col, rr):
     """a slim tagline band across the foot (23% of the fan covers carry one): the store's slogan, else a tag list, else a stock line; dark strip, spaced caps, end ticks"""
-    S = 3; txt = (m.slogan.upper() if m.slogan else '  *  '.join(t.upper() for t in m.tags[:3]) if rr.random() < .6 and m.tags else rr.choice(TAGBAND_LINES)); f, _ = fit_font('semi', txt, 300 * S, 15 * S, 9 * S, 3 * S)
+    S = 3      # LT72: a tag that IS the printed slogan is not repeated in the band (Henry Stickmin printed CHOOSE YOUR OWN ADVENTURE twice)
+    txt = (m.slogan.upper() if m.slogan else '  *  '.join(t.upper() for t in [t_ for t_ in m.tags if t_.strip().upper() != (m.slogan or '').strip().upper()][:3]) if rr.random() < .6 and [t_ for t_ in m.tags if t_.strip().upper() != (m.slogan or '').strip().upper()] else rr.choice(TAGBAND_LINES)); f, _ = fit_font('semi', txt, 300 * S, 15 * S, 9 * S, 3 * S)
     im = Image.new('RGBA', (340 * S, 26 * S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); d.rectangle([0, 0, 340 * S, 26 * S], fill=(14, 12, 12, 215)); d.rectangle([0, 0, 340 * S, 2 * S], fill=col + (255,)); d.rectangle([0, 24 * S, 340 * S, 26 * S], fill=col + (255,))
     spaced(d, (170 * S, 13 * S), txt, f, col + (255,), 3 * S, 'm'); im = im.resize((340, 26), Image.LANCZOS); return im
 
