@@ -157,3 +157,8 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 
 - [x] **LT73 Blood drips over the studio / year text** (horror): the blood band at the top (y < 64) is registered as printed text, so studio lines and stickers are placed below it. Seen on six seeds of Into the Radius VR. Remaining nit: a studio line can sit tight above the title (3rd seed).
 - LT70 (SCREENPRINT clipped, gigposter spine): the text is 68 px wide and centred in the spine, so the clipping is a wear effect on the spine edge, not the layout; left.
+
+## Round 10 (trio_r10, 6 games: Unplagued, MechWarrior 5, S.T.A.L.K.E.R. Clear Sky, The Long Dark, Broken Arrow Playtest, A Story About My Uncle) - autonomous
+- Contact sheet strong across all 24; the horror titles (Archivo Black) and the wear read well.
+- [x] **LT85 Two-tone logo low contrast on the picture** (Broken Arrow ribbon 2697032): the logo has a blue half the same brightness as the dark tank under it. `spine._logo_keyline` now also adds a keyline when >20 % of the logo is within .22 luminance of the ground under each letter (was colour distance to one median only). Seen on 3 seeds.
+- [ ] **LT22 again** (STALKER layered 21512): a streak crosses the "2-4-6 HRS." line. Still open.
