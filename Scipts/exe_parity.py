@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 from PIL import Image
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
+os.environ.setdefault('VHS_FILLMODEL', 'migan')      # the frozen exe ships MI-GAN only; a dev Models/ folder that also holds the optional LaMa would fill titles differently in the Python run (not a build fault)
 
 def jobs(n, out):
     import ref55
