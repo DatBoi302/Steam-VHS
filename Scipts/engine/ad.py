@@ -58,7 +58,7 @@ WEAR_RANGE = {'mint': (.5, .9), 'rental': (.8, 1.3), 'sunned': (.8, 1.3), 'basem
 SPINE_ODDS = (('auto', .45), ('classic', .15), ('bone', .15), ('stripe', .13), ('mono', .12))       # poster family only
 FRAME_DECK = ['black'] * 78 + ['cream'] * 22
 LABEL_ODDS = (                       # (label, dice name, when it can appear, when(P, family, labels so far), chance(P)); this order feeds the shuffle
-    ('rating', 'label.rating', 'the game has an age rating (always at 16+)', lambda P, f, lab: bool(P.meta.rating), lambda P: .65 if P.age >= 16 else .3),      # was 1.0 at 16+: the same 17+ box on every gen of a mature game (owner live test, DEATHLOOP)
+    ('rating', 'label.rating', 'the game has an age rating (always at 16+)', lambda P, f, lab: bool(P.meta.rating), lambda P: .5 if P.age >= 16 else .3),      # was 1.0 at 16+: the same 17+ box on every gen of a mature game (owner live test, DEATHLOOP)
     ('new', 'label.new', 'released 2024 or later', lambda P, f, lab: P.meta.year.isdigit() and int(P.meta.year) >= 2024, lambda P: .35),          # live test 2026-11-26: .7 put the corner ribbon on 7 of 12 covers of a new game
     ('burst', 'label.burst', 'a store badge other than 1 PLAYER', lambda P, f, lab: bool(P.meta.badge) and P.meta.badge != '1 PLAYER', lambda P: .45),
     ('burst', 'label.burst_grind', "grindhouse's own NOW ON VIDEO burst, when no badge burst", lambda P, f, lab: f == 'grindhouse' and 'burst' not in lab, lambda P: .5),

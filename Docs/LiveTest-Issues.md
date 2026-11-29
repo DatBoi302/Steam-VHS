@@ -93,3 +93,13 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT55 Water damage looks hyper** (Walking Fish 2 1282203, basement): the base water stain ran over the whole sheet as closed contour loops (a topographic map) and its tide line also lifted ink. Fixed: stain and line live only within ~70 px of the sheet edge (`pipeline.STAIN_REACH`), pale line .22 -> .06, dark line .40 -> .22. Seen on the same cover: the swirls are gone.
 - [x] **LT56 White rubbed-off wear is not real wear** (same cover): the fray plate's interior flecks were .9 strength (white confetti over the picture), its edge band 84 px wide, and the edge halo + ink-shift made a wide grey-white haze. Fixed: `FRAY_INNER` .9 -> .30, `FRAY_BAND` 84 -> 40, `EDGE_HALO` .50 -> .32 (R 12 -> 10), `INKSHIFT_LOSS` .42 -> .26 (R 26 -> 16). Seen on the same cover; needs the owner's eye on the next round.
 - [ ] **LT57 Spawn weights skewed** (owner): some marks repeat far more than others and rare ones show up too often. Measured with `dev/ad_odds.py` (50 games x 30 seeds, planned labels): score 49 %, rating 38, emblem 33, burst 27, studio 27, credits 20, vhsbox 20 (both listed twice in GLYPH_POOL), laurel 11 (planned, mostly never printed: no true award). Fixed: GLYPH_POOL de-duplicated, banner dropped from it (a claim), laurel drawn only when the game has a true award, score .5 -> .4, burst .55 -> .45, emblem .35 -> .3. Re-measure pending (`Build/odds_new.json`, ~15 min run).
+
+## Round 5 (trio_r5: Sons of the Forest 1326470, Intravenous 2 2651330, Sniper: Ghost Warrior 34830) - reviewed 2026-11-28
+- Wear is now calm everywhere (no swirls, no white haze); basement edge on 1327473 is still rough but reads as torn paper.
+- [x] **LT58 "A EXPLOSIVE SQUAT GAMES GAME"** (collector, 2652333): article now AN before a vowel.
+- [ ] **LT59 Tape note covers the CO-OP ribbon** (1327473): the "Taped off TV" note sits on the corner ribbon and hides its text.
+- [ ] **LT60 Horror family repeats** (1327472 / 1327473 / 2652330): the same WARNING 2024 box, 18+ box and drip header on three gens.
+- [ ] **LT61 Dot-matrix blob** (2652332): the subject turns into a beige/red blob (same as LT39 / LT52, now seen a third time: the next fix).
+- [x] **LT62 Rating box on every gen** (Intravenous 4 of 4, Sons 3 of 4): rating odds at 16+ .65 -> .5.
+- [ ] **LT63 Crowded foot** (35831): 17+, HIFI, HQ diamond and MULTIPLAYER burst in one bottom row.
+- Good: Sniper 35830 / 35832 / 35833, Sons 1327470 / 1327471, Intravenous 2652331.
