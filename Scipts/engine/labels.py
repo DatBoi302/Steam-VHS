@@ -125,7 +125,7 @@ def stick(ink, im, x, y, film):
     sh_ = Image.new('L', (im.width + 12, im.height + 12), 0); sh_.paste(a_, (6, 6)); sh_ = sh_.filter(ImageFilter.GaussianBlur(1.6)).point(lambda v_: int(v_ * .38)); ink.paste(Image.new('RGB', sh_.size, (0, 0, 0)), (x - 6 + 1, y - 6 + 2), sh_)
     ink.paste(im.convert('RGB'), (x, y), a_)
 
-ROW_GLYPHS = {'vhsbox', 'hifi', 'ntsc', 'diamond'}                  # printed format logos: they line up BESIDE a printed mark (a sleeve's format strip) before taking a corner of their own
+ROW_GLYPHS = {'vhsbox', 'hifi', 'ntsc'}                  # LT63 (owner): the HQ diamond is no row mark, it takes a corner of its own, never a seat beside the age rating; printed format logos: they line up BESIDE a printed mark (a sleeve's format strip) before taking a corner of their own
 ROW_MARKS = ('rating box', 'emblem', 'studio mark'); ROW_GAP = 14    # (> place_extras' 12 px crowding ring)
 def row_spots(w, h):
     """spots for a w x h printed glyph right / left of a printed mark already on the face, centred on that mark's middle line (prototype 4b, owner-passed 2026-11-26)"""
@@ -221,7 +221,9 @@ def _apply_labels(ink, m, st, pal):
         f = font('hand', 30); tw = int(swidth(txt, f, 0)) + 44; tw = min(max(tw, 130), 250)
         T = Image.new('RGBA', (tw, 46), (0, 0, 0, 0)); td = ImageDraw.Draw(T); td.polygon([(2, 3), (tw - 5, 0), (tw, 12), (tw - 4, 24), (tw - 1, 40), (3, 46), (0, 30), (4, 14)], fill=(236, 228, 196, 232))
         td.text((tw / 2, 24), ell(txt, f, tw - 26, 0), font=f, fill=(34, 30, 140, 255), anchor='mm'); T = T.rotate(-5 + (zlib.crc32(m.title.encode()) % 11) - 5, expand=True, resample=Image.BICUBIC)
-        c_ = _corners(T.width, T.height); LAYOUT['phys'] = True; rc = slot(T.width, T.height, [(c_['tl'][0], c_['tl'][1] + 16), (c_['tr'][0], c_['tr'][1] + 16), 'bl', 'br']); LAYOUT['phys'] = False
+        c_ = _corners(T.width, T.height); LAYOUT['phys'] = True; rc = slot(T.width, T.height, [(c_['tl'][0], c_['tl'][1] + 16), (c_['tr'][0], c_['tr'][1] + 16), 'bl', 'br'])
+        if rc and any(n_ in ('ribbon', 'burst', 'rating box', 'score stamp', 'emblem', 'studio mark') and _ov(r_, tuple(rc)) > .04 * max(_area(r_), 1.) for n_, r_ in LAYOUT.get('rects', [])): LAYOUT['phys'] = False; rc = slot(T.width, T.height, [(c_['tl'][0], c_['tl'][1] + 16), (c_['tr'][0], c_['tr'][1] + 16), 'bl', 'br'])      # LT59 (owner: 'this does look bad'): a stuck-on note may sit over the art, never over another printed mark (it hid the CO-OP ribbon)
+        LAYOUT['phys'] = False
         if rc:
             tx, ty = int(rc[0]), int(rc[1])
             if PROFILES[st.profile].get('film', 0) > 0: ol = Image.new('RGBA', ink.size, (0, 0, 0, 0)); Tb = Image.new('RGBA', T.size, (236, 228, 196, 0)); Tb.putalpha(T.split()[3].point(lambda v_: int(v_ * .96))); ol.alpha_composite(Tb, (tx, ty)); ol.alpha_composite(T, (tx, ty)); LAYOUT['over_film'] = ol; reg('tape', rc)

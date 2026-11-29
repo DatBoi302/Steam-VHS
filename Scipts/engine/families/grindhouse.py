@@ -46,7 +46,7 @@ def build_grindhouse(art, m, st, pal, plan, n, seed):
         if l2_: bd.text((65, 48), l2_, font=fit_font('bebas', l2_, 100, 34, 14, 0)[0], fill=K + (255,), anchor='mm')
         bt = bt.rotate(r.choice([-12, 10]), expand=True, resample=Image.BICUBIC); ink.paste(bt, (int(cx_ - bt.width / 2), int(cy_ - bt.height / 2)), bt); reg('burst', (cx_ - 66, cy_ - 66, cx_ + 66, cy_ + 66))
     # spine: spot-colour slab, black type, hatching
-    d.rectangle([0, 0, 115, H], fill=SPOT); d.rectangle([112, 0, 115, H], fill=K)
+    d.rectangle([0, 0, 119, H], fill=SPOT); d.rectangle([116, 0, 119, H], fill=K)
     for y in range(0, H, 14): d.line([0, y + 10, 18, y], fill=K, width=1); d.line([96, y + 10, 112, y], fill=K, width=1)
     LAYOUT['vhs_rect'] = (22, 28, 92, 84); d.rectangle([22, 28, 92, 84], fill=K); spaced(d, (57, 56), 'VHS', font('bebas', 40), PAPER, 2, 'm')
     vspine_text(ink, m.title.upper(), 'bebas', 92, 36, K, 58, 460, 600, 3); d.rectangle([22, 836, 92, 876], outline=K, width=3); spaced(d, (57, 856), str(m.year), font('semi', 20), K, 2, 'm')

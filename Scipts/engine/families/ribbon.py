@@ -73,7 +73,7 @@ def build_ribbon(art, m, st, pal, plan, n, seed):
         for i, c in enumerate(cols): ImageDraw.Draw(ink).rectangle([0, 18 + i * SW, 112, 18 + (i + 1) * SW - 1], fill=c)
     d = ImageDraw.Draw(ink)
     for i, c in enumerate(cols): d.rectangle([0, Y1 + (K - 1 - i) * SW, 112, Y1 + (K - i) * SW - 1], fill=c)
-    d.rectangle([112, 0, 115, H], fill=G['bg']); d.line([116, 0, 116, H], fill=G['soft'], width=1)
+    d.rectangle([116, 0, 119, H], fill=G['bg']); d.line([120, 0, 120, H], fill=G['soft'], width=1)
     top_y = 175 if tube_kind == 'tube' else 18 + K * SW + 24; vspine_text(ink, m.title.upper(), 'mont9', 56, 22, G['ink'], 58, (top_y + Y1 - 16) / 2, Y1 - 16 - top_y)
     if Y1 + K * SW + 22 <= 834: spaced(d, (58, Y1 + K * SW + 22), str(m.year), font('mont7', 16), G['ink'], 1, 'm')      # a deep stripe stack leaves no room above the VHS box: the year would print on top of it (Cult of the Lamb under the labels stress)
     LAYOUT['vhs_rect'] = (20, 842, 96, 876); put(ink, ss_layer(lambda dd, k: boxed(dd, k, (20, 842, 96, 876), G['ink'], 2.4, rad=6))); d = ImageDraw.Draw(ink); d.text((58, 859), 'VHS', font=font('mont9', 20), fill=G['ink'], anchor='mm')

@@ -37,7 +37,7 @@ def build_paperprint(art, m, st, pal, plan, n, seed):
     h_, s_, v_ = cv2.cvtColor(np.uint8([[acc]]), cv2.COLOR_RGB2HSV)[0, 0] / np.array([1., 255., 255.]); acc = hsv_to_rgb(float(h_) * 2, float(np.clip(s_ * 1.1, .6, .92)), float(np.clip(v_, .62, .88))); AINK = (250, 246, 238) if lum(acc) < .3 else (20, 18, 18)
     ink = paper_ground(n, paper, .08)
     A, use_lg, lg = front_art(art, hero, logo, m, st, n, seed, FW, H, fbig); A = np.asarray(A, np.float32)
-    msk = edge_feather(H, FW, r.choice([18, 30, 46]), ('l', 't', 'b') if r.random() < .5 else ('l', 't', 'b', 'r')); P = np.asarray(ink, np.float32)[:, FX0:] / 255
+    msk = edge_feather(H, FW, r.choice([12, 20, 30]), ('l', 't', 'b') if r.random() < .5 else ('l', 't', 'b', 'r')); P = np.asarray(ink, np.float32)[:, FX0:] / 255      # LT65 (owner: tone the fade down a bit): the feather was 18 / 30 / 46 px
     mix = P * (1 - msk[..., None]) + A * msk[..., None]                                                    # art over paper, feathered into it
     paste_arr(ink, np.clip(mix, 0, 1), FX0, 0)
     if lg is None and logo is not None: lg = logo

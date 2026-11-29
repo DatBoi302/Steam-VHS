@@ -48,6 +48,6 @@ def build_arcs(art, m, st, pal, plan, n, seed):
     d.rounded_rectangle([px_, py_, px_ + pw_, py_ + 38], 10, outline=INK, width=2); spaced(d, (px_ + pw_ / 2, py_ + 14), 'HI-FI  STEREO', font('mont9', 12), INK, 2, 'm'); spaced(d, (px_ + pw_ / 2, py_ + 28), f'{rec_mins(m)} MIN  *  HQ', font('mont5', 11), tuple(int(c * .6 + g * .4) for c, g in zip(INK, g0)), 2, 'm')
     d.rectangle([0, 0, 119, H], fill=tuple(int(c * .97) for c in g0)); sb = np.asarray(ink, np.float32); sb[:, :119] += (n.hf(97, .8)[:, :119, None] - .5) * 10; ink = Image.fromarray(np.clip(sb, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(ink)
     for i, c in enumerate(cols): d.rectangle([0, 24 + i * 11, 111, 24 + (i + 1) * 11 - 1], fill=c)
-    d.rectangle([112, 0, 115, H], fill=(90, 90, 94)); vspine_text(ink, m.title.upper() if r.random() < .5 else m.title, 'mont5', 54, 22, INK, 58, 450, 640, 1)
+    d.rectangle([116, 0, 119, H], fill=(90, 90, 94)); vspine_text(ink, m.title.upper() if r.random() < .5 else m.title, 'mont5', 54, 22, INK, 58, 450, 640, 1)
     LAYOUT['vhs_rect'] = (18, 800, 98, 852); put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([18 * k, 800 * k, 98 * k, 852 * k], 8 * k, outline=INK + (255,), width=int(2.6 * k)))); d = ImageDraw.Draw(ink); d.text((58, 826), 'VHS', font=font('mont9', 28), fill=INK, anchor='mm')
     spaced(d, (58, 872), f'{rec_mins(m)} MIN', font('mont7', 13), INK, 2, 'm'); return ink

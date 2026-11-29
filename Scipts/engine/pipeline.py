@@ -21,7 +21,7 @@ from engine.title_erase import INPAINT_ON, inpaint_baked, crop_clear_title, trim
 from engine.subject import _logo_card, _subject_gate, DEPTH_ON, _find_subject
 import engine.decide as DC
 
-STAIN_REACH = 70.; STAIN_LINE_LOSS = .06; STAIN_LINE_DARK = .22      # LT55 base water stain (basement): how far in from the edge it may reach (px, exp falloff), how much pale paper its tide line shows, how dark the line is (was: whole sheet, .22 and .40)
+SPINE_EDGE_EASE = .45; STAIN_REACH = 70.; STAIN_LINE_LOSS = .06; STAIN_LINE_DARK = .22      # LT55 base water stain (basement): how far in from the edge it may reach (px, exp falloff), how much pale paper its tide line shows, how dark the line is (was: whole sheet, .22 and .40)
 from engine.style import Meta, Style, PROFILES, FORCE_DAMAGE
 from engine.labels import rental_sticker
 from engine.families import build_ink
@@ -149,6 +149,7 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
         sch_ = np.exp(-de / WD.EDGE_HALO_R) * (.4 + 1.1 * n.lf(25, 11)) + .5 * (n.hf(12, 1.1) - .5) + .1 + WD.EDGE_STREAK * np.where(tb_, EF_[0], EF_[1]) * np.exp(-de / 30.)
         edge = blur(WD.edge_grade(sc, .62 + (.10 if cream else 0) - .10 * (wr * pf['edge'] - 1), np.clip(.5 + (n.hf(13, EDGE_STIP_S) - .5) * EDGE_STIP_K, .1, 1.), sch_), .6) * min(1, .4 + pf['edge'])
     else: edge = np.zeros((H, W), np.float32)
+    edge = edge * (1 - SPINE_EDGE_EASE * np.clip((124 - xx) / 10., 0, 1))      # LT64: the spine's own edges carry less of the pale fray (it read as left-over white wear on the spine)
     crack = np.zeros((H, W), np.float32); rub = np.zeros((H, W), np.float32)
     for i, c in enumerate(cr): np.maximum(crack[c[0]], c[2] * (1 if i == 0 else .9), out=crack[c[0]]); np.maximum(rub[c[0]], c[3], out=rub[c[0]])
     crack = blur(crack, .45) * min(.95, .6 * wr * pf['crack']); rub = rub * .30 * min(1.3, wr) * pf['rub']

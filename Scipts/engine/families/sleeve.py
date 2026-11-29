@@ -72,7 +72,7 @@ def build_sleeve(art, m, st, pal, plan, n, seed):
     put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([(wx - 3) * k, (wy - 3) * k, (wx + ww + 3) * k, (wy + wh + 3) * k], (rr + 3) * k, outline=G['soft'] + (255,), width=int(2. * k)))); d = ImageDraw.Draw(ink)
     ct, fc = credit(m, FW - 40, 12, 9, 2); spaced(d, (FX0 + FW / 2, ty0 + 72), ell(ct, fc, FW - 40, 2), fc, G['soft'], 2, 'm')
     # ---- spine
-    d.rectangle([0, 0, 112, H], fill=G['bg']); d.rectangle([112, 0, 115, H], fill=G['soft']); d.line([116, 0, 116, H], fill=G['ink'], width=1)
+    d.rectangle([0, 0, 116, H], fill=G['bg']); d.rectangle([116, 0, 119, H], fill=G['soft']); d.line([120, 0, 120, H], fill=G['ink'], width=1)
     for i, c in enumerate(cols): d.rectangle([0, 18 + i * 12, 111, 18 + (i + 1) * 12 - 1], fill=c)
     for i, c in enumerate(cols): d.rectangle([0, 820 + i * 10, 111, 820 + i * 10 + 6], fill=c) if K <= 5 else d.rectangle([0, 800 + i * 8, 111, 800 + i * 8 + 4], fill=c)
     for i, c in enumerate(cols): d.rectangle([117, 820 + i * 10, W, 820 + i * 10 + 6], fill=c) if K <= 5 else d.rectangle([117, 800 + i * 8, W, 800 + i * 8 + 4], fill=c)

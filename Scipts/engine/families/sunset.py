@@ -35,7 +35,7 @@ def sunset_stripes(ink, cols, ys, bh, slant, A, panel):
     put(ink, ss_layer(draw))
 
 def sunset_spine(ink, m, G, cols, OC, code, ys, bh, mins):
-    d = ImageDraw.Draw(ink); d.rectangle([112, 0, 115, H], fill=(70, 70, 74))
+    d = ImageDraw.Draw(ink); d.rectangle([116, 0, 119, H], fill=(70, 70, 74))
     put(ink, ss_layer(lambda dd, k: boxed(dd, k, (24, 30, 92, 100), G['ink'], 2.2, rad=12))); d = ImageDraw.Draw(ink); spaced(d, (58, 65), 'HQ', font('mont9', 26), G['ink'], 1, 'm')
     cc = code + '-' + str(100 + zlib.crc32(m.title.encode()) % 80); vspine_text(ink, m.title.upper(), 'mont9', 50, 20, G['ink'], 58, 300, 330); spaced(d, (58, 120), cc, font('orb', 13), PAPER_CREAM, 0, 'm')
     sl_, A_ = LAYOUT.get('sun_cut', (1, 0)); sunset_stripes(ink, cols, ys, bh, sl_, A_, 'spine'); PRINT.add('plate', (0, ys - 4, 112, ys + len(cols) * bh + 4), tags=('flush', 'bleed')); d = ImageDraw.Draw(ink)          # the stripes are a registered print: pooled marks (Dolby / VHS ...) used to land ON them

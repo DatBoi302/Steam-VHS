@@ -59,7 +59,7 @@ def build_bars(art, m, st, pal, plan, n, seed):
     else: rec_table(d, 130 if mir else 340, 836, 250, rec_mins(m), BG, FG, 'grid' if tail == 'table' else 'pills', title=False)
     if tail == 'badges':
         d.text((473 + bx, 850), 'VHS', font=font('mont9', 20), fill=FG, anchor='mm'); d.text((543 + bx, 850), 'HQ', font=font('mont9', 20), fill=FG, anchor='mm')
-    d.rectangle([0, 0, 112, H], fill=BG); d.rectangle([112, 0, 115, H], fill=(60, 60, 60)); LAYOUT.setdefault('mark_boxes', []).append((18, 36, 100, 86)); put(ink, ss_layer(lambda dd, k: rings_logo(dd, k, 57, 50, 10, FG, 2.6))); d = ImageDraw.Draw(ink)
+    d.rectangle([0, 0, 116, H], fill=BG); d.rectangle([116, 0, 119, H], fill=(60, 60, 60)); LAYOUT.setdefault('mark_boxes', []).append((18, 36, 100, 86)); put(ink, ss_layer(lambda dd, k: rings_logo(dd, k, 57, 50, 10, FG, 2.6))); d = ImageDraw.Draw(ink)
     f2, _ = fit_font('mont9', m.title.upper(), 520, 60, 24); lw = int(swidth(m.title.upper(), f2, 0)) + 16
     if low:
         split = 250; d.rectangle([0, split, 112, H], fill=FG); barcode_v(d, 40, 110, 110, 40, FG, seed); tcol = BG; tcy = split + 30 + lw / 2

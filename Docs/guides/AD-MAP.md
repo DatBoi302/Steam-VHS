@@ -74,7 +74,7 @@ Tag-driven family: kept with chance min(0.4, 0.15 + 0.2 x tag score); budget kep
 | `SPINE_ODDS` (poster only) | auto 0.45, classic 0.15, bone 0.15, stripe 0.13, mono 0.12 |
 | `FRAME_DECK` | black 78 %, cream 22 % |
 | `BUSY_BASE` (sticker crowding) | sealed 0.75, mint 0.65, nearmint 0.6, rental 0.45, sunned 0.4, basement 0.35 |
-| `GLYPH_POOL` | hifi, ntsc, diamond, laurel, vhsbox, credits, tagband |
+| `GLYPH_POOL` | ntsc, diamond, laurel, vhsbox, credits, tagband |
 | `STICKER_POOL` | mint-like: seal, holo, price, barcode, gridbadge, globe, tile; rental-like: price, lowprice, strip, stamp, barcode, gridbadge, globe, tile |
 
 ### A5. What the art director measures (`ArtworkProfile` in `engine/ad_factors.py`: each factor computed once, only if a choice asks for it)
@@ -111,19 +111,20 @@ The art director's choices above are made before any drawing; these are made by 
 |---|---|---|---|---|---|
 | cover type (title) | one of a list, equal odds | `random.Random(seed * 211 + 3)` | title_baked, title_erasable | the baked title can't be painted out: a family whose title IS the artwork's | pipeline.py:106 |
 | art look | weighted pick | `random.Random(seed * 131 + 23)` |  | a gig poster always prints its picture in its own inks | pipeline.py:113 |
-| tear | yes / no chance | `rng` | profile, wear | profile tear x wear | pipeline.py:190 |
-| tear | fixed: no dice |  |  | set by the style | pipeline.py:191 |
-| tear | fixed: no dice |  |  | hard rule: a sleeved cover is never damaged (the pinned tear is refused) | pipeline.py:192 |
+| tear | yes / no chance | `rng` | profile, wear | profile tear x wear | pipeline.py:191 |
+| tear | fixed: no dice |  |  | set by the style | pipeline.py:192 |
+| tear | fixed: no dice |  |  | hard rule: a sleeved cover is never damaged (the pinned tear is refused) | pipeline.py:193 |
 | cover type (redraw) | weighted pick | `random.Random(seed * 157 + 11)` | subject, logo_card, grim | no clean character to cut out: drawn again among the families that suit the capsule (weights x tone) | subject.py:54 |
-| art look | weighted pick | `_r.Random(seed * 131 + 17)` | picture flatness | how the picture is printed (engrave leans away on a mostly flat picture) | art_look.py:55 |
-| art look | fixed: no dice |  |  | this family prints the picture as it is | art_look.py:56 |
-| art look | fixed: no dice |  |  | set by the style | art_look.py:57 |
-| art look | fixed: no dice |  |  | an inpainted capsule: only soft looks (a hard look shows the painted-out seam) | art_look.py:58 |
-| art look | fixed: no dice |  |  | a hazy picture has no detail to quantise: the soft colour-map look | art_look.py:59 |
+| art look | weighted pick | `_r.Random(seed * 131 + 17)` | picture flatness | how the picture is printed (engrave leans away on a mostly flat picture) | art_look.py:57 |
+| art look | fixed: no dice |  |  | this family prints the picture as it is | art_look.py:58 |
+| art look | fixed: no dice |  |  | set by the style | art_look.py:59 |
+| art look | fixed: no dice |  |  | an inpainted capsule: only soft looks (a hard look shows the painted-out seam) | art_look.py:60 |
+| art look | fixed: no dice |  |  | a hazy picture has no detail to quantise: the soft colour-map look | art_look.py:61 |
+| art look | fixed: no dice |  |  | a dark picture has no highlights to quantise: a hard look (stencil, poster, riso ...) turns the subject into a flat blob (LT61 / LT52); the soft colour map instead | art_look.py:62 |
 | spine colour | fixed: no dice |  |  | this family prints a stock spine | spine.py:103 |
 | spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:104 |
 | spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:105 |
-| face marks | fixed: no dice |  | family | planned marks with no free spot (each would bury the title, a face, the printed text or another mark), a family that prints the item itself (studio line), or an inset picture that already carries two | labels.py:394 |
+| face marks | fixed: no dice |  | family | planned marks with no free spot (each would bury the title, a face, the printed text or another mark), a family that prints the item itself (studio line), or an inset picture that already carries two | labels.py:396 |
 | damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:454 |
 | damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:456 |
 <!-- /generated:ad -->

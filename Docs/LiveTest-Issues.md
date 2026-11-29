@@ -103,3 +103,15 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT62 Rating box on every gen** (Intravenous 4 of 4, Sons 3 of 4): rating odds at 16+ .65 -> .5.
 - [ ] **LT63 Crowded foot** (35831): 17+, HIFI, HQ diamond and MULTIPLAYER burst in one bottom row.
 - Good: Sniper 35830 / 35832 / 35833, Sons 1327470 / 1327471, Intravenous 2652331.
+
+## Owner round-5 notes + fixes (2026-11-28, same session)
+- [x] **LT64 Spine left-over white wear** (1327471): rim and spine-cap speckle halved in every profile (`style.PROFILES` rim / cap), and the pale edge fray eased 45 % on the spine's own edges (`pipeline.SPINE_EDGE_EASE`). Seen on trio_r5b: spine edges clean.
+- [x] **LT65 Paperprint top fade too strong** (1327471): the feathered cream edge was 18 / 30 / 46 px, now 12 / 20 / 30.
+- [x] **LT66 Horror black bar at the bottom** (1327472 / 1327473): the horror art was 872 px tall, a 28 px black strip under it on every horror cover. Now full height.
+- [x] **LT29 Horror font** (owner: prototype a more appealing face): `dev/proto/horror_fonts.py` renders candidates (Creepster, Cinzel, Oswald, Archivo Black, Bebas, Marcellus) from fonts already bundled. Horror titles now draw a face by seed: Cinzel 42 %, Bebas 28 %, Archivo Black 18 %, Creepster 12 % (`horror.HORROR_FACES`). NEEDS OWNER: pick the lead face, or say if you want other faces (e.g. Pirata One / Metal Mania / Eater: each is a font download).
+- [x] **LT32 Gap between the spine line and the fold crease** (2652331, obi): 13 families drew their spine rule at x 111-115 while the crease sits at 119. The rule and base fills now run to 119.
+- [x] **LT59 Tape note over the CO-OP ribbon**: a stuck-on note may sit over the art, never over another printed mark (ribbon, burst, rating, score, emblem, studio).
+- [x] **LT63 Crowded foot** (35831): the HIFI box is spine-only (out of the face glyph pool); the HQ diamond is no row mark and takes a corner of its own.
+- [x] **LT61 / LT52 / LT39 Subject blob** (2652332): not dot-matrix: the stencil art look (3 % odds) on a dark picture. A hard art look on a picture whose 85th-percentile luma is below .40 now falls back to the soft colour map (`art_look.DARK_ART_P85`). Seen on 2652332: the soldier reads again.
+- [ ] **LT67 Grey band under the logo's second line** (2652332 with gradmap): the gradmap art look turns something behind MERCENARISM into a grey strip (visible only when the map is on; probably the baked-title keep box). Open.
+- [ ] **LT68 18+ box mid-left over the arm** (collector, foot lockup): the fallback corner is the picture box's bottom-left, which sits over the subject. A forced-label probe shows bottom-right is chosen on most seeds. Open.
