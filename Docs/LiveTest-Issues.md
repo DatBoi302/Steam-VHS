@@ -154,3 +154,6 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT84 Tropico 4 sun smudge** (memphis / brandblock / kids): a bright glow behind a logo printed in dark ink on a light ground became a grey blob. `logo_engine.drop_glow` fades a big pale mass out of the alpha (light-ground lift and dark-ink recolor only). Seen on memphis 58690-58692: clean lettering. (The earlier note called it a paint-out ghost: it was the logo.)
 
 - [x] **LT79 Plate behind an erased title** (Occupy Mars): the flat plate joins the fill hole (`title_erase._plate_hole`, search +-150 px) and the size gate is relaxed for a plated hole (`PLATE_HOLE_MAX` .50; seam / ghost gates stay). The big yellow wedge is gone; a thin sliver at the plate tip can remain (bars 1803393). `dev/proto/erase_probe.py APPID [max_hole]` shows before / after.
+
+- [x] **LT73 Blood drips over the studio / year text** (horror): the blood band at the top (y < 64) is registered as printed text, so studio lines and stickers are placed below it. Seen on six seeds of Into the Radius VR. Remaining nit: a studio line can sit tight above the title (3rd seed).
+- LT70 (SCREENPRINT clipped, gigposter spine): the text is 68 px wide and centred in the spine, so the clipping is a wear effect on the spine edge, not the layout; left.
