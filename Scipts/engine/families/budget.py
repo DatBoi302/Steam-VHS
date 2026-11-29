@@ -19,6 +19,16 @@ def duo_map(A, hue):
 def paste_tint(ink, alpha, color, x, y):
     layer = Image.new('RGB', (alpha.shape[1], alpha.shape[0]), color); ink.paste(layer, (int(x), int(y)), Image.fromarray((np.clip(alpha, 0, 1) * 255).astype(np.uint8)))
 
+BUDGET_LOGO_FLOOR = .22; BUDGET_LOGO_GAMMA = 1.6      # darkest shade of the ink a multi-tone logo may fall to, and how fast it falls (LT82 / LT83)
+def _paste_ink_logo(ink, rl, al, ac, x, y):
+    """LT82 / LT83: a multi-tone logo (Team Fortress 2: white lettering on an orange extrusion; Tropico 4: a glowing sun behind silver letters) printed in ONE ink by flooding its alpha became a solid blob. LG.recolor keeps the light-dark structure of the logo inside the ink; a flat logo still prints as a flat tint"""
+    if LG.logo_stats(rl)['tone_sd'] <= .2: return paste_tint(ink, al, ac, x, y)
+    rg = np.asarray(LG.plates(rl).convert('RGBA').resize((al.shape[1], al.shape[0]), Image.LANCZOS), np.float32); w_ = rg[..., 3] > 40
+    L = (rg[..., :3] / 255. * np.array([.2126, .7152, .0722], np.float32)).sum(2)
+    if w_.sum() < 50: return paste_tint(ink, al, ac, x, y)
+    lo, hi = np.percentile(L[w_], (8, 92)); Ln = np.clip((L - lo) / (hi - lo + 1e-3), 0, 1) ** BUDGET_LOGO_GAMMA      # the letters stay the full ink, the extrusion / glow / sun falls to a dark shade of it
+    c = np.array(ac, np.float32); out = c[None, None, :] * (BUDGET_LOGO_FLOOR + (1 - BUDGET_LOGO_FLOOR) * Ln[..., None]); a_ = Image.fromarray((np.clip(al, 0, 1) * 255).astype(np.uint8)); ink.paste(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)), (int(x), int(y)), a_)
+
 def build_budget(art, m, st, pal, plan, n, seed):
     """one-colour black budget release (Helldivers After refs): slogan header, framed window crop, re-inked wordmark, accent spine."""
     hue, conc, msat = hue_stats(art); duo = st.duo if st.duo is not None else (conc > .80 and msat > .30)
@@ -53,9 +63,9 @@ def build_budget(art, m, st, pal, plan, n, seed):
     ink.paste(Image.fromarray((A * 255).astype(np.uint8)), (wx, y0))
     # wordmark zone
     if use_real:
-        al = np.asarray(rl.split()[3], np.float32) / 255; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (max(1, int(al.shape[1] * sc)), max(1, int(al.shape[0] * sc))), interpolation=cv2.INTER_AREA); reg('logo', (362 - al.shape[1] / 2, 790 - al.shape[0] / 2, 362 + al.shape[1] / 2, 790 + al.shape[0] / 2)); (paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2) if not LG.mixed(rl) else ink.paste(rl.resize((al.shape[1], al.shape[0]), Image.LANCZOS).convert('RGB'), (int(362 - al.shape[1] / 2), int(790 - al.shape[0] / 2)), rl.resize((al.shape[1], al.shape[0]), Image.LANCZOS).split()[3]))   # a multi-colour logo (LEGO's red tile) keeps its colours instead of flooding into one block
+        al = np.asarray(rl.split()[3], np.float32) / 255; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (max(1, int(al.shape[1] * sc)), max(1, int(al.shape[0] * sc))), interpolation=cv2.INTER_AREA); reg('logo', (362 - al.shape[1] / 2, 790 - al.shape[0] / 2, 362 + al.shape[1] / 2, 790 + al.shape[0] / 2)); (_paste_ink_logo(ink, rl, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2) if not LG.mixed(rl) else ink.paste(rl.resize((al.shape[1], al.shape[0]), Image.LANCZOS).convert('RGB'), (int(362 - al.shape[1] / 2), int(790 - al.shape[0] / 2)), rl.resize((al.shape[1], al.shape[0]), Image.LANCZOS).split()[3]))   # a multi-colour logo (LEGO's red tile) keeps its colours instead of flooding into one block
     elif real_logo_only:
-        al = np.asarray(rl.split()[3], np.float32) / 255; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (max(1, int(al.shape[1] * sc)), max(1, int(al.shape[0] * sc))), interpolation=cv2.INTER_AREA); reg('logo', (362 - al.shape[1] / 2, 790 - al.shape[0] / 2, 362 + al.shape[1] / 2, 790 + al.shape[0] / 2)); paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2)
+        al = np.asarray(rl.split()[3], np.float32) / 255; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (max(1, int(al.shape[1] * sc)), max(1, int(al.shape[0] * sc))), interpolation=cv2.INTER_AREA); reg('logo', (362 - al.shape[1] / 2, 790 - al.shape[0] / 2, 362 + al.shape[1] / 2, 790 + al.shape[0] / 2)); _paste_ink_logo(ink, rl, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2)
     elif logo:
         al = logo['alpha']; sc = min(430 / al.shape[1], 160 / al.shape[0]); al = cv2.resize(al, (int(al.shape[1] * sc), int(al.shape[0] * sc)), interpolation=cv2.INTER_AREA)
         reg('logo', (362 - al.shape[1] / 2, 790 - al.shape[0] / 2, 362 + al.shape[1] / 2, 790 + al.shape[0] / 2)); paste_tint(ink, al, ac, 362 - al.shape[1] / 2, 790 - al.shape[0] / 2)

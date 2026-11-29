@@ -146,3 +146,7 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 
 ## Round 8 (trio_r8: Island Explorer VR, Paragon, Carrier Command 2) - autonomous
 - Contact sheet reads strong across all 12. [x] **LT81 Credit line twice** (Island Explorer dotmatrix 1202640): the family prints its own credit and the credits label printed it again; the label is skipped when a family credit is on the face.
+
+## Round 9 (trio_r9, 6 games: Ethan Carter, Prey, TF2, Rainbow Six Siege, Tropico 4, Star Wars Droid Repair Bay) - autonomous
+- Strong overall. [x] **LT82 TF2 logo a yellow blob** (budget 1441) and **LT83 Tropico 4 logo flooded** (budget 58691): a multi-tone logo printed in one ink flooded its whole alpha. budget now keeps the logo light-dark range inside the ink (`budget._paste_ink_logo`, BUDGET_LOGO_FLOOR/GAMMA); both read as lettering. `dev/proto/logo_plates_probe.py` shows what plates() keeps.
+- [ ] **LT84 Capsule title paint-out ghosts** (Tropico 4 memphis / brandblock / kids 58690-58692): a dark smudge sits where the capsule title was erased, and the real logo is printed over it. Open.
