@@ -171,3 +171,10 @@ Re-rendered all 10 backlog games x 4 gens on the current engine (`Review/live/re
 - [x] **B1 foot spec labels small** (HOME frostlabel): labels 13 -> 15 px, values taller. 
 - [x] **B2 rainbow stripes on neutral art** (Syberia ribbon): `parts.match_stripes`: when the player picked no stripe set and the art is nearly colourless (saturation < .26) rainbow / sunset / cool become the art's hue family (ribbon, arcs, sleeve); the `art` set's saturation now follows the picture.
 - Spawn weights (600-seed census, `Build/odds_r11.json`): score 41 %, rating 31 %, studio / emblem / burst ~25 %, diamond / ntsc / rental / credits / vhsbox / tagband 17-20 %, laurel 11 %, tape 9 %, globe / new / tile 7 %. Glue ghosts (residue) were the most frequent decal: weight 1.0 -> .55; anti-theft strip left at .22.
+
+## Round 13, 2026-11-30 (owner: score to 35 %, another edge pass, rental sticker opt-in)
+- [x] Score stamp odds .4 -> .34 (census 41 % -> about 35 %).
+- [x] The peeling RENTAL / DUE BACK sticker is a made-up mark: opt-in (`invented_marks` / `pool.claims`, or a pool naming `rental`). Ledger row added, `PLUGIN-FLAGS-FULL.md` regenerated, `contract_options.json` refreshed (hint text).
+- [x] Worn edges second pass: the crisp boundary is resolved at 2x (`wear_decals.EDGE_SS`) and area-averaged back: sub-pixel fibre lobes and true antialiasing instead of 1-px stair-steps.
+- [x] **LT87 Pixel-art palette lost a small colourful subject** (Blockpost Legacy, pixelart family: the character became a pale-blue ghost on dark art). `art_styles.PIX_VIVID`: vivid cells count 5x extra when the palette is cut. Seen on 3 seeds: blue helmet, skin, rifle readable.
+- Round 12 critique gens (`Review/live/trio_r12/`, Brawlhalla / House of the Dying Sun / Blockpost Legacy): otherwise clean.
