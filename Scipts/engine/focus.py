@@ -171,6 +171,7 @@ def title_clip_risk(art, w, h, thr=.035):
 def note_map(kind, asp, prot, **kw):
     if FOCUS: FOCUS['maps'].append(dict(kind=kind, asp=asp, prot=prot, **kw))
 
+TITLE_PAD = 10.      # px of clear space kept round a baked title (output pixels)
 def prot_win(bw, bh):
     """protected boxes in the coordinates of a picture window of size bw x bh (origin = window corner): [(rect, weight, kind)], through the crop / fit whose aspect matches the window best"""
     if not FOCUS or not FOCUS.get('maps') or bh <= 0: return []
@@ -179,6 +180,7 @@ def prot_win(bw, bh):
     for (x0, y0, x1, y1), w_, kd in mp['prot']:
         if mp['kind'] == 'crop': ox, oy, cw, ch = mp['src']; kx, ky = bw / cw, bh / ch; r = ((x0 - ox) * kx, (y0 - oy) * ky, (x1 - ox) * kx, (y1 - oy) * ky)
         else: sc_ = mp['s']; kx = bw / mp['sw']; r = (x0 * sc_ * kx, y0 * sc_ + mp['ty'], x1 * sc_ * kx, y1 * sc_ + mp['ty'])
+        if kd == 'title': r = (r[0] - TITLE_PAD, r[1] - TITLE_PAD, r[2] + TITLE_PAD, r[3] + TITLE_PAD)      # LT50: a baked title gets a margin, so a sticker never sits touching or covering its lettering
         if _ov(r, (0, 0, bw, bh)) > 0: out.append((r, w_, kd))
     return out
 

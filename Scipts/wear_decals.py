@@ -210,11 +210,22 @@ def nibble(out, rng, s, card):
     return out
 
 RESIDUE_EDGE_S = 1.7; RESIDUE_EDGE_K = 2.0; RESIDUE_SCRAP_DARK = .35      # residue: softness / steepness of the ghost's outline (was 1.2 / 3.0: a hard disc), share of the cream scrap strength kept on dark inks
+ROUND_GHOST_P = .25      # LT53 (owner): the round genre-dot ghosts (22 of the 29 scans) read as a lens bubble on the picture; they are drawn a quarter as often, the label-shaped ones the rest
+def _ghost_pick(gs, rng):
+    if 'round' not in _CACHE:
+        r_ = []
+        for g_ in gs:
+            m_ = cv2.imread(g_, cv2.IMREAD_GRAYSCALE); b_ = m_ > 127; ys_, xs_ = np.where(b_)
+            r_.append(bool(len(ys_)) and .68 < b_.sum() / ((ys_.max() - ys_.min() + 1) * (xs_.max() - xs_.min() + 1)) < .85 and .85 < (xs_.max() - xs_.min() + 1) / (ys_.max() - ys_.min() + 1) < 1.18)
+        _CACHE['round'] = r_
+    rd = _CACHE['round']; w_ = np.array([ROUND_GHOST_P if r_ else 1. for r_ in rd], float)
+    return gs[int(rng.choice(len(gs), p=w_ / w_.sum()))]
+
 def residue(out, rng, s, card):
     """ghost of a removed price tag / genre dot: the real sticker silhouette; yellowed adhesive, dust caught on the rim, left-over paper scraps, a faintly lighter (unfaded) patch"""
     gs = _ghosts(); yy = None
     if gs:
-        g = cv2.imread(gs[int(rng.integers(0, len(gs)))], cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255; sc = rng.uniform(.62, 1.0) * (.9 if max(g.shape) > 90 else 1.1); g = cv2.resize(g, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA)
+        gp_ = _ghost_pick(gs, rng); g = cv2.imread(gp_, cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255; sc = rng.uniform(.62, 1.0) * (.9 if max(g.shape) > 90 else 1.1); g = cv2.resize(g, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA)
         ang = rng.uniform(-8, 8); M = cv2.getRotationMatrix2D((g.shape[1] / 2, g.shape[0] / 2), ang, 1); g = cv2.warpAffine(g, M, (g.shape[1], g.shape[0]), flags=cv2.INTER_LINEAR)
         cx, cy = _calm(rng, g.shape[1], g.shape[0], 180, 540, 60, 850); m = np.zeros((H, W), np.float32); Y0, Y1, X0, X1, a0, a1, b0, b1 = _stamp(g, cx, cy); m[Y0:Y1, X0:X1] = g[a0:a1, b0:b1]
     else:
