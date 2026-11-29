@@ -82,3 +82,5 @@ Exposed-paper strength (`EXPOSED_FIBRE`) and ink-shift strength look; fray fibre
 - New levers: `dev/probe.py` (one game x one family x N seeds contact sheet), `dev/proto/horror_fonts.py`, `dev/ad_odds.py` (AD frequencies; a 30-seed run takes ~15 min).
 - Open: LT17, 19, 20, 22, 23, 35, 40, 41-44, 50 (baked title not protected), 53, 54, 60, 67 (grey band with gradmap), 68 (18+ over the arm). NEEDS OWNER: horror lead font (LT29).
 - Not done: sidecar rebuild / Steam install (needs the owner's go), push of the latest commits.
+
+- Update after rounds 6-9: horror font pool (Archivo Black leads), widest-line title sizing, tag band fit, credit/tags not printed twice, dot-matrix exposure lift, title-plate probe (LT79 open), one-ink multi-tone logo (budget). Open now: LT17, 19, 20, 22, 23, 35, 40-44, 54, 68-71, 73, 79, 80, 84 (Tropico sun blob on one-ink memphis / brandblock / kids). Latest commit e8828ff, nothing pushed since bf76b89.
