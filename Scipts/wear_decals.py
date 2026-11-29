@@ -210,7 +210,7 @@ def nibble(out, rng, s, card):
     return out
 
 RESIDUE_EDGE_S = 1.7; RESIDUE_EDGE_K = 2.0; RESIDUE_SCRAP_DARK = .35      # residue: softness / steepness of the ghost's outline (was 1.2 / 3.0: a hard disc), share of the cream scrap strength kept on dark inks
-ROUND_GHOST_P = .25      # LT53 (owner): the round genre-dot ghosts (22 of the 29 scans) read as a lens bubble on the picture; they are drawn a quarter as often, the label-shaped ones the rest
+ROUND_GHOST_P = .10      # LT53 (owner): the round genre-dot ghosts (22 of the 29 scans) read as a lens bubble on the picture; they are drawn a quarter as often, the label-shaped ones the rest
 def _ghost_pick(gs, rng):
     if 'round' not in _CACHE:
         r_ = []

@@ -30,9 +30,11 @@ def mono_ink(A, mask=None, seed=0, keep=.46, outline=3):
     out = cv2.GaussianBlur(ink8, (0, 0), 1.0); out = np.clip((out - .5) * 2.8 + .5, 0, 1)
     return 1 - out
 
+DOT_EXPOSE = .80
 def dot_matrix(A, pitch=7, ground=(13, 13, 16), boost=1.4, dot=.43, over=None, grid=.12, glow=.0):
     """The picture as a grid of round LED dots (the dot-art refs): each cell's mean colour (saturation + value lifted) lights a disc whose radius follows its brightness - dark cells = small dots, so the dots themselves carry the shading; an unlit grid shows faintly under every cell. `over` = (mask (h,w) 0..1, rgb 0..1): a flat-colour overlay (the title) quantised onto the same grid as full-size dots. Returns float (h,w,3)."""
     A = np.clip(A, 0, 1).astype(np.float32); h, w = A.shape[:2]; gh, gw = h // pitch, w // pitch
+    p95_ = float(np.percentile(A.max(2), 95)); A = np.clip(A * float(np.clip(DOT_EXPOSE / max(p95_, .05), 1., 2.6)), 0, 1)      # LT39 / LT52 / LT61: a dark picture lit almost no dots, the subject became a black blob; the exposure is lifted so the picture's bright end reaches DOT_EXPOSE
     cells = cv2.resize(A, (gw, gh), interpolation=cv2.INTER_AREA); hsv = cv2.cvtColor(cells, cv2.COLOR_RGB2HSV); hsv[..., 1] = np.clip(hsv[..., 1] * 1.18, 0, 1); hsv[..., 2] = np.clip((hsv[..., 2] - .04) * boost, 0, 1) ** 1.3; cells = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
     v = cells.max(2); rad = (dot * pitch) * (.38 + .62 * np.clip(v * 1.4, 0, 1) ** .75)
     if over is not None:
