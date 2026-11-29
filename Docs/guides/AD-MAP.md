@@ -115,12 +115,13 @@ The art director's choices above are made before any drawing; these are made by 
 | tear | fixed: no dice |  |  | set by the style | pipeline.py:193 |
 | tear | fixed: no dice |  |  | hard rule: a sleeved cover is never damaged (the pinned tear is refused) | pipeline.py:194 |
 | cover type (redraw) | weighted pick | `random.Random(seed * 157 + 11)` | subject, logo_card, grim | no clean character to cut out: drawn again among the families that suit the capsule (weights x tone) | subject.py:54 |
-| art look | weighted pick | `_r.Random(seed * 131 + 17)` | picture flatness | how the picture is printed (engrave leans away on a mostly flat picture) | art_look.py:57 |
-| art look | fixed: no dice |  |  | this family prints the picture as it is | art_look.py:58 |
-| art look | fixed: no dice |  |  | set by the style | art_look.py:59 |
-| art look | fixed: no dice |  |  | an inpainted capsule: only soft looks (a hard look shows the painted-out seam) | art_look.py:60 |
-| art look | fixed: no dice |  |  | a hazy picture has no detail to quantise: the soft colour-map look | art_look.py:61 |
-| art look | fixed: no dice |  |  | a dark picture has no highlights to quantise: a hard look (stencil, poster, riso ...) turns the subject into a flat blob (LT61 / LT52); printed plain instead (the colour map leaves the un-mapped baked-title box as a grey band under the logo, LT67) | art_look.py:62 |
+| art look | weighted pick | `_r.Random(seed * 131 + 17)` | picture flatness | how the picture is printed (engrave leans away on a mostly flat picture) | art_look.py:66 |
+| art look | fixed: no dice |  |  | this family prints the picture as it is | art_look.py:67 |
+| art look | fixed: no dice |  |  | set by the style | art_look.py:68 |
+| art look | fixed: no dice |  |  | an inpainted capsule: only soft looks (a hard look shows the painted-out seam) | art_look.py:69 |
+| art look | fixed: no dice |  |  | a hazy picture has no detail to quantise: the soft colour-map look | art_look.py:70 |
+| art look | fixed: no dice |  |  | a dark picture has no highlights to quantise: a hard look (stencil, poster, riso ...) turns the subject into a flat blob (LT61 / LT52); printed plain instead (the colour map leaves the un-mapped baked-title box as a grey band under the logo, LT67) | art_look.py:71 |
+| art look | fixed: no dice |  |  | a high-key picture (mostly snow / sky / paper white) has nothing to cut a stencil from: the three inks turn it into black blobs on paper (LT88) | art_look.py:72 |
 | spine colour | fixed: no dice |  |  | this family prints a stock spine | spine.py:106 |
 | spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:107 |
 | spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:108 |

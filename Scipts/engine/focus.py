@@ -159,6 +159,8 @@ def _cut(b, win):
     a = _area(b); o = _ov(b, win)
     return .35 if o <= 0 else 1. - o / max(a, 1e-6)
 
+TITLE_CLIP_WORST = .018      # LT89: share of ONE title line a crop may cut before the art is scaled to the width and extended instead (was .035: 'WRONG' lost half its G on a 600-px title in a 477-px window)
+TITLE_CLIP_MARGIN = 26.      # px of the art: a title line wider than the crop minus this counts as clipped
 def title_clip_risk(art, w, h, thr=.035):
     """would the best w:h crop of `art` still cut a baked title (area-weighted share > thr)? then the caller should scale the whole art to the width and extend rows instead"""
     t = [b for b, _, kd in focus_prot(art) if kd == 'title'] if FOCUS_ON else []
@@ -167,7 +169,7 @@ def title_clip_risk(art, w, h, thr=.035):
     best = min(sum(_cut(b, (x, y, x + cw, y + ch)) * _area(b) for b in t) / tot for x in range(0, aw - cw + 1, 8) for y in range(0, ah - ch + 1, 8)) if (aw > cw or ah > ch) else 0.
     if best > thr: return True
     worst = min(max(_cut(b, (x, y, x + cw, y + ch)) for b in t if _area(b) > 900) if any(_area(b) > 900 for b in t) else 0. for x in range(0, aw - cw + 1, 8) for y in range(0, ah - ch + 1, 8)) if (aw > cw or ah > ch) else 0.
-    return worst > .035                                                                  # a thin, wide title line loses its last letter long before it moves the area-weighted share (Cult of the Lamb's UNHOLY ALLIANCE: 6 % of one line)
+    return worst > TITLE_CLIP_WORST or (aw > cw and max(b[2] - b[0] for b in t) > cw - TITLE_CLIP_MARGIN)      # ... or a title line that fits the window with less than a margin to spare (it would sit on the sheet's edge)                                                                  # a thin, wide title line loses its last letter long before it moves the area-weighted share (Cult of the Lamb's UNHOLY ALLIANCE: 6 % of one line)
 
 def note_map(kind, asp, prot, **kw):
     if FOCUS: FOCUS['maps'].append(dict(kind=kind, asp=asp, prot=prot, **kw))
