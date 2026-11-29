@@ -67,7 +67,7 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 | `wear_amount` | Condition | Wear amount | range | Fine control inside the condition. |
 | `crowding` | Stickers | Crowding | preset | How much is stuck and printed on the sleeve. |
 | `sticker_count` | Stickers | Sticker count | range | The most stickers a cover may carry. |
-| `invented_marks` | Stickers | Made-up marks | bool | Add-on flavour that the game's data does not support: price tags, edition seals and banners, 'rental only' stamps, 'genuine' holograms. Off  |
+| `invented_marks` | Stickers | Made-up marks | bool | Add-on flavour that the game's data does not support: price tags, edition seals and banners, 'rental only' stamps, the peeling RENTAL / DUE  |
 | `stickers` | Stickers | Stickers | multi | Which stickers may be used. |
 | `title` | Title | Title | choice | Print the game's own logo, or set the name in type. |
 | `logo_colour` | Title | Logo colour | choice | How the logo is coloured. |
@@ -148,6 +148,7 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 | `EDGE_LIP_S` | 0.8 |
 | `EDGE_LONG_P` | 0.22 |
 | `EDGE_SOFT` | 0.07 |
+| `EDGE_SS` | 2 |
 | `EDGE_STREAK` | 0.42 |
 | `EDGE_WISP` | 0.3 |
 

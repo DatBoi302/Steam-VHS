@@ -1565,7 +1565,7 @@
    },
    {
     "group": "Stickers",
-    "hint": "Add-on flavour that the game's data does not support: price tags, edition seals and banners, 'rental only' stamps, 'genuine' holograms. Off = only true marks.",
+    "hint": "Add-on flavour that the game's data does not support: price tags, edition seals and banners, 'rental only' stamps, the peeling RENTAL / DUE BACK sticker, 'genuine' holograms. Off = only true marks.",
     "id": "invented_marks",
     "kind": "bool",
     "label": "Made-up marks",

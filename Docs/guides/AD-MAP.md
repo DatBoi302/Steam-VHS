@@ -59,7 +59,7 @@ Tag-driven family: kept with chance min(0.4, 0.15 + 0.2 x tag score); budget kep
 | `new` | released 2024 or later | `.35` | steam year | `ad.label.new` |
 | `burst` | a store badge other than 1 PLAYER | `.45` | steam badge | `ad.label.burst` |
 | `burst` | grindhouse's own NOW ON VIDEO burst, when no badge burst | `.5` |  | `ad.label.burst_grind` |
-| `score` | the game has a review score | `.4` | steam score | `ad.label.score` |
+| `score` | the game has a review score | `.34` | steam score | `ad.label.score` |
 | `emblem` | any game | `.3` |  | `ad.label.emblem` |
 | `tape` | any game | `.12` |  | `ad.label.tape` |
 | `studio` | the developer or publisher is known | `.28` | steam dev, steam publisher | `ad.label.studio` |
@@ -125,8 +125,8 @@ The art director's choices above are made before any drawing; these are made by 
 | spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:107 |
 | spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:108 |
 | face marks | fixed: no dice |  | family | planned marks with no free spot (each would bury the title, a face, the printed text or another mark), a family that prints the item itself (studio line), or an inset picture that already carries two | labels.py:398 |
-| damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:472 |
-| damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:474 |
+| damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:475 |
+| damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:477 |
 <!-- /generated:ad -->
 
 ## B. Decisions made inside `render` (not in `art_direct`)

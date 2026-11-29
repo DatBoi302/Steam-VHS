@@ -62,7 +62,7 @@ LABEL_ODDS = (                       # (label, dice name, when it can appear, wh
     ('new', 'label.new', 'released 2024 or later', lambda P, f, lab: P.meta.year.isdigit() and int(P.meta.year) >= 2024, lambda P: .35),          # live test 2026-11-26: .7 put the corner ribbon on 7 of 12 covers of a new game
     ('burst', 'label.burst', 'a store badge other than 1 PLAYER', lambda P, f, lab: bool(P.meta.badge) and P.meta.badge != '1 PLAYER', lambda P: .45),
     ('burst', 'label.burst_grind', "grindhouse's own NOW ON VIDEO burst, when no badge burst", lambda P, f, lab: f == 'grindhouse' and 'burst' not in lab, lambda P: .5),
-    ('score', 'label.score', 'the game has a review score', lambda P, f, lab: bool(P.meta.score), lambda P: .4),
+    ('score', 'label.score', 'the game has a review score', lambda P, f, lab: bool(P.meta.score), lambda P: .34),
     ('emblem', 'label.emblem', 'any game', lambda P, f, lab: True, lambda P: .3),
     ('tape', 'label.tape', 'any game', lambda P, f, lab: True, lambda P: .12),
     ('studio', 'label.studio', 'the developer or publisher is known', lambda P, f, lab: bool(P.meta.dev or P.meta.publisher), lambda P: .28),
@@ -123,7 +123,7 @@ def art_direct(capsule, meta, seed, assets=None, pool=None):
     rental_on = profile == 'rental' and roll('rental sticker', D('rental'), .4, 'rolled for every profile, used on rental only; added after the shuffle, so it never displaces another label')
     if pool.get('labels') is not None: lab = [l for l in lab if l in pool['labels']] + [l for l in pool['labels'] if l not in lab and roll('label from pool ' + l, D('label.extra.' + l), .25, 'a label the user allowed but the AD did not draw')]
     D('labels.order').shuffle(lab); labels = tuple(lab[:int(pool.get('labels_max', 3))]); note('labels', 'shuffled, cut to labels_max', kept=labels, dropped=tuple(lab[len(labels):]))
-    if rental_on and (pool.get('labels') is None or 'rental' in pool['labels']): labels = labels + ('rental',)
+    if rental_on and (pool.get('claims') or (pool.get('labels') is not None and 'rental' in pool['labels'])): labels = labels + ('rental',)      # 2026-11-29 (owner): the peeling RENTAL / DUE BACK sticker is a made-up mark: opt-in only (pool.claims = the Made-up marks control, or a pool that names the label)
     # 9 crowding: stickers follow the wear profile; glyphs / badges / spine marks never move with it (owner 2026-11-18)
     rb = D('busy'); rg_ = D('glyphs'); busy = pool.get('busy'); base_b = BUSY_BASE.get(profile, .45)
     g_ = rb.gauss(0, .22) if busy is None else 0.                                                          # ONE gauss shared by both crowding values below

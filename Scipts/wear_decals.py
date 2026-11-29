@@ -330,6 +330,7 @@ def sharpie(out, rng, s, card):
 # Worn-edge fade + fibre fuzz (owner 2026-11-20): the believable edges do not go ink -> clean white in one pixel. The ink THINS over a few px (a halo where some colour is still there), the board that shows is not quite white (a little of the ink stays: INK_KEEP), and short fibres / fingers of lifted ink run INTO the sheet from the edge. Shared by the base `edge` layer in render() and by `edgewear`; the one place to tune it.
 FLUFF = .17; EDGE_WISP = .30      # fine fibre noise on the crisp loss boundary (score units), and how much ink the wisps beyond it lift
 EDGE_LIP_BASE = .16      # darkness of the thin line where the ink ends on the base worn edge (0 = none)
+EDGE_SS = 2      # supersampling of the crisp edge boundary (1 = the sheet's own pixels)
 EDGE_CRISP = 1      # 1 = crisp hard-threshold edge loss (no thinned-ink halo): 0 brings the graded halo back
 EDGE_SOFT = .07      # antialiasing width of the ink / paper boundary in the erosion score (0 = the old hard threshold, which stair-stepped into black pixel teeth at full res; owner B1 2026-11-21)
 EDGE_HALO = .32; EDGE_INK_KEEP = .10; EDGE_STREAK = .42; EDGE_HALO_R = 10.; EDGE_HALO_T = .50; EDGE_HALO_W = .30      # halo: reach (px, x k), where it starts (score) and how fast it deepens; max ink lifted in the halo = EDGE_HALO
@@ -343,9 +344,11 @@ def edge_fields(seed):
 
 def edge_grade(sc, thr, stip, sch, soft=None):
     """erosion score -> graded alpha: the core (score `sc` over the threshold) keeps a trace of ink; around it a wide HALO (score `sch`, same noise but a longer reach) where the ink has only thinned, broken up by ink flecks (stip 0..1)"""
-    if EDGE_CRISP:        # owner 2026-11-29: the graded halo / skirt look read blurry and low-res. Now a crisp fluffy boundary: the loss threshold carries fine isotropic fibre noise (cauliflower lobes of 1-3 px, like the scanned tuft the owner likes), wisps of thinned ink break up into the same noise instead of a smooth haze
-        r_ = np.random.default_rng(int(abs(float(sc[::7, ::7].sum())) * 1000) % (1 << 31)); fz = sum(cv2.GaussianBlur(r_.standard_normal(sc.shape).astype(np.float32), (0, 0), sg) / (cv2.GaussianBlur(r_.standard_normal(sc.shape).astype(np.float32), (0, 0), sg).std() + 1e-6) * w for sg, w in ((.65, .6), (1.5, .4)))
-        core = (sc + FLUFF * fz > thr).astype(np.float32); wisp = np.clip((sch + FLUFF * fz - EDGE_HALO_T) / EDGE_HALO_W, 0, 1) ** 1.4 * EDGE_WISP * np.clip(.6 + .8 * fz, 0, 1)
+    if EDGE_CRISP:        # owner 2026-11-29: the graded halo / skirt look read blurry and low-res. Now a crisp fluffy boundary, resolved at EDGE_SS x the sheet's pixels and area-averaged back: fibre lobes finer than a pixel with true antialiasing (a 1x threshold stair-steps), wisps of thinned ink break up into the same noise instead of a smooth haze
+        h_, w_ = sc.shape; k_ = EDGE_SS; up = lambda a: cv2.resize(a.astype(np.float32), (w_ * k_, h_ * k_), interpolation=cv2.INTER_CUBIC); dn = lambda a: cv2.resize(a, (w_, h_), interpolation=cv2.INTER_AREA)
+        r_ = np.random.default_rng(int(abs(float(sc[::7, ::7].sum())) * 1000) % (1 << 31)); fz = 0.
+        for sg, wt in ((.65 * k_, .6), (1.5 * k_, .4)): g_ = cv2.GaussianBlur(r_.standard_normal((h_ * k_, w_ * k_)).astype(np.float32), (0, 0), sg); fz = fz + g_ / (g_.std() + 1e-6) * wt
+        core = dn((up(sc) + FLUFF * fz > thr).astype(np.float32)); wisp = dn(np.clip((up(sch) + FLUFF * fz - EDGE_HALO_T) / EDGE_HALO_W, 0, 1) ** 1.4 * EDGE_WISP * np.clip(.6 + .8 * fz, 0, 1))
         return np.maximum(core * (1 - EDGE_INK_KEEP * (.4 + 1.2 * stip)), wisp * (1 - core))
     soft = EDGE_SOFT if soft is None else soft; core = ((sc > thr).astype(np.float32) if soft <= 0 else np.clip((sc - thr) / soft + .5, 0, 1)); halo = np.clip((sch - EDGE_HALO_T) / EDGE_HALO_W, 0, 1) ** 1.4 * EDGE_HALO * stip
     return np.maximum(core * (1 - EDGE_INK_KEEP * (.4 + 1.2 * stip)), halo * (1 - core))

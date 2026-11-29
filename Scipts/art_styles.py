@@ -66,6 +66,7 @@ PIX_PALETTES = {      # fixed 8 / 16-bit era palettes; 'art' (not listed) = the 
 }
 _BAYER4 = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], np.float32) + .5) / 16. - .5
 
+PIX_VIVID = 5      # extra copies of every vivid cell in the palette sample (0 = plain median cut)
 def pixel_art(A, cell=6, palette='art', colors=24, dither=.5, outline=.45, grid=0., pal=None):
     """The picture redrawn as pixel art. Not a plain mosaic: (1) textures are flattened first (bilateral) so each cell is a clean colour, (2) the picture is reduced to one colour per cell (area mean), saturation and contrast lifted a little,
     (3) cells on a strong edge are darkened (the dark 'ink line' pixel artists draw round shapes), (4) every cell is snapped to a SMALL palette (the picture's own median-cut colours, or a fixed period palette) with ordered 4x4 Bayer dithering, which turns gradients into the
@@ -82,7 +83,9 @@ def pixel_art(A, cell=6, palette='art', colors=24, dither=.5, outline=.45, grid=
     if pal is None:
         if palette in PIX_PALETTES: pal = np.asarray(PIX_PALETTES[palette], np.float32) / 255.
         else:
-            q = Image.fromarray((S * 255).astype(np.uint8)).quantize(colors=int(colors), method=Image.MEDIANCUT, dither=Image.Dither.NONE); pp = np.asarray(q.getpalette()[:int(colors) * 3], np.float32).reshape(-1, 3) / 255.
+            hs_ = cv2.cvtColor(S, cv2.COLOR_RGB2HSV); vivid = ((hs_[..., 1] > .22) & (hs_[..., 2] > .28)).reshape(-1); flat_ = S.reshape(-1, 3)
+            if 0 < vivid.mean() < .5: flat_ = np.concatenate([flat_] + [flat_[vivid]] * int(PIX_VIVID))                  # LT87: a small colourful subject on a big dark ground lost its colours to the palette (Blockpost: a pale-blue ghost): vivid cells count extra when the palette is cut
+            q = Image.fromarray((flat_ * 255).astype(np.uint8).reshape(-1, 1, 3)).quantize(colors=int(colors), method=Image.MEDIANCUT, dither=Image.Dither.NONE); pp = np.asarray(q.getpalette()[:int(colors) * 3], np.float32).reshape(-1, 3) / 255.
             used = np.unique(np.asarray(q)); pal = pp[used[used < len(pp)]]
     pal = np.asarray(pal, np.float32); k = len(pal)
     if k > 1:
