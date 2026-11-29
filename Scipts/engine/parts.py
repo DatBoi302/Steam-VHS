@@ -69,6 +69,7 @@ def credit(m, max_w, hi=15, lo=10, sp=2):
     d_ = m.dev.upper()
     if not d_ and not m.publisher: return '', fit_font('med', 'X', max_w, hi + 1, lo + 1, sp)[0]      # LT76: no studio, no credit line (it printed 'A  PRODUCTION')
     cands = ([f'{m.publisher.upper()} PRESENTS  \u00b7  {an(d_)} {d_} PRODUCTION'] if m.publisher else []) + [f'{an(d_)} {d_} PRODUCTION', f'{d_} PRESENTS', d_]
+    LAYOUT['credit_printed'] = True      # LT81: the credits label is not drawn a second time on a face that prints its own credit line
     for t in cands:
         f, ok = fit_font('med', t, max_w, hi + 1, lo + 1, sp)                                               # round 10 (owner): the credit lines read a hair small; +1 px, no more
         if ok: return t, f
