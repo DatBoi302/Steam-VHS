@@ -8,7 +8,7 @@ from engine.state import ASSETS, LAYOUT
 from engine.base import ImageDraw, W, H
 from engine.draw import font, lum, spaced, swidth, fit_font
 from engine.focus import _po, reg
-from engine.parts import credit, ss_layer, put, paste_arr, GROUNDS, stripe_set, ell, vspine_text, window_art, rec_mins, MOOD_FONTS, mood_of
+from engine.parts import match_stripes, credit, ss_layer, put, paste_arr, GROUNDS, stripe_set, ell, vspine_text, window_art, rec_mins, MOOD_FONTS, mood_of
 
 def stripes_text(ink, text, key, size, cx, cy, cols, ground, sp=-2, top_col=None):
     """big numeral filled with horizontal stripes (Recoton-style): the upper quarter stays solid, the rest is cut into the stripe colours"""
@@ -29,7 +29,7 @@ def build_sleeve(art, m, st, pal, plan, n, seed):
     import random
     r = random.Random(seed * 71 + 37); logo = ASSETS.get('logo'); hero = ASSETS.get('hero'); fsub, fbig = MOOD_FONTS[mood_of(m)]
     motif = _po(st.motif, r.choice(['numeral', 'fan', 'ring'])); gname = _po(st.ground, r.choice(['cream', 'black', 'paper', 'cream']), GROUNDS); G = dict(GROUNDS[gname]); G['ink'] = tuple(int(c * (.80 if lum(G['bg']) > .3 else .95) + b * (.20 if lum(G['bg']) > .3 else .05)) for c, b in zip(G['ink'], G['bg'])); LAYOUT['ground'] = G['bg']        # soft ink: the type sits in the paper instead of cutting it
-    cols = stripe_set(_po(st.stripes, r.choice(['rainbow', 'rainbow', 'muted', 'art', 'sunset', 'cool'])), pal); K = len(cols); FX0 = CN.GEO.face_x0; FW = W - FX0; mins = rec_mins(m)
+    cols = stripe_set(match_stripes(_po(st.stripes, r.choice(['rainbow', 'rainbow', 'muted', 'art', 'sunset', 'cool'])), st, pal), pal); K = len(cols); FX0 = CN.GEO.face_x0; FW = W - FX0; mins = rec_mins(m)
     ink = Image.new('RGB', (W, H), G['bg']); rr = r.choice([20, 34, 46])
     tn_ = np.linspace(-1, 1, H, dtype=np.float32)[:, None, None] * (3. if gname == 'black' else -5.); ink = Image.fromarray(np.clip(np.asarray(ink, np.float32) + (n.hf(97, 1.0)[..., None] - .5) * (10 if gname == 'black' else 6) + tn_, 0, 255).astype(np.uint8))
     cx0, cy0, mw, mh = FX0 + 20, 22, FW - 40, 430

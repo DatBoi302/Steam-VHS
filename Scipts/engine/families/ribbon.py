@@ -6,7 +6,7 @@ from engine.base import ImageDraw, W, H
 from engine.draw import font, lum, spaced, swidth
 from engine.focus import _po
 from engine.parts import (
-    tags_fit, tagtxt, tagline, wrap2, ss_layer, put, text_shadow, GROUNDS, stripe_set, vhs_code, rings_logo, boxed, grid_bg, vspine_text, logo_title,
+    match_stripes, tags_fit, tagtxt, tagline, wrap2, ss_layer, put, text_shadow, GROUNDS, stripe_set, vhs_code, rings_logo, boxed, grid_bg, vspine_text, logo_title,
     paste_masked, window_art, code_chip, rec_mins, rec_table, ultra_chip, hq_chip, layout_flags, darken_rows, darken_rows_to)
 
 def ribbon_corner(d, k, box, cols, sw, r, corner='bl'):
@@ -35,7 +35,7 @@ def tail_row(ink, x0, x1, y, kind, fg, bg, mins, cols=None, seed=0):
 def build_ribbon(art, m, st, pal, plan, n, seed):
     import random
     r = random.Random(seed * 31 + 7); gname = _po(st.ground, r.choice(['cream', 'cream', 'black', 'paper']), GROUNDS); G = GROUNDS[gname]; LAYOUT['ground'] = G['bg']
-    cols = stripe_set(_po(st.stripes, r.choice(['rainbow', 'muted', 'art', 'sunset', 'cool'])), pal)
+    cols = stripe_set(match_stripes(_po(st.stripes, r.choice(['rainbow', 'muted', 'art', 'sunset', 'cool'])), st, pal), pal)
     K = len(cols); SW = r.choice([10, 12, 14]) if K <= 5 else r.choice([8, 9]); Y1 = r.choice([660, 700, 700, 730]); R = r.choice([30, 64, 64, 104])
     tube_kind = r.choice(['tube', 'tube', 'bands']); chip_side = r.choice(['l', 'r']); tail = r.choice(['badges', 'table', 'chips', 'pills']); mir, full = layout_flags(st, r)
     X0, X1 = (126, 600 - K * SW - 6) if mir else (119 + K * SW + 6, 600)

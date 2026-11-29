@@ -21,13 +21,13 @@ Two entry points: `art_direct(capsule, meta, seed, assets, pool)` decides the St
 | 10 | `sun_fade` | sun profiles: cyan / magenta inks fade first, one smooth field over spine + face, detail keeps its contrast | `pf['fade']`, `FADE_*` | T | pipeline.py:128 |
 | 11 | `base_wear` | paper colour, creases and folds, water stain, height map + light, then edge fade, cracks, scuffs, rub, rim, seam, spine cap, corner loss into the ink-loss mask `Lm` | profile `pf`, wear | paper, shade, `Lm`, board, outside | pipeline.py:165 |
 | 12 | `exposed_paper` | one exposed-paper texture for every lost-ink layer: leftover-ink streaks in `Lm`, `ink_shift` blotches in `T` | seed, `pf['edge']` | `Lm`, T | pipeline.py:173 |
-| 13 | `composite` | subtractive print `paper * grime * (Lm + (1-Lm) * T) * shade + spec`, exposed fibre + dirt, water tint, light sweep, dust, grain, factory bevel for pristine | all of the above | out | pipeline.py:190 |
-| 14 | `tear_corners` | torn hole (card + fibre lip), corner tips (board + lit rim), outside-corner cut | style.tear, `pf['tear']`, `pf['corner']` | out | pipeline.py:206 |
-| 15 | `decals` | `WD.apply`: the shared damage pool (kinds by profile x wear, `kind_bias` per family), placed off titles and faces; sleeved profiles have `dmg = 0` | pf, wear, family, style.wear_kinds, `FORCE_DAMAGE` | out, `WD.LAST` | pipeline.py:209 |
-| 16 | `logo_fix` | `spine_logo_fix`; cut-out figures over the face / spine | `LAYOUT`, style.cutout | out | pipeline.py:211 |
-| 17 | `film` | plastic wrap sheen (sleeved profiles) | `pf['film']` | out | pipeline.py:214 |
-| 18 | `sticker` | rental sticker (not on a small picture window); the tape-label sticker rides on top of the wrap | style.labels, `LAYOUT[box]` | out | pipeline.py:222 |
-| 19 | `lint` | `lint_findings()`: checks read back off the finished layout (e.g. a missing title) | `LAYOUT` | `LINT` | pipeline.py:224 |
+| 13 | `composite` | subtractive print `paper * grime * (Lm + (1-Lm) * T) * shade + spec`, exposed fibre + dirt, water tint, light sweep, dust, grain, factory bevel for pristine | all of the above | out | pipeline.py:191 |
+| 14 | `tear_corners` | torn hole (card + fibre lip), corner tips (board + lit rim), outside-corner cut | style.tear, `pf['tear']`, `pf['corner']` | out | pipeline.py:207 |
+| 15 | `decals` | `WD.apply`: the shared damage pool (kinds by profile x wear, `kind_bias` per family), placed off titles and faces; sleeved profiles have `dmg = 0` | pf, wear, family, style.wear_kinds, `FORCE_DAMAGE` | out, `WD.LAST` | pipeline.py:210 |
+| 16 | `logo_fix` | `spine_logo_fix`; cut-out figures over the face / spine | `LAYOUT`, style.cutout | out | pipeline.py:212 |
+| 17 | `film` | plastic wrap sheen (sleeved profiles) | `pf['film']` | out | pipeline.py:215 |
+| 18 | `sticker` | rental sticker (not on a small picture window); the tape-label sticker rides on top of the wrap | style.labels, `LAYOUT[box]` | out | pipeline.py:223 |
+| 19 | `lint` | `lint_findings()`: checks read back off the finished layout (e.g. a missing title) | `LAYOUT` | `LINT` | pipeline.py:225 |
 <!-- /generated:stages -->
 
 Sleeved profiles (`sealed`, `mint`) skip the wear stages (`base_wear` to `decals`) by having every damage key at 0 and `pf['dmg']=0` (the decal pool runs only when `pf['dmg'] > 0`, or the dev switch `FORCE_DAMAGE`).
