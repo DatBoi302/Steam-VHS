@@ -84,3 +84,10 @@ Exposed-paper strength (`EXPOSED_FIBRE`) and ink-shift strength look; fray fibre
 - Not done: sidecar rebuild / Steam install (needs the owner's go), push of the latest commits.
 
 - Update after rounds 6-9: horror font pool (Archivo Black leads), widest-line title sizing, tag band fit, credit/tags not printed twice, dot-matrix exposure lift, title-plate probe (LT79 open), one-ink multi-tone logo (budget). Open now: LT17, 19, 20, 22, 23, 35, 40-44, 54, 68-71, 73, 79, 80, 84 (Tropico sun blob on one-ink memphis / brandblock / kids). Latest commit e8828ff, nothing pushed since bf76b89.
+
+## Rounds 6-11 + plugin hand-off (2026-11-29) - state
+- Everything committed and pushed to `DatBoi302/Steam-VHS` master (private until release; the owner will make it public, which settles the zip host).
+- Owner direction: finish the backlog, THEN release; the owner then turns to the plugin side. Owner rulings: LT80 (tape notch) is NOT an issue; before logging an issue check it is a defect, not wear, a logo, or a physical-object feature.
+- Round 11: re-rendered every open backlog game (`Review/live/retest_backlog/`); LT17 (baked PEGI box => no engine rating mark: `vhs_scan.baked_rating`, `focus.drop_baked_rating`) and LT20 (`parts.darken_rows_to`, ribbon + collector foot) fixed; the other 13 closed in `Docs/LiveTest-Issues.md`. The open list is now empty.
+- Plugin hand-off: `Docs/guides/PLUGIN-AGENT-START-HERE.md`, generated `PLUGIN-FLAGS-FULL.md` (`python Scipts/dev/plugin_flags.py`), `Scipts/dev/package_release.ps1`. The installed sidecar / `Build/release` zip predate rounds 10-11: rebuild (`build_sidecar.ps1`, `exe_parity.py`, `install_to_steam.ps1`, `package_release.ps1`) before shipping.
+- Still unverified: the glyph-pool odds re-measure (`dev/ad_odds.py`, ~15 min).

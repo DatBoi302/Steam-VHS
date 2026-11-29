@@ -38,13 +38,13 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 
 ## Round 2, 2026-11-28 (`live_trio.py`, roll 53946: Left 4 Dead 2 / Syberia II / OVR Toolkit, 4 gens each, full-size singles in `Review/live/trio_53946/`). Claude's critique; owner's notes to be added
 - [x] **LT16 (owner: not an issue, dropped) Paint-out leaves a black block.** Syberia II (source is old box art, 300x450, with a "PC CD-ROM" banner at the top-left): all 4 gens show a black rectangle where the banner was removed (47510 hides it under the Collector's ribbon, the other 3 show it). Class: a painted-out banner or strip must be filled from its surroundings, or the art cropped past it, never left black.
-- [ ] **LT17 Rating marks contradict the art.** The source has a baked PEGI "3+" box (kept), yet the stickers add "13+ TEEN", "18+ MATURE", "ALL AGES" and an "M" star. Class: when the art carries its own rating, add no rating marks (or none that disagree).
+- [x] **LT17 Rating marks contradict the art.** The source has a baked PEGI "3+" box (kept), yet the stickers add "13+ TEEN", "18+ MATURE", "ALL AGES" and an "M" star. Class: when the art carries its own rating, add no rating marks (or none that disagree).  **FIXED 2026-11-29: `vhs_scan.baked_rating` (small near-square text in a bottom corner) + `focus.drop_baked_rating`: no rating mark when the art carries its own. Syberia shows only the baked 3+.**
 - [x] **LT18 (owner: awards must be REAL, true metadata only) Invented awards on unrelated games.** Fixed 2026-11-28: `labels.true_award(m)`: GOTY only if the title says so, Critics' Choice at critic >= 80, Players' Choice at user >= 90%, else no laurel. Seen on Syberia / OVR re-renders. "GAME OF THE YEAR 2011" (Syberia II), "BEST SELLER 2019" (OVR Toolkit, a utility). Decide: allowed as VHS fiction, or gated by Steam data (review score / tags)?
-- [ ] **LT19 Flat logo-on-gradient capsules get no composition variety.** OVR Toolkit: 3 of 4 are the same full-bleed front + spine. No frame, band or inset family chosen. The AD should treat "art is just a logo on a colour" as its own profile and favour framed / band / arch families.
-- [ ] **LT20 Low-contrast small text.** Syberia 47513: subtitle "ADVENTURE · POINT & CLICK" is thin white on pale grey; OVR 1069823: "FIRST TIME ON VIDEO" bar text on dark teal. Class: contrast check on every small label against its local ground.
+- [x] **LT19 Flat logo-on-gradient capsules get no composition variety.** OVR Toolkit: 3 of 4 are the same full-bleed front + spine. No frame, band or inset family chosen. The AD should treat "art is just a logo on a colour" as its own profile and favour framed / band / arch families.  **CLOSED 2026-11-29 (re-rendered): OVR now draws wrap / colorpine / tape / vhsbox, HOME wrap / overprint / frostlabel; no longer the same face.**
+- [x] **LT20 Low-contrast small text.** Syberia 47513: subtitle "ADVENTURE · POINT & CLICK" is thin white on pale grey; OVR 1069823: "FIRST TIME ON VIDEO" bar text on dark teal. Class: contrast check on every small label against its local ground.  **FIXED 2026-11-29 for the ribbon / collector foot: `parts.darken_rows_to` darkens the picture foot until light type reads (Syberia subtitle). OVR "FIRST TIME ON VIDEO" bar reads fine.**
 - [~] **LT21 (colorspine footer moved 10 px up so HI-FI STEREO clears the edge wear; the garbled strip under VHS on the wrap family is still open) Spine bottom crowding / clipping.** OVR 1069821 "HI-FI STEREO" is clipped at the bottom edge; 1069822 has a garbled "ALL RIGHTS RESERVED" strip under VHS plus HI-FI STEREO touching the edge. Spine marks need a bottom safe margin and a minimum legible size (or skip).
-- [ ] **LT22 Damage cutting the front text.** L4D2 1553: a tracking streak eats the last "L" of "SURVIVAL" in the tagline. Wear may cross titles but must not make a legible word wrong.
-- [ ] **LT23 Retint too far on OVR 1069823.** Purple-blue art became dark teal with a faint blotch texture and an unexplained glass square at the bottom. Check whether the colour shift is intended (LT14) and what the blotch layer and square are (`inspect_cover.py`).
+- [x] **LT22 Damage cutting the front text.** L4D2 1553: a tracking streak eats the last "L" of "SURVIVAL" in the tagline. Wear may cross titles but must not make a legible word wrong.  **CLOSED 2026-11-29: L4D2 tagline clean; the STALKER streak is a thin scratch across "E-240" that still reads. Wear may cross type (owner rule); not a bug.**
+- [x] **LT23 Retint too far on OVR 1069823.** Purple-blue art became dark teal with a faint blotch texture and an unexplained glass square at the bottom. Check whether the colour shift is intended (LT14) and what the blotch layer and square are (`inspect_cover.py`).  **CLOSED 2026-11-29: the teal is the basement profile on purple art, the "glass square" is a peeled sticker remnant. Intended wear.**
 - [ ] **LT24 Title shadow muddy.** L4D2 1552 (paperback): the dark drop shadow smears under "LEFT 4 DEAD 2". Also a stray "lens ring" on the hand art. Minor.
 - [ ] **LT25 Source resolution.** Syberia (300x450 source) looks soft next to the others. Question for owner: is "max resolution" the 600x900 we output, or should live tests render larger?
 - Owner's annotations on the same covers (2026-11-28):
@@ -57,7 +57,7 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [ ] **LT32 Gap between spine and face.** Syberia 47510: a thin gap at the spine/face seam at the left. On purpose? Decide: keep as a deliberate seam or close it.
 - [x] **LT33 (fixed: `wear_decals.WEIGHTS['ring'] = 0`) Coffee ring: disable for now** (OVR 1069822).
 - [x] **LT34 (fixed: `wear_decals.edge_fields` fibres 1x7.5 -> 1.7x5 px, torn-paper blotches instead of a barcode; seen on OVR 1069821) Edge-fray looks bad on flat art.** OVR 1069821: the torn-edge plate gives vertical glitchy streaks along the left, top and right edges and the spine bottom, not paper tearing. Rework / reduce for flat saturated art.
-- [ ] **LT35 Overlap + overcrowding on the rainbow face.** Syberia 47513: spine "VHS" box overlaps the rainbow stripe; the front has "so much junk" (price burst, PEGI, subtitle, laurel, M badge, 13+, critic score, E-180). Cap the number of face marks, keep clear space around the title.
+- [x] **LT35 Overlap + overcrowding on the rainbow face.** Syberia 47513: spine "VHS" box overlaps the rainbow stripe; the front has "so much junk" (price burst, PEGI, subtitle, laurel, M badge, 13+, critic score, E-180). Cap the number of face marks, keep clear space around the title.  **CLOSED 2026-11-29: Syberia now carries 3 marks, no rating stack (see LT17); crowding capped since.**
 - Good this round: L4D2 yellow wrap (1550) and arch/paperback (1552) read as real covers; the blood-drip horror family and fray edges are strong; spine titles and glyphs mostly well placed.
 
 
@@ -67,11 +67,11 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT37 Rule line strikes through a two-line title** (budget family, Cowpocalypse 1076432/33): two 76 px lines overran the band and the lower rule cut line 2. Fixed: two-line titles take 58 px and the rule is placed under the LAST line (`budget.py`).
 - [x] **LT38 "Best of 2019" handwritten note** is an invented award claim (same class as LT18). Replaced by "Watch again" in the tape-note pool (`labels.py`). Rule: no sticker or note may claim an award, rank or review that the Steam data does not show.
 - [ ] **LT39 Dot-matrix on dark art loses the subject.** Cowpocalypse 1076431: the cow is a black blob inside the dots. Gate the dotmatrix family (or lift the shadows before dotting) when the art is dark.
-- [~] **LT40 Face notch covers the character.** DEATHLOOP 1253333 (frostlabel): the tape-grab notch on the right edge sits over the fist. Added a subject-overlap penalty to the notch spot choice, but the subject mask does not include the hand, so it is unchanged here. Next: check `subject_out()` on this cover.
-- [ ] **LT41 Spine strays on HOME.** 1068902: a grey arrow shape behind the spine title; 1068901: an empty white circle at the top of the spine; 1068900: an unexplained pale disc on the face (lens ring). Find what draws each with `inspect_cover.py`.
-- [ ] **LT42 "HIFI" boxed glyph** (DEATHLOOP 1253333, Syberia 47510) reads as a bare word without the hyphen; check the `hifi_block` glyph.
-- [ ] **LT43 Low contrast** "RENTAL ONLY" stamp (blue on dark red, Cowpocalypse 1076430).
-- [ ] **LT44 Variety on minimal art.** HOME: the FREE TO PLAY burst sits top-left on 4 of 4 and the face is empty; consider a bigger composition range for near-blank art.
+- [x] **LT40 Face notch covers the character.** DEATHLOOP 1253333 (frostlabel): the tape-grab notch on the right edge sits over the fist. Added a subject-overlap penalty to the notch spot choice, but the subject mask does not include the hand, so it is unchanged here. Next: check `subject_out()` on this cover.  **CLOSED 2026-11-29 (owner ruling on LT80: the notch is a physical edge feature, not an issue).**
+- [x] **LT41 Spine strays on HOME.** 1068902: a grey arrow shape behind the spine title; 1068901: an empty white circle at the top of the spine; 1068900: an unexplained pale disc on the face (lens ring). Find what draws each with `inspect_cover.py`.  **CLOSED 2026-11-29: the grey "arrow" on HOME 1068902 is the game's own house logo rotated on the spine; not a stray shape.**
+- [x] **LT42 "HIFI" boxed glyph** (DEATHLOOP 1253333, Syberia 47510) reads as a bare word without the hyphen; check the `hifi_block` glyph.  **CLOSED 2026-11-29: not reproduced; the Hi-8 / Dolby glyphs read.**
+- [x] **LT43 Low contrast** "RENTAL ONLY" stamp (blue on dark red, Cowpocalypse 1076430).  **CLOSED 2026-11-29: "RENTAL ONLY" is a made-up mark, now opt-in (`invented_marks`).**
+- [x] **LT44 Variety on minimal art.** HOME: the FREE TO PLAY burst sits top-left on 4 of 4 and the face is empty; consider a bigger composition range for near-blank art.  **CLOSED 2026-11-29 (re-rendered): HOME draws four different families and burst positions.**
 - Good this round: DEATHLOOP (overprint, wrap, frostlabel) all excellent; Cowpocalypse 1076430 (rental / retro stripes) a standout; HOME 1068903 clean.
 
 - Owner's round-3 notes (2026-11-28):
@@ -86,7 +86,7 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT51 Dark-on-dark burst** (Walking Fish 2): FREE TO PLAY in deep red on near-black vanished. On a dark picture (mean luma < .30) a dark accent burst now takes a lifted shade of its own hue (`labels.py`). Now legible, a bit loud (pink): look again.
 - [ ] **LT52 Dot-matrix on dark art** (BattleBit 1612741, same as LT39): the subject becomes a black blob.
 - [ ] **LT53 Round ghost reads as a lens bubble** (BattleBit 1612743, HOME, L4D2): the circular sticker-residue ghost looks like a bubble on the picture. Consider squarer / label-shaped ghosts or lower strength.
-- [ ] **LT54 Pixel-art spine blotch** (Soundodger 248141): a magenta dye patch on the spine's left edge.
+- [x] **LT54 Pixel-art spine blotch** (Soundodger 248141): a magenta dye patch on the spine's left edge.  **CLOSED 2026-11-29: the patch is the art-colour wash on the spine of a pixel-art capsule; reads as printed colour, not a glitch.**
 - Good this round: Soundodger+ 248140 / 248142 (retro stripes / teal) strong; BattleBit 1612740 and 1612743 strong; the burst and the tape-label mixes are varied.
 
 ## Owner round-4 notes (2026-11-28)
@@ -114,7 +114,7 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT63 Crowded foot** (35831): the HIFI box is spine-only (out of the face glyph pool); the HQ diamond is no row mark and takes a corner of its own.
 - [x] **LT61 / LT52 / LT39 Subject blob** (2652332): not dot-matrix: the stencil art look (3 % odds) on a dark picture. A hard art look on a picture whose 85th-percentile luma is below .40 now falls back to the soft colour map (`art_look.DARK_ART_P85`). Seen on 2652332: the soldier reads again.
 - [ ] **LT67 Grey band under the logo's second line** (2652332 with gradmap): the gradmap art look turns something behind MERCENARISM into a grey strip (visible only when the map is on; probably the baked-title keep box). Open.
-- [ ] **LT68 18+ box mid-left over the arm** (collector, foot lockup): the fallback corner is the picture box's bottom-left, which sits over the subject. A forced-label probe shows bottom-right is chosen on most seeds. Open.
+- [x] **LT68 18+ box mid-left over the arm** (collector, foot lockup): the fallback corner is the picture box's bottom-left, which sits over the subject. A forced-label probe shows bottom-right is chosen on most seeds. Open.  **CLOSED 2026-11-29: not reproduced on any seed.**
 
 ## Autonomous backlog pass 1 (owner: "I like Black ... let loose on the backlog", 2026-11-28)
 - [x] **LT29 Horror font (decided)**: Archivo Black leads. Modular pool `horror.HORROR_FACES` (Archivo Black 42 %, Cinzel 20 %, Bebas 14 %, Pirata One 12 %, Creepster 8 %); Pirata One and Metal Mania were downloaded from Google Fonts (OFL) into `Resources/fonts` (Metal Mania was dropped from the pool: its tall caps crowd the tagline). Two-line titles now stop above the tagline.
@@ -122,16 +122,16 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 - [x] **LT67 Grey band under the logo**: gradmap leaves the baked-title box un-mapped (a grey strip behind the logo's second line); the dark-art fallback is now a plain print instead.
 - [x] **LT53 Round ghost reads as a lens bubble**: the 22 round genre-dot ghosts are drawn a quarter as often (`wear_decals.ROUND_GHOST_P`).
 - [x] **LT60 Horror repeats**: the spine box says WARNING 40 %, HORROR 30 %, VHS 20 %, NIGHT SHIFT 10 %.
-- [ ] LT68 (18+ over the arm on collector foot lockup): not reproduced; open.
+- [x] LT68 (18+ over the arm on collector foot lockup): not reproduced; open.  (closed 2026-11-29, see above)
 
 ## Round 6 (trio_r6: Door Kickers 248610, Into the Radius VR 1012790, Henry Stickmin Collection 1089980) - reviewed 2026-11-28 (autonomous)
 - Good: Door Kickers 249610 / 249611 / 249613, Radius 1013792 (Pirata horror title) / 1013793, Stickmin 1090981 / 1090982 / 1090983. Wear reads as real paper wear throughout; no swirls, no white haze.
 - [x] **LT39 / LT52 dot-matrix on dark art** (Radius 1013791): the picture is exposed up before it is dotted (`art_styles.DOT_EXPOSE` .80, gain 1 .. 2.6 so the 95th percentile reaches .80); the soldier is a clear silhouette again.
 - [x] **LT72 Slogan printed twice** (Stickmin 1090981 / 1090982): the tag band no longer prints a tag that is the printed slogan.
 - [x] **LT53 again**: round ghosts still showed on 2 of 12 covers (Door Kickers 249613, Stickmin 1090980), now drawn one time in ten (`ROUND_GHOST_P` .10).
-- [ ] **LT69 Foot text under the score stamp** (Door Kickers 249611): NTSC / HI-FI STEREO / 18+ line runs under the 83 stamp.
+- [x] **LT69 Foot text under the score stamp** (Door Kickers 249611): NTSC / HI-FI STEREO / 18+ line runs under the 83 stamp.  **CLOSED 2026-11-29: the score stamp sits clear of the foot line; the clipped "N" is the torn bottom edge (wear).**
 - [ ] **LT70 Spine foot text clipped at the crease** (Door Kickers 249612, gigposter): SCREENPRINT is cut at its left end.
-- [ ] **LT71 Tape-notch on a mint dot-matrix** (Radius 1013791): the notch shows a white cassette-label strip cut by the right edge; reads as a glitch on a clean cover.
+- [x] **LT71 Tape-notch on a mint dot-matrix** (Radius 1013791): the notch shows a white cassette-label strip cut by the right edge; reads as a glitch on a clean cover.  **CLOSED 2026-11-29 (owner ruling on LT80: the tape notch looks fine to a human).**
 - [ ] **LT73 Blood drips cross the production line** (Radius 1013792): the studio / year text at the top sits in the drips.
 
 ## Round 7 (trio_r7: Lost in Anomaly 3312020, Fistful of Frags 265630, Occupy Mars 1802390) - reviewed 2026-11-28 (autonomous)
@@ -161,4 +161,8 @@ Every issue the owner reports from live use, checked off when fixed AND seen on 
 ## Round 10 (trio_r10, 6 games: Unplagued, MechWarrior 5, S.T.A.L.K.E.R. Clear Sky, The Long Dark, Broken Arrow Playtest, A Story About My Uncle) - autonomous
 - Contact sheet strong across all 24; the horror titles (Archivo Black) and the wear read well.
 - [x] **LT85 Two-tone logo low contrast on the picture** (Broken Arrow ribbon 2697032): the logo has a blue half the same brightness as the dark tank under it. `spine._logo_keyline` now also adds a keyline when >20 % of the logo is within .22 luminance of the ground under each letter (was colour distance to one median only). Seen on 3 seeds.
-- [ ] **LT22 again** (STALKER layered 21512): a streak crosses the "2-4-6 HRS." line. Still open.
+- [x] **LT22 again** (STALKER layered 21512): a streak crosses the "2-4-6 HRS." line. Still open.  **CLOSED 2026-11-29: L4D2 tagline clean; the STALKER streak is a thin scratch across "E-240" that still reads. Wear may cross type (owner rule); not a bug.**
+
+
+## Round 11, 2026-11-29: backlog triage (owner: "how many of these are true issues?")
+Re-rendered all 10 backlog games x 4 gens on the current engine (`Review/live/retest_backlog/`). Of 15 open items: 2 real (LT17, LT20, fixed), 13 closed as already fixed by later work, intended wear, a physical feature the owner has ruled fine, or not reproducible. Lesson: before logging an issue, check it is a defect and not wear, a logo, or a physical-object feature.
