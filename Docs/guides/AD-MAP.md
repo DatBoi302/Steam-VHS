@@ -55,7 +55,7 @@ Tag-driven family: kept with chance min(0.4, 0.15 + 0.2 x tag score); budget kep
 
 | label | when it can appear | chance | reads | dice |
 |---|---|---|---|---|
-| `rating` | the game has an age rating (always at 16+) | `.65 if P.age >= 16 else .3` | steam rating, age | `ad.label.rating` |
+| `rating` | the game has an age rating (always at 16+) | `.5 if P.age >= 16 else .3` | steam rating, age | `ad.label.rating` |
 | `new` | released 2024 or later | `.35` | steam year | `ad.label.new` |
 | `burst` | a store badge other than 1 PLAYER | `.45` | steam badge | `ad.label.burst` |
 | `burst` | grindhouse's own NOW ON VIDEO burst, when no badge burst | `.5` |  | `ad.label.burst_grind` |

@@ -43,7 +43,7 @@ def lockup_extras(ink, cx, cy, lgw, lgh, m, variant, col, place, fsub):
     if variant == 'tagline' and sl:
         tw = swidth(sl, f, 4); sp_(d, (cx, yy_), sl, f, col, 4, 'm'); d.line([cx - tw / 2 - 56, yy_, cx - tw / 2 - 14, yy_], fill=col, width=1); d.line([cx + tw / 2 + 14, yy_, cx + tw / 2 + 56, yy_], fill=col, width=1)
     elif variant == 'studio':
-        dv = (m.dev or '').upper(); t = '' if not dv else (dv + ' PRESENTS' if dv.startswith('THE ') else 'A ' + dv + ' GAME'); f2 = font('med', 14); sp_(d, (cx, yy_), t, f2, col, 5, 'm')
+        dv = (m.dev or '').upper(); t = '' if not dv else (dv + ' PRESENTS' if dv.startswith('THE ') else ('AN ' if dv[:1] in 'AEIOU' else 'A ') + dv + ' GAME')      # LT58: 'A EXPLOSIVE SQUAT GAMES GAME'; f2 = font('med', 14); sp_(d, (cx, yy_), t, f2, col, 5, 'm')
     elif variant == 'plate':
         y0_, y1_ = cy - lgh / 2 - 26, cy + lgh / 2 + 26; d.line([FX_PLATE, y0_, W - 10, y0_], fill=col, width=1); d.line([FX_PLATE, y1_, W - 10, y1_], fill=col, width=1)
 
