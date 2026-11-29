@@ -23,7 +23,7 @@ FONT_DIR = os.environ.get('VHS_FONT_DIR') or (os.path.join(os.path.dirname(sys.e
 FONTS = {'bebas': ('BebasNeue-Regular.ttf', 'bebasneue'), 'semi': ('BarlowCondensed-SemiBold.ttf', 'barlowcondensed'),
          'med': ('BarlowCondensed-Medium.ttf', 'barlowcondensed'),
          'black': ('ArchivoBlack-Regular.ttf', 'archivoblack'), 'mich': ('Michroma-Regular.ttf', 'michroma'), 'lilita': ('LilitaOne-Regular.ttf', 'lilitaone'),
-         'creep': ('Creepster-Regular.ttf', 'creepster'), 'serif': ('Cinzel[wght].ttf', 'cinzel', 700),
+         'creep': ('Creepster-Regular.ttf', 'creepster'), 'serif': ('Cinzel[wght].ttf', 'cinzel', 700), 'marc': ('Marcellus-Regular.ttf', 'marcellus'),
          'mont9': ('Montserrat[wght].ttf', 'montserrat', 900), 'mont8': ('Montserrat[wght].ttf', 'montserrat', 800), 'mont7': ('Montserrat[wght].ttf', 'montserrat', 700), 'mont5': ('Montserrat[wght].ttf', 'montserrat', 500), 'mont4': ('Montserrat[wght].ttf', 'montserrat', 400),
          'orb': ('Orbitron[wght].ttf', 'orbitron', 800), 'osw': ('Oswald[wght].ttf', 'oswald', 600), 'rajd': ('Rajdhani-SemiBold.ttf', 'rajdhani'), 'lato9': ('Lato-Black.ttf', 'lato'), 'hand': ('Caveat[wght].ttf', 'caveat', 700), 'lato4': ('Lato-Regular.ttf', 'lato'), 'type': ('SpecialElite-Regular.ttf', 'apache:specialelite')}
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)

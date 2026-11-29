@@ -34,7 +34,7 @@ def build_gigposter(art, m, st, pal, plan, n, seed):
     spaced(d, (FX0 + 82, sy + 16), 'ADMIT', font('bebas', 22), INK, 3, 'm'); spaced(d, (FX0 + 82, sy + 33), 'ONE', font('bebas', 16), SPOT, 5, 'm'); spaced(d, (FX0 + 164, sy + 12), 'ALL AGES  ·  ' + catno(m), font('semi', 12), INK, 3)
     barcode(d, FX0 + 164, sy + 26, W - 14 - 12 - (FX0 + 164), 14, INK, zlib.crc32(m.title.encode()))
     # spine: dark-ink slab, spot rule, light type
-    d.rectangle([0, 0, 115, H], fill=INK); d.rectangle([108, 0, 115, H], fill=SPOT)
+    d.rectangle([0, 0, 119, H], fill=INK); d.rectangle([108, 0, 119, H], fill=SPOT)
     for i in range(3): d.rectangle([14, 26 + i * 12, 94, 31 + i * 12], fill=SPOT if i != 1 else paper)
     PRINT.add('plate', (14, 24, 94, 62), panel='spine', tags=('flush', 'bleed'))                                   # round 8 (owner: the Steam mark overlapped the baked-in bars): the three rules are a registered print, so spine marks keep clear of them
     vspine_text(ink, m.title.upper(), 'bebas', 92, 36, paper, 56, 440, 560, 3); d = ImageDraw.Draw(ink)

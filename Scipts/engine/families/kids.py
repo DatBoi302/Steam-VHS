@@ -27,7 +27,7 @@ def build_kids(art, m, st, pal, plan, n, seed):
             if k_ < .4: d.ellipse([x - s_, y - s_, x + s_, y + s_], fill=c)
             elif k_ < .75: d.regular_polygon((x, y, s_ + 3), 3, rotation=r.randint(0, 119), fill=c)
             else: d.arc([x - s_ * 2, y - s_, x + s_ * 2, y + s_ * 3], 200, 340, fill=c, width=5)
-    d.rectangle([0, 0, 115, H], fill=c2); d.rectangle([112, 0, 115, H], fill=WH); rg = np.random.default_rng(seed)
+    d.rectangle([0, 0, 119, H], fill=c2); d.rectangle([116, 0, 119, H], fill=WH); rg = np.random.default_rng(seed)
     for _ in range(18):                                                                                             # confetti on the upper spine only: the foot stays flat for the pooled spine marks
         x, y = int(rg.integers(10, 104)), int(rg.integers(10, 640)); q = int(rg.integers(3, 8)); d.ellipse([x - q, y - q, x + q, y + q], fill=[WH, c3, bg][int(rg.integers(0, 3))])
     f, _ = fit_font('lilita', m.title, 600, 76, 28); t = Image.new('RGBA', (int(f.getlength(m.title)) + 24, f.size + 30), (0, 0, 0, 0)); td = ImageDraw.Draw(t)

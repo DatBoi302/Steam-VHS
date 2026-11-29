@@ -14,7 +14,7 @@ def build_retro(art, m, st, pal, plan, n, seed):
     BG = (16, 10, 30); MG = (255, 64, 170); CY = (60, 230, 240); ink = Image.new('RGB', (W, H), BG); d = ImageDraw.Draw(ink)
     for y in range(0, 330, 22):       # sunset bars on the spine
         t = y / 330; d.rectangle([0, 40 + y, 110, 40 + y + max(2, int(14 * (1 - t) + 2))], fill=(int(255 * (1 - t) + 90 * t), int(150 * (1 - t) + 30 * t), int(60 * (1 - t) + 160 * t)))
-    d.rectangle([111, 0, 114, H], fill=(60, 30, 100)); vspine_text(ink, m.title, 'mich', 36, 14, CY, 58, 560, 470, 2)
+    d.rectangle([115, 0, 118, H], fill=(60, 30, 100)); vspine_text(ink, m.title, 'mich', 36, 14, CY, 58, 560, 470, 2)
     spaced(d, (58, 872), str(m.year), font('mich', 13), MG, 1, 'm'); LAYOUT['vhs_rect'] = (24, 9, 92, 46); spaced(d, (58, 18), 'VHS', font('mich', 14), MG, 2, 'm')
     aw = 444; a = art.convert('RGB').resize((aw, round(aw * art.height / art.width)), Image.LANCZOS); a = a.crop((0, 0, aw, min(a.height, 668))); note_map('fit', aw / a.height, focus_prot(art), s=aw / art.width, ty=0, sw=aw)
     A = ink_treat(np.asarray(a, np.float32) / 255, n); ax, ay = 138, 36

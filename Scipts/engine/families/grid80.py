@@ -11,7 +11,7 @@ from engine.parts import (
     code_chip, ultra_chip, hq_chip, layout_flags, darken_rows)
 
 def grid80_spine(ink, m, GR, BK, gl, grid_on, nstripe):
-    d = ImageDraw.Draw(ink); d.rectangle([0, 0, 115, H], fill=GR)
+    d = ImageDraw.Draw(ink); d.rectangle([0, 0, 119, H], fill=GR)
     if grid_on: put(ink, ss_layer(lambda dd, k: grid_bg(dd, k, 0, 0, 115, 900, 30, gl + (255,), 1)))
     d = ImageDraw.Draw(ink); d.polygon([(0, 0), (115, 0), (115, 100), (58, 150), (0, 100)], fill=BK)
     put(ink, ss_layer(lambda dd, k: boxed(dd, k, (22, 34, 94, 120), (250, 248, 240), 2.4, rad=8))); d = ImageDraw.Draw(ink); spaced(d, (58, 77), 'VHS', font('mont9', 24), (250, 248, 240), 1, 'm')

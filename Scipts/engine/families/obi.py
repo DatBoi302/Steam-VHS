@@ -15,7 +15,7 @@ def build_obi(art, m, st, pal, plan, n, seed):
     bt = m.title
     if FOCUS.get('title'): bt = (m.dev or m.publisher or ' · '.join(m.tags[:2]) or str(m.year)).upper()                          # the picture already prints the title: the obi band carries the studio instead (no second / third 'OBLIVION')
     CARD = r.choice([(255, 255, 255), (250, 246, 236), (240, 238, 232)]); seal = r.choice(['ring', 'ring', 'hanko', 'none']); DK = (30, 28, 28); TXT = (250, 244, 232)
-    ink = Image.new('RGB', (W, H), CARD); d = ImageDraw.Draw(ink); d.line([112, 0, 112, H], fill=DK, width=2)
+    ink = Image.new('RGB', (W, H), CARD); d = ImageDraw.Draw(ink); d.line([118, 0, 118, H], fill=DK, width=2)
     vspine_text(ink, m.title, 'bebas', 80, 28, DK, 56, 440, 560, 3)
     d.rectangle([30, 28, 84, 82], fill=OBI); d.text((57, 55), initials(m.title), font=font('black', 24), fill=TXT, anchor='mm'); LAYOUT['vhs_rect'] = (26, 96, 88, 134); spaced(d, (57, 112), 'VHS', font('semi', 16), DK, 3, 'm')
     spaced(d, (57, 856), str(m.year), font('bebas', 26), DK, 2, 'm'); spaced(d, (57, 880), 'HI-FI STEREO', font('med', 9), DK, 1, 'm')

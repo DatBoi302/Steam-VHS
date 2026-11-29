@@ -76,3 +76,9 @@ Exposed-paper strength (`EXPOSED_FIBRE`) and ink-shift strength look; fray fibre
 - Ritual lever: `python Scipts/dev/live_trio.py` (3 unseen games x 4 gens, full-size singles). Round 2 = L4D2 / Syberia II / OVR Toolkit (`Review/live/trio_53946*`); all notes are LT16-LT35 in `Docs/LiveTest-Issues.md`.
 - Fixed (parity rebaselined, 94 tests green): LT18 real awards only (`labels.true_award`), LT30 centre-only banner/laurel, LT31 hifi_vhs_dolby off the face pool, LT33 coffee ring weight 0, LT26 score stamp fits a foot band, LT27 spine notch never clips a spine print, LT34/LT28 edge-fibre field 1.7x5.
 - Next: LT17 (rating box vs baked rating in the art; needs a detector), LT19 flat-art composition, LT20 contrast, LT21 spine bottom margin, LT22 streak vs tagline, LT23 retint/blotch, LT35 face crowding cap, LT27 glyph vs drips, LT29 horror font, LT32 seam gap (ask owner).
+
+## Live-test rounds 3-5 (2026-11-28) - state
+- Rounds 3, 4, 5 rendered with `dev/live_trio.py` (runs in Review/live/trio_r3.. trio_r5, trio_r5b); all issues in `Docs/LiveTest-Issues.md` (LT37-LT68). Latest fixes: basement water stain confined to the edge, calmer fray / edge haze, spine rim / cap speckle halved, glyph pool de-duplicated (no HIFI / banner; laurel only with a true award), rating odds .5, horror font mix + full-height art, spine rules at the crease (13 families), tape note never over another mark, hard art looks fall back to gradmap on dark art.
+- New levers: `dev/probe.py` (one game x one family x N seeds contact sheet), `dev/proto/horror_fonts.py`, `dev/ad_odds.py` (AD frequencies; a 30-seed run takes ~15 min).
+- Open: LT17, 19, 20, 22, 23, 35, 40, 41-44, 50 (baked title not protected), 53, 54, 60, 67 (grey band with gradmap), 68 (18+ over the arm). NEEDS OWNER: horror lead font (LT29).
+- Not done: sidecar rebuild / Steam install (needs the owner's go), push of the latest commits.

@@ -80,7 +80,7 @@ PROFILES = {
     'sealed':   dict(edge=0., crack=0., scuff=0., rub=0., grime=0., tear=0., corner=0., fade=0., stain=0., paper=.0, fold=0.),      # still in the shrink-wrap: pristine under a plastic film (apply_film); NO damage of any kind
 }
 
-for _k, _v in {'mint': (0., 0., 0.), 'nearmint': (.18, .05, 0.), 'rental': (.55, .5, .5), 'sunned': (.4, .4, .3), 'basement': (.85, .6, .75), 'sealed': (0., 0., 0.)}.items(): PROFILES[_k].update(rim=_v[0], seam=_v[1], cap=_v[2], film={'sealed': 1., 'mint': .7}.get(_k, 0.), pristine=1. if _k in ('mint', 'sealed', 'nearmint') else 0.)
+for _k, _v in {'mint': (0., 0., 0.), 'nearmint': (.18, .05, 0.), 'rental': (.30, .5, .26), 'sunned': (.22, .4, .16), 'basement': (.48, .6, .40), 'sealed': (0., 0., 0.)}.items(): PROFILES[_k].update(rim=_v[0], seam=_v[1], cap=_v[2], film={'sealed': 1., 'mint': .7}.get(_k, 0.), pristine=1. if _k in ('mint', 'sealed', 'nearmint') else 0.)      # LT64 (owner: leftover white wear on the spine, HEAVILY): rim and spine-cap speckle roughly halved
 for _k, _d in {'sealed': 0., 'mint': 0., 'nearmint': .25, 'rental': 1., 'sunned': .8, 'basement': 1.2}.items(): PROFILES[_k]['dmg'] = _d      # dmg = how many / how strong the shared damage decals are (wear_decals.py); 0 under plastic
 FORCE_DAMAGE = None      # dev: list of wear_decals kinds to force on every cover
 for _v in PROFILES.values(): _v.setdefault('fold', 1.)      # fold = how much of the sleeve's big folds / stray creases and dust specks show (0 = none, 1 = full)      # mint / sealed copies are still in their plastic: no wear on the paper edges
