@@ -56,7 +56,7 @@ def build_horror(art, m, st, pal, plan, n, seed):
     for i, l in enumerate(ls):
         for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3), (3, 3), (-3, 3)): d.text((360 + ox, ty + i * lh + oy), l, font=f, fill=(10, 0, 0), anchor='mm')
         d.text((360, ty + i * lh), l, font=f, fill=RED, anchor='mm')
-    ft = font('type', 15); tl = tags_fit(m, ft, 450, 3, ' · ') if m.tags else 'HORROR'; spaced(d, (360, 868), tl, ft, (214, 206, 190), 3, 'm'); reg('text', (AX0 + 10, 854, AX1 - 10, 884)); reg('text', (AX0 + 24, int(ty - f.size * .55), AX1 - 24, int(ty + (len(ls) - 1) * lh + f.size * .55)))      # LT77: the tagline and the title are printed text, so a rating box or sticker is placed clear of them (an 18+ box sat on the tagline)
+    ft = font('type', 15); tl = tags_fit(m, ft, 450, 3, ' · ') if m.tags else 'HORROR'; spaced(d, (360, 868), tl, ft, (214, 206, 190), 3, 'm'); reg('text', (AX0, 0, AX1, 64)); reg('text', (AX0 + 10, 854, AX1 - 10, 884)); reg('text', (AX0 + 24, int(ty - f.size * .55), AX1 - 24, int(ty + (len(ls) - 1) * lh + f.size * .55)))      # LT73: the blood band at the top is no place for a studio line or a sticker; LT77: the tagline and the title are printed text, so a rating box or sticker is placed clear of them (an 18+ box sat on the tagline)
     # spine: black, blood title
     d.rectangle([115, 0, 118, H], fill=(40, 12, 12)); blood(d, 0, 110, 0, np.random.default_rng(seed + 9), 5)
     vspine_text(ink, m.title.upper(), hfk, 72, 26, RED, 58, 470, 520, 2)

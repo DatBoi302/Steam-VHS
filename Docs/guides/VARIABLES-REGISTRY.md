@@ -172,8 +172,8 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 |---|---|---|
 | `ASSET_DIR` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer\\Assets'` | 2 |
 | `ATARI_SETS` | `(((112, 212, 204), (248, 226, 68), (242, 150, 40), (226, 62, 52)), ((1...` | 1 |
-| `AX0` | `126` | 35 |
-| `AX1` | `594` | 24 |
+| `AX0` | `126` | 36 |
+| `AX1` | `594` | 25 |
 | `AY0` | `34` | 3 |
 | `BLACK` | `(18, 18, 20)` | 11 |
 | `BLEED_Y0` | `8` | 3 |
