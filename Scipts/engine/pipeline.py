@@ -20,6 +20,8 @@ from engine.parts import eff_frame, title_only_art, hero_window, hero_ok, EXPOSE
 from engine.title_erase import INPAINT_ON, inpaint_baked, crop_clear_title, trim_logo
 from engine.subject import _logo_card, _subject_gate, DEPTH_ON, _find_subject
 import engine.decide as DC
+
+STAIN_REACH = 70.; STAIN_LINE_LOSS = .06; STAIN_LINE_DARK = .22      # LT55 base water stain (basement): how far in from the edge it may reach (px, exp falloff), how much pale paper its tide line shows, how dark the line is (was: whole sheet, .22 and .40)
 from engine.style import Meta, Style, PROFILES, FORCE_DAMAGE
 from engine.labels import rental_sticker
 from engine.families import build_ink
@@ -131,7 +133,8 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
     wet = ring = None
     if pf['stain'] > 0:                                                                                 # water: tide-line contour + tint + cockled board
         fld = .65 * n.lf(110, 60) + .35 * n.lf(40, 61); fld = (fld - fld.min()) / (fld.max() - fld.min()); th = .60 - .08 * min(wr, 2)
-        wet = blur(fld > th, 4.0); ring = np.exp(-((fld - th) / .011) ** 2) * (.45 + .55 * n.hf(64, .8))
+        nearE_ = np.exp(-de / STAIN_REACH)                                                              # LT55 (owner 2026-11-28: 'hyper water damaged'): the old contour ran over the WHOLE sheet in closed loops like a topographic map; a real tide stains in from an edge and stops, so the stain and its line live only near the sheet edge
+        wet = blur(fld > th, 4.0) * nearE_; ring = np.exp(-((fld - th) / .011) ** 2) * (.45 + .55 * n.hf(64, .8)) * nearE_
     Hm = np.zeros((H, W), np.float32)
     fk = pf['fold']                                                                                      # big folds / stray creases show by the profile's fold amount (0 under plastic); the spine hinge (cr[0]) is the sleeve's own structure and always stays
     for i_, c in enumerate(cr):
@@ -155,7 +158,7 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
     wid = 2.0 + 4.5 * n.lf(12, 91); rimm = blur(((de < wid) * np.clip((n.hf(90, SPECK_S) - .40) / SPECK_W + .5, 0, 1)), .7) * min(1., pf['rim'] * wr); parts.append(rimm)
     gate = (noise1d(np.random.default_rng(seed + 5), H) > .36)[:, None]; seam = np.exp(-((xx - 120.5) / 1.4) ** 2) * gate * min(.9, pf['seam'] * wr * .75); parts.append(seam)
     capd = np.minimum(yy, H - 1 - yy); capm = np.exp(-capd / 15.) * (xx < 121) * np.clip((n.hf(92, SPECK_S) - .46) / SPECK_W + .5, 0, 1); parts.append(blur(capm, .5) * min(1., pf['cap'] * wr))
-    if ring is not None: parts.append(ring * .22 * pf['stain'])
+    if ring is not None: parts.append(ring * STAIN_LINE_LOSS * pf['stain'])
     corner_loss, board, outside = corner_wear(n, rng, pf['corner'], wr); parts.append(corner_loss)
     Lm = np.clip(np.maximum.reduce(parts), 0, 1)[..., None]
     trace('base_wear', profile=style.profile, wear=wr, keys={k_: pf[k_] for k_ in ('edge', 'crack', 'scuff', 'rub', 'rim', 'seam', 'cap', 'stain', 'corner', 'fold') if pf.get(k_)}, ink_lost=round(float(Lm.max()), 3))
@@ -173,7 +176,7 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
     if wet is not None:
         k = pf['stain'] * min(wr, 2) / 1.3
         out = out * (1 - np.clip(wet * .30 * k, 0, .8)[..., None] * np.array([.10, .18, .34], np.float32))         # brown/yellow stain
-        out = out * (1 - np.clip(ring * .40 * k, 0, .8)[..., None] * np.array([.28, .40, .60], np.float32))        # darker tide line
+        out = out * (1 - np.clip(ring * STAIN_LINE_DARK * k, 0, .8)[..., None] * np.array([.28, .40, .60], np.float32))        # darker tide line
         mold = (n.hf(65, .6) > .978) & (blur(wet, 3) > .3); out = out * (1 - .55 * blur(mold, .6)[..., None] * np.array([.5, .3, .6], np.float32))
     out += 255 * (np.clip(1 - np.abs(xx + yy * .55 - 430) / 230, 0, 1) ** 2 * .06 * (xx > 120))[..., None]
     out += 255 * .05 * (np.exp(-(W - 1 - xx) / 1.5) + np.exp(-yy / 1.5))[..., None]

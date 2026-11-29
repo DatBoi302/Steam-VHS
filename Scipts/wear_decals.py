@@ -72,6 +72,7 @@ def _despeckle(m):
     k = keep[lab].astype(np.float32); core = _blur(np.maximum(m * k, k * .0), FRAY_SOFT); halo = np.clip(_blur(k, FRAY_HALO_S) * 1.6 - .25, 0, 1) * FRAY_HALO * (1 - np.clip(core * 2, 0, 1))
     return np.clip(np.maximum(core, halo), 0, 1)
 
+FRAY_BAND = 40.; FRAY_INNER = .30      # fray decal: width of the edge band (px) and strength of the interior marks
 def fray(out, rng, s, card):
     """edge fray / scratches / scuffs cut from the real scanned worn sleeve (white card showing through the black ink). Severity s lowers the threshold: faint = only the strongest marks."""
     k = int(rng.integers(0, 2)); P = _asset('plate_%s.png' % 'ab'[k], cv2.IMREAD_GRAYSCALE); _note('fray', plate='ab'[k])
@@ -79,10 +80,10 @@ def fray(out, rng, s, card):
     m = P.astype(np.float32) / 255
     if rng.random() < .5: m = m[:, ::-1]
     if rng.random() < .5: m = m[::-1]
-    m = np.ascontiguousarray(m); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); dist = np.minimum.reduce([xx, W - 1 - xx, yy, H - 1 - yy]); eb = np.clip(1 - (dist - 14) / 70., 0, 1)       # edge band: the real edge fray stays where it is...
+    m = np.ascontiguousarray(m); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); dist = np.minimum.reduce([xx, W - 1 - xx, yy, H - 1 - yy]); eb = np.clip(1 - (dist - 10) / FRAY_BAND, 0, 1)       # edge band (LT56: was 14 + 70 px, a wide mottled white rim): the real edge fray stays where it is...
     ox, oy = int(rng.integers(0, W)), int(rng.integers(0, H)); inner = np.roll(m, (oy, ox), (0, 1))                                                           # ...but the interior marks (the one deep scratch every cover showed, owner 2026-11-19) are rolled by a random offset, so no two covers share a scratch
     if rng.random() < .5: inner = inner[:, ::-1]
-    m = np.maximum(m * eb, inner * (1 - eb) * .9); m = np.ascontiguousarray(m)
+    m = np.maximum(m * eb, inner * (1 - eb) * FRAY_INNER); m = np.ascontiguousarray(m)      # LT56: interior flecks were .9 (white confetti all over the picture, 'not real wear')
     m = m * (1 - .9 * np.exp(-((xx - SPINE + 1) / 9.) ** 2))                                                                                                 # the spine hinge keeps the engine's own seam whitening: pasted plate marks there read as a fake overlay (owner 2026-11-19)
     t = float(np.clip(.66 - .24 * s, .12, .62)); m = np.clip((m - t) / (1 - t), 0, 1) ** .9
     m = _despeckle(m)                                                                                                       # no confetti: the scan's loose flecks are dropped, what stays is the larger ragged loss + a fade (owner 2026-11-21: 'I do not like that speckling style')
@@ -317,7 +318,7 @@ def sharpie(out, rng, s, card):
 
 # Worn-edge fade + fibre fuzz (owner 2026-11-20): the believable edges do not go ink -> clean white in one pixel. The ink THINS over a few px (a halo where some colour is still there), the board that shows is not quite white (a little of the ink stays: INK_KEEP), and short fibres / fingers of lifted ink run INTO the sheet from the edge. Shared by the base `edge` layer in render() and by `edgewear`; the one place to tune it.
 EDGE_SOFT = .07      # antialiasing width of the ink / paper boundary in the erosion score (0 = the old hard threshold, which stair-stepped into black pixel teeth at full res; owner B1 2026-11-21)
-EDGE_HALO = .50; EDGE_INK_KEEP = .10; EDGE_STREAK = .42; EDGE_HALO_R = 12.; EDGE_HALO_T = .50; EDGE_HALO_W = .30      # halo: reach (px, x k), where it starts (score) and how fast it deepens; max ink lifted in the halo = EDGE_HALO
+EDGE_HALO = .32; EDGE_INK_KEEP = .10; EDGE_STREAK = .42; EDGE_HALO_R = 10.; EDGE_HALO_T = .50; EDGE_HALO_W = .30      # halo: reach (px, x k), where it starts (score) and how fast it deepens; max ink lifted in the halo = EDGE_HALO
 
 def edge_fields(seed):
     """two fibre-streak fields in -.5 .. .5 for the edge fuzz: [0] streaks running up/down (for the top / bottom edges), [1] streaks running left/right (left / right edges). Own generator, so no render draw moves"""
@@ -348,7 +349,7 @@ def exposed_paper(seed):
     return fib, tone.astype(np.float32), _blur(rm, .8)
 
 # INK SHIFT (owner 2026-11-21, tier 3 of his edge benchmark): between the intact print and the bare paper there is a layer that is still clearly inked but blotchy, like water damage: the ink has thinned unevenly, shifted and bled into uneven shapes, pooled darker at the rims of the blotches. Patchy along the edge, soft shapes only (never dots).
-INKSHIFT = 1.; INKSHIFT_R = 26.; INKSHIFT_LOSS = .42; INKSHIFT_WARP = 3.0; INKSHIFT_POOL = .20; INKSHIFT_BLEED = .5; INKSHIFT_T = .56; INKSHIFT_EDGE = .05
+INKSHIFT = 1.; INKSHIFT_R = 16.; INKSHIFT_LOSS = .26; INKSHIFT_WARP = 3.0; INKSHIFT_POOL = .20; INKSHIFT_BLEED = .5; INKSHIFT_T = .56; INKSHIFT_EDGE = .05
 def ink_shift(T, seed, de, k):
     """print T (H,W,3 in 0..1) -> the same print with ink-shift blotches near the sheet edge; k = worn-edge strength (wear x profile edge). Blotches have DEFINED uneven edges (a threshold of two noise scales + the fibre streaks, antialiased), a mottled thin-ink fill, and a darker pooled rim"""
     if INKSHIFT <= 0 or k <= 0: return T
