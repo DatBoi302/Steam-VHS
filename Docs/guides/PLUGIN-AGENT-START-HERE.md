@@ -31,8 +31,12 @@ pwsh Scipts\dev\install_to_steam.ps1 [-WithDevModels]   # dev install into the S
 pwsh Scipts\dev\package_release.ps1           # -> Build\release\vhs_sidecar-<version>.zip + .sha256 + manifest.json
 ```
 Plugin first-run download / update (what to implement):
-1. Host the zip (`vhs_sidecar-<version>.zip`) somewhere the plugin can fetch with no login. **The source repo `DatBoi302/Steam-VHS` is private, so a release asset there needs auth: the owner has to decide the host** (a public releases-only repo or the plugin's own release assets). Ask the owner; do not hard-code a private URL.
-2. Fetch `manifest.json` (version, zip URL, size, sha256). If the installed `vhs_sidecar.exe --version` differs, download the zip to a temp file, verify size + sha256, stop any running `vhs_sidecar.exe`, unzip over `vhs\` keeping `vhs\resources\studios` and `cards*`, run `--version` to confirm. Keep one previous copy for rollback (`vhs.bak`), as `install_to_steam.ps1` does.
+1. **Host (settled 2026-12-01): GitHub Releases of the public repo `DatBoi302/Steam-VHS`, no login needed.** Release `v3.0.0` carries three assets, verified by an anonymous download (size and sha256 match):
+   - manifest (always the newest release): `https://github.com/DatBoi302/Steam-VHS/releases/latest/download/manifest.json`
+   - zip, pinned: `https://github.com/DatBoi302/Steam-VHS/releases/download/v3.0.0/vhs_sidecar-3.0.0.zip`
+   - zip for any version: `https://github.com/DatBoi302/Steam-VHS/releases/download/v<version>/<manifest.file>` (tag = `v` + `manifest.version`).
+   `manifest.json` has `version`, `file`, `size`, `sha256` (no URL field: build the zip URL from the pattern above). A new build is a new release (`Scipts/dev/package_release.ps1`, then `gh release create v<version> <zip> manifest.json`); `latest` then moves on its own.
+2. Fetch `manifest.json` (version, file, size, sha256). If the installed `vhs_sidecar.exe --version` differs, download the zip to a temp file, verify size + sha256, stop any running `vhs_sidecar.exe`, unzip over `vhs\` keeping `vhs\resources\studios` and `cards*`, run `--version` to confirm. Keep one previous copy for rollback (`vhs.bak`), as `install_to_steam.ps1` does.
 3. Render through the Lua side: `vhs_sidecar.exe --batch jobs.json --result results.json --progress progress.json` (hidden process, one per batch; poll `progress.json`; never block the serial RPC on a large batch). Protocol and job fields: `PLUGIN-FLAGS-FULL.md` sections 1 to 4, flow: `INTEGRATION.md`.
 
 ## 3. Optional models (rough notes)
