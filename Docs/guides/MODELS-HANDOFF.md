@@ -2,6 +2,8 @@
 
 Owner rule (2026-11-16): **every model is an optional download unless the owner says otherwise.** The engine must render without any of them (a missing model = a documented fallback, never a crash) and must say so in `used.fallbacks`. Keep this file current whenever a model is added, swapped, or changes its role (see `AGENTS.md`).
 
+Owner permission (2026-12-16): agents may source and download new models, test candidates, and integrate them when render evidence is favorable. Dev model size is not a constraint; shipped models must be licensed, optional, and have a documented fallback/switch per the project rules. No new model was needed for the current logo-separation work.
+
 ## How the engine finds and reports models
 - Folder search order: `VHS_MODELS` env > `../Models` > `./Models` > `<exe dir>/Models` > `<bundle>/Models` (`vhs_models._find`). File name = the key. Drop the file in, no config.
 - Needs `onnxruntime` (bundled in the exe, about +15 MB) except YuNet and the PP-OCR detector, which run on OpenCV dnn.

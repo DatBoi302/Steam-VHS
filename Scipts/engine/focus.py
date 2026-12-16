@@ -285,6 +285,13 @@ def shift_tone(rgb, a, base, span):
     g = float(np.clip(span * .5 / (2.2 * sd), .6, 1.25)); newL = np.clip(base + (L - mu) * g, .02, .98)
     return rgb + ((newL - L)[..., None] * 255) * np.clip(a, 0, 1)[..., None]
 
+def self_grounded(L, a):
+    """a logo carrying its OWN ground (a plate / tile behind the lettering, e.g. Space Wars' teal plate): the opaque pixels fill most of the box and hold BOTH a light and a dark extreme, so the lettering already read on the plate whatever the spine ground does, and its MEAN tone against that ground says nothing about legibility. Tone-shifting such a logo as one body floods plate and letters into one pale band (live test 2026-12-15, Space Wars spine: purple-on-teal printed as a glowing cream pill). L is luminance 0..1, a coverage 0..1"""
+    core = a > .5
+    if core.sum() < 300: return False
+    v = L[core]
+    return bool(float((a > .3).mean()) >= .65 and float((v > .62).mean()) >= .12 and float((v < .3).mean()) >= .12 and float(np.percentile(v, 90) - np.percentile(v, 10)) >= .4)
+
 def legible_halo(ink, im, mask, x, y):
     """a spine logo / title whose tone is too close to the ground under it (white on cream, pale on tan, grey on charcoal) gets a soft contrasting halo; when it is nearly the SAME tone the glyphs are pushed to the opposite extreme as well (the owner: 'make the faded items more legible, across the board'). Returns the (maybe re-toned) RGB image to paste"""
     try:
@@ -302,10 +309,11 @@ def legible_halo(ink, im, mask, x, y):
         hal = cv2.GaussianBlur(cv2.dilate((a > .2).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 1.6) * float(np.clip((2.3 - cr) / .9, .4, .9))
         col = np.array((16, 12, 10) if light else (248, 242, 228), np.float32); box = np.asarray(ink.crop((x, y, x + im.width, y + im.height)), np.float32)
         box = box * (1 - hal[..., None]) + col * hal[..., None]; ink.paste(Image.fromarray(np.clip(box, 0, 255).astype(np.uint8)), (x, y))
-        if retone or cr < 2.3:                                                      # same tone as the ground: re-tone the glyphs themselves (a colourful logo only part-way, so it stays recognisable: Hitman Contracts' gold on olive, CoD's green on cream)
+        if (retone or cr < 2.3) and not self_grounded(lg_, a):                    # same tone as the ground: re-tone the glyphs themselves (a colourful logo only part-way, so it stays recognisable: Hitman Contracts' gold on olive, CoD's green on cream); a self-grounded plate logo keeps its colours and gets the halo only (above)
             if not retone and cr < 1.4: light = (1.02 / (bg + .05)) >= ((bg + .05) / .11)
             tgt = np.array((250, 246, 236) if light else (22, 18, 16), np.float32); k = .92 if retone else float(np.clip(1.15 - (cr - 1.0) * .5, .35, .9)); rgb = np.asarray(im.convert('RGB'), np.float32)
-            if sd >= .09 and not retone: im = Image.fromarray(np.clip(shift_tone(rgb, a, .8 if light else .24, .5), 0, 255).astype(np.uint8))                       # a glyph with inner light-dark structure (DOOM's metallic letters, a shaded crest): blending it flat toward one tone turned it into a black blob, so its tonal range is MOVED to the contrasting side instead
+            bs_ = float(np.clip(2.3 * (bg + .05) - .05, .02, .95)) if light else float(np.clip((bg + .05) / 2.3 - .05, .02, .95))          # 2026-12-15: shift a shaded logo only as far as this pass's 2.3:1 bar needs against THIS ground, instead of the old fixed .80/.24 bases (a plate-carrying logo never reaches here now: self_grounded above)
+            if sd >= .09 and not retone: im = Image.fromarray(np.clip(shift_tone(rgb, a, bs_, .5), 0, 255).astype(np.uint8))                       # a glyph with inner light-dark structure (DOOM's metallic letters, a shaded crest): blending it flat toward one tone turned it into a black blob, so its tonal range is MOVED to the contrasting side instead
             else: im = Image.fromarray(np.clip(rgb * (1 - k) + tgt * k, 0, 255).astype(np.uint8))
     except Exception: pass
     return im

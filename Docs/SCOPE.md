@@ -11,6 +11,8 @@ A Steam plugin that turns each game's library artwork into a VHS sleeve. An "Art
 | Safety net | Parity baselines (corpus at 3 seed offsets, plus ref55 with real logos) and fast tests. `python Scipts/rebaseline.py --check` should print PARITY OK. |
 | Build | Sidecar 3.0.0 is built and installed in Steam for live testing (2026-11-26). |
 
+**Current focused work (2026-12-16):** owner-reviewed logo/spine separation fixes are in the separate OpenCode worktree and remain uncommitted. The current gallery is `Review/live/logo-compare/feedback.html`; latest changes restore BPM readability, split Comedy Night around its mic connector, and keep Soundscape VR's ring intact. Shared `fit_spine` behavior was rendered across six families at two seeds. Rebaseline in the main checkout after owner review/merge; no sidecar rebuild yet.
+
 ## NOW: ship a stable build (in this order)
 1. ~~Owner sorts glyphs and stickers~~ done; applied in the engine.
 2. ~~Sort + rows + hand-applied stickers~~ done, accepted, rebaselined. Open: the emblem's look (owner: "visually sucks").

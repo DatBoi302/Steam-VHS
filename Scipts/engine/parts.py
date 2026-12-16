@@ -372,11 +372,12 @@ def grid_bg(d, k, x0, y0, x1, y1, step, col, w=1):
     for x in range(int(x0), int(x1) + 1, step): d.line([x * k, y0 * k, x * k, y1 * k], fill=col, width=int(w * k))
     for y in range(int(y0), int(y1) + 1, step): d.line([x0 * k, y * k, x1 * k, y * k], fill=col, width=int(w * k))
 
-def vspine_text(ink, text, key, size_hi, size_lo, color, cx, cy, max_len, sp=0):
+def vspine_text(ink, text, key, size_hi, size_lo, color, cx, cy, max_len, sp=0, label_w=None):
     lg = ASSETS.get('logo') if ASSETS.get('_lt') and LAYOUT.get('fam') not in SPINE_TYPESET_FAMS else None          # round 7 (owner, Doom Eternal): a family whose FACE prints a typeset title keeps a typeset spine title (the logo on the spine next to a lettered face was two different titles)
     if lg is not None and text.upper() == ASSETS.get('_title', ''):             # the real logo replaces the typeset spine title
         lg = LG.crisp(lg)
-        sl, rot = LG.fit_spine(lg, max_len, min(92 if size_hi > 40 else 70, CN.GEO.spine_label_w)); n_pl = LG.PLATES[0]; sl = LG.recolor(sl, color) if ASSETS.get('_mono') and not LG.mixed(sl) else LG.spine_ready(sl, .08 if lum(color) > .4 else .9, color, ground=LG.bg_color(ink, (int(cx - 40), int(cy - max_len / 2), int(cx + 40), int(cy + max_len / 2))))
+        # 2026-12-16 (census): a family whose printed label is narrower than the 91px widest-label box (frostlabel's paper label is 77px) passes label_w so the logo stays ON the paper instead of spilling onto the frosted spine
+        sl, rot = LG.fit_spine(lg, max_len, min(92 if size_hi > 40 else 70, CN.GEO.spine_label_w, label_w or 10 ** 9), force_rot=(LAYOUT.get('fam') == 'frostlabel')); n_pl = LG.PLATES[0]; sl = LG.recolor(sl, color) if ASSETS.get('_mono') and not LG.mixed(sl) else LG.spine_ready(sl, .08 if lum(color) > .4 else .9, color, ground=LG.bg_color(ink, (int(cx - 40), int(cy - max_len / 2), int(cx + 40), int(cy + max_len / 2))))
         stamp(ink, sl.convert('RGB'), (cx - sl.width / 2, cy - sl.height / 2), 'spine logo', sl.split()[3], panel='spine'); LAYOUT['spine_logo_slab'] = LG.has_slab(sl); LAYOUT['spine_logo_plate'] = LG.PLATES[0] != n_pl; return                 # the spine logo is the spine's title: once, inside the 91 px label width
     f, _ = fit_font(key, text, max_len, size_hi, size_lo, sp); vtext(ink, text, f, color, cx, cy, True, sp)
 

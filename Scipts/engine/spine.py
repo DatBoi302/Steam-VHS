@@ -7,7 +7,7 @@ import constraints as CN
 from engine.state import LAYOUT
 from engine.base import ImageDraw, W, H, ASSET_DIR
 from engine.family_tables import MATCH_ALWAYS, SPINE_STOCK, SPINE_BASE
-from engine.focus import _ov, PRINT, obstacle_pen, stamp, shift_tone
+from engine.focus import _ov, PRINT, obstacle_pen, stamp, shift_tone, self_grounded
 import engine.decide as DC
 from engine.art_look import ring_ground, dom_ground, MARK_KEEP
 
@@ -33,6 +33,7 @@ def spine_logo_fix(out):
     if LAYOUT.get('spine_logo_slab') is not None and not ttl:                                                 # round 9 (Disco Elysium): a logo that carries its own tile is judged by the TILE against the ground; shifting the whole tonal range washed slab and letters to grey
         sb_ = LAYOUT['spine_logo_slab']; cs_ = (max(bg, sb_) + .05) / (min(bg, sb_) + .05)
         if cs_ >= 1.8: return out
+    if not ttl and self_grounded(L, a): return out                                                         # live test 2026-12-15 (Space Wars spine): a logo carrying its own plate (teal tile + purple/white letters) reads on the plate; judged by its mean against the spine it was flooded pale at print time and again here, until plate and letters merged into one glowing band. The print-time halo (focus.legible_halo) already left such a logo alone; the same exemption on the finished picture keeps the later passes from undoing it
     if ttl: bl_, fl_ = bg ** 2.2, fg ** 2.2; cr = (max(bl_, fl_) + .05) / (min(bl_, fl_) + .05)                 # a typeset title is judged in LINEAR light (WCAG): the gamma-space ratio called a near-black title on a mid-dark blue slab fine (3.2) when it read as dark on dark (2.2)
     if cr >= ((3.6 if w < 48 else 2.4) if ttl else 2.1): return out                                           # round 12 (NoirPanel: red face title, WHITE spine title): a BIG spine title (letters 48 px and more across the spine) keeps its signature ink at the large-text bar (red on black is 2.8:1); small type still needs 3.6:1
     if ttl: cl_, cd_ = (.95 ** 2.2 + .05) / (bl_ + .05), (bl_ + .05) / (.03 ** 2.2 + .05); light_ = (cl_ >= 3.6 and fg >= bg - .02) or (cl_ > cd_ and not (cd_ >= 3.6 and fg < bg)); tgt = np.array((250, 246, 236) if light_ else (22, 18, 16), np.float32); k = .94; m_ = (cv2.GaussianBlur(a, (0, 0), .6) * k)[..., None]              # a typeset title: whichever extreme contrasts the ground most (its own side when that reaches 3.2:1), nearly full strength
@@ -50,7 +51,8 @@ def spine_logo_fix(out):
         tg_ = float(np.clip(LOGO_LIFT_CR * (bg + .05) - .05, .25, LOGO_LIFT_MAX)); mu_ = max(float((L * a).sum() / a.sum()), .03); rr_ = float(np.clip(tg_ / mu_, 1., 3.2)); lifted_ = reg * rr_; lifted_ = lifted_ * np.minimum(1., 255. / np.maximum(lifted_.max(-1, keepdims=True), 1.))
         out[y:y1, x:x1] = reg * (1 - m_ / max(k, 1e-3)) + lifted_ * (m_ / max(k, 1e-3)); return out
     if sd_ >= .09:                                                                           # inner tonal structure: shift the whole tonal range (keeps the lettering's shading) instead of flooding it
-        sh_ = shift_tone(reg, a, .8 if light_ else .24, .5); out[y:y1, x:x1] = reg * (1 - m_ / max(k, 1e-3)) + sh_ * (m_ / max(k, 1e-3)); return out
+        bs_ = (.8 if light_ else .24) if ttl else (float(np.clip(2.1 * (bg + .05) - .05, .02, .95)) if light_ else float(np.clip((bg + .05) / 2.1 - .05, .02, .95)))   # live-test 2026-12-15 (Space Wars spine): the same derived target as legible_halo at this pass's 2.1:1 bar, measured on the finished picture; a typeset title (ttl) is judged in linear light above, so it keeps the fixed bases
+        sh_ = shift_tone(reg, a, bs_, .5); out[y:y1, x:x1] = reg * (1 - m_ / max(k, 1e-3)) + sh_ * (m_ / max(k, 1e-3)); return out
     out[y:y1, x:x1] = reg * (1 - m_) + tgt * m_; return out
 
 LOGO_LUM_GAP = .22; LOGO_LOW_SHARE = .20      # keyline when this share of the logo is within this luminance gap of the ground under it
