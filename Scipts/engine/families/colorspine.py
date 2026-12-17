@@ -36,7 +36,7 @@ def build_colorspine(art, m, st, pal, plan, n, seed):
     put(ink, ss_layer(lambda dd, k: dd.rounded_rectangle([14 * k, 16 * k, 106 * k, 62 * k], 7 * k, outline=TX + (255,), width=int(2.2 * k)))); d = ImageDraw.Draw(ink); spaced(d, (cx, 40), ell(stud, fz, 82, 1), fz, TX, 1, 'm')
     top_y, bot_y = 84, (690 if m.rating or barcode_ else 760)
     if logo is not None:
-        sl, rot = LG.fit_spine(logo, bot_y - top_y, min(92, CN.GEO.spine_label_w)); sl = LG.spine_ready(sl, lum(SC), TX, st.logo_mode, TX)
+        sl, rot = LG.fit_spine(logo, bot_y - top_y, min(92, CN.GEO.spine_label_w)); sl = LG.spine_ready(sl, LG.rgb_luminance(SC), TX, st.logo_mode, TX, tail=None)   # gamma-coded domain matches logo_stats; omit the small-text tail for an emblematic logo so metallic highlights are not lifted all the way to white
         stamp(ink, sl.convert('RGB'), (cx - sl.width / 2, (top_y + bot_y) / 2 - sl.height / 2), 'spine logo', sl.split()[3], panel='spine')
     else: vspine_text(ink, m.title, fbig, 90, 28, TX, cx, (top_y + bot_y) / 2, bot_y - top_y - 10)
     d = ImageDraw.Draw(ink); y = bot_y + 14

@@ -1,7 +1,7 @@
 """Meta (game facts) and Style (every art-director choice) records, wear PROFILES.
 Moved verbatim out of vhs_engine.py (codebase pass step 4); the old names stay importable from vhs_engine."""
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 @dataclass
 class Meta:
@@ -54,6 +54,7 @@ class Style:
     motif: object = None     # sleeve: numeral | fan | ring (None = by seed)
     round_window: object = None # rental: rounded picture window (None = by seed)
     logo_mode: object = None # collector: 'auto' | 'orig' | 'mono' | 'accent' | 'duo' (how the real logo is recoloured)
+    _spine_logo_treatment: str = field(default='after', repr=False, compare=False) # internal AD variant; deliberately not a public pool/style field
     ground: object = None    # graphic families: cream | black | charcoal | paper (None=by seed)
     stripes: object = None   # stripe set (arcs, ribbon, sleeve, sunset): rainbow | muted | sunset | cool | art (the artwork's own hue)
     grid: object = None      # ribbon family: graph-paper lines

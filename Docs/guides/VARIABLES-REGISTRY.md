@@ -218,7 +218,7 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 | `HERE` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer-work\\Scipts'` | 3 |
 | `INPAINT_ON` | `True` | 2 |
 | `LABEL_ODDS` | `(('rating', 'label.rating', 'the game has an age rating (always at 16+...` | 3 |
-| `LOGO_CHROMA_MIN` | `0.3` | 1 |
+| `LOGO_CHROMA_MIN` | `0.3` | 2 |
 | `LOGO_LIFT_CR` | `3.0` | 1 |
 | `LOGO_LIFT_MAX` | `0.62` | 1 |
 | `MARGIN` | `20` | 18 |

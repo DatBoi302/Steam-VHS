@@ -56,6 +56,7 @@ PROFILE_ODDS = {'rental': .5, 'mint': .12, 'sunned': .22, 'basement': .16, 'seal
 WEAR_RANGE = {'mint': (.5, .9), 'rental': (.8, 1.3), 'sunned': (.8, 1.3), 'basement': (1.0, 1.5),     # 2026-11-28 (owner, live test: "EXTREME wear" at 1.5 / 1.78): the top of each range pulled in; the middle of the range is unchanged
  'sealed': (.4, .7), 'nearmint': (.4, 1.2)}
 SPINE_ODDS = (('auto', .45), ('classic', .15), ('bone', .15), ('stripe', .13), ('mono', .12))       # poster family only
+SPINE_LOGO_TREATMENTS = (('after', .8), ('muted', .2)) # spine-only treatment: keep the approved AFTER look as default; sometimes soften color/ink for a print variation
 FRAME_DECK = ['black'] * 78 + ['cream'] * 22
 LABEL_ODDS = (                       # (label, dice name, when it can appear, when(P, family, labels so far), chance(P)); this order feeds the shuffle
     ('rating', 'label.rating', 'the game has an age rating (always at 16+)', lambda P, f, lab: bool(P.meta.rating), lambda P: .5 if P.age >= 16 else .3),      # was 1.0 at 16+: the same 17+ box on every gen of a mature game (owner live test, DEATHLOOP)
@@ -93,6 +94,8 @@ def art_direct(capsule, meta, seed, assets=None, pool=None):
     # 0 title source first (its own dice, so the order changes no other draw): the title rule needs to know whether the real logo is printed
     lt_ = roll('logo as title', D('logo_title'), .8, "the game's logo on ~80 % of covers, a period typeface on the rest (only when a logo is supplied)", reads='have_logo') if P.have_logo else None
     P.logo_on = P.have_logo and lock.get('logo_title', lt_) is not False; P.free_draw = not pool.get('families')
+    spine_logo_treatment = pick('spine logo treatment', D('spine_logo_treatment'), SPINE_LOGO_TREATMENTS,
+                                why='AFTER is the normal treatment; occasionally print a muted spine-logo variant', reads='have_logo, logo_title') if P.logo_on else 'after'
     # 1 family: a tag-driven family (or budget) is suggested by the art + tags, kept only sometimes; else a weighted draw from the library
     fam, SC = choose_family_scored(P.art, Style(), P.plan, meta, logo=lambda: P.logo); note('family suggestion', 'store tags (score >= .55) or busy edges + a findable wordmark (budget), else poster', reads='tags, plan, logo', suggested=fam)
     allowed = [f for f in (pool.get('families') or list(FAMILY_WEIGHTS)) if f in BUILDERS]
@@ -143,9 +146,9 @@ def art_direct(capsule, meta, seed, assets=None, pool=None):
     # 11-12 cut-out, title source
     cutout = split('cut-out', D('cutout'), [('face', .17), ('spine', .24), ('none', 1.)], "face 17 %, spine 7 %, none 76 %: ~24 % of covers (owner: 'be careful not to overdo their usage')")
     fam_pool = tuple(f_ for f_ in (pool.get('families') or ()) if f_ in BUILDERS)
-    st = Style(logo_title=lt_, allowed=fam_pool, pin=len(set(fam_pool)) == 1, frame=frame, spine=spine, wear=round(wear, 2), profile=profile, labels=labels, family=fam, cutout=cutout, ground=gnd, busy=round(busy, 2))
+    st = Style(logo_title=lt_, _spine_logo_treatment=spine_logo_treatment, allowed=fam_pool, pin=len(set(fam_pool)) == 1, frame=frame, spine=spine, wear=round(wear, 2), profile=profile, labels=labels, family=fam, cutout=cutout, ground=gnd, busy=round(busy, 2))
     # 13 lock: the user's fixed fields, applied last
-    names = set(Style.__dataclass_fields__); lk_ = {k: (tuple(v) if k == 'labels' else v) for k, v in lock.items() if k in names}
+    names = {name for name in Style.__dataclass_fields__ if not name.startswith('_')}; lk_ = {k: (tuple(v) if k == 'labels' else v) for k, v in lock.items() if k in names}
     if lk_: note('lock', "the user's fixed fields override the draws", fields=lk_)
     note('measured', 'what the AD measured about this artwork', **P.facts())
     return replace(st, **lk_)

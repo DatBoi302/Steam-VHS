@@ -274,6 +274,7 @@ def stamp(ink, im, xy, kind, mask=None, tags=(), panel=None, flush=False):
     if g is None: return None
     x, y = int(x + g[0]), int(y + g[1])
     if kind == 'spine logo' and mask is not None: im = legible_halo(ink, im, mask, x, y)
+    if kind == 'spine logo' and mask is not None: LAYOUT['spine_logo_treatment'] = ASSETS.get('_spine_logo_treatment', 'after')
     if kind == 'spine logo' and mask is not None: LAYOUT['spine_logo_rgb'] = np.asarray(im.convert('RGB'), np.float32)
     if kind == 'spine logo' and mask is not None: LAYOUT['spine_logo'] = (x, y, np.asarray(mask, np.float32) / 255)                                  # the final grade (black lift, fades) can squeeze a logo that was fine at print time: checked again on the finished picture
     if mask is not None and kind in ('spine glyph', 'platform mark'): mark_mask(x, y, mask)
@@ -309,7 +310,7 @@ def legible_halo(ink, im, mask, x, y):
         hal = cv2.GaussianBlur(cv2.dilate((a > .2).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 1.6) * float(np.clip((2.3 - cr) / .9, .4, .9))
         col = np.array((16, 12, 10) if light else (248, 242, 228), np.float32); box = np.asarray(ink.crop((x, y, x + im.width, y + im.height)), np.float32)
         box = box * (1 - hal[..., None]) + col * hal[..., None]; ink.paste(Image.fromarray(np.clip(box, 0, 255).astype(np.uint8)), (x, y))
-        if (retone or cr < 2.3) and not self_grounded(lg_, a):                    # same tone as the ground: re-tone the glyphs themselves (a colourful logo only part-way, so it stays recognisable: Hitman Contracts' gold on olive, CoD's green on cream); a self-grounded plate logo keeps its colours and gets the halo only (above)
+        if (retone or (cr < 2.3 and not colourful)) and not self_grounded(lg_, a):                    # neutral/shaded marks may be re-toned; a colourful logo keeps its own hue/value and gets the halo only (the old partial white/black blend could wash a mic silver or flip Soundscape's ring to black); a self-grounded plate also keeps its own colours
             if not retone and cr < 1.4: light = (1.02 / (bg + .05)) >= ((bg + .05) / .11)
             tgt = np.array((250, 246, 236) if light else (22, 18, 16), np.float32); k = .92 if retone else float(np.clip(1.15 - (cr - 1.0) * .5, .35, .9)); rgb = np.asarray(im.convert('RGB'), np.float32)
             bs_ = float(np.clip(2.3 * (bg + .05) - .05, .02, .95)) if light else float(np.clip((bg + .05) / 2.3 - .05, .02, .95))          # 2026-12-15: shift a shaded logo only as far as this pass's 2.3:1 bar needs against THIS ground, instead of the old fixed .80/.24 bases (a plate-carrying logo never reaches here now: self_grounded above)

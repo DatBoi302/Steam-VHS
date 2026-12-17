@@ -11,29 +11,30 @@ Reading guide: **dice** = the choice's own named random stream (a pin or another
 
 | # | choice | how | dice | reads (measured factor / Steam data / earlier choice) | what decides it | at |
 |---|---|---|---|---|---|---|
-| 1 | logo as title | yes / no chance | `ad.logo_title` | have_logo | the game's logo on ~80 % of covers, a period typeface on the rest (only when a logo is supplied) | ad.py:94 |
-| 2 | family suggestion | fixed: no dice |  | tags, plan, logo | store tags (score >= .55) or busy edges + a findable wordmark (budget), else poster | ad.py:97 |
-| 3 | keep budget | yes / no chance | `ad.family` |  | choose_family's budget rule fires on many busy capsules: keep it only now and then | ad.py:100 |
-| 4 | keep the tag family | yes / no chance | `ad.family` | tags | tag-driven family: theme-leaning, not a lock (Subnautica was 100 % horror) | ad.py:101 |
-| 5 | family suggestion | fixed: no dice |  | title_baked, title_erasable, logo_card, title_free_hero | hard rule: it would print its own title over a baked one that cannot be painted out; drawn from the library instead | ad.py:102 |
-| 6 | family | weighted pick + rules `FAMILY_RULES` | `ad.family` | title_baked, title_erasable, logo_card, title_free_hero, tags, have_logo, logo, grim, subject, short_art | library draw: FAMILY_WEIGHTS x rules (pool curve flat = equal odds) | ad.py:104 |
-| 7 | wear profile | weighted pick | `ad.profile` |  | fixed odds (PROFILE_ODDS), narrowed by pool.profiles | ad.py:107 |
-| 8 | wear amount | value in a range | `ad.wear` | profile | uniform in the profile's range (WEAR_RANGE) or pool.wear | ad.py:110 |
-| 9 | wear band | weighted pick | `ad.band` |  | preset band '<pool>' (WEAR_BANDS): profile + amount range | ad.py:113 |
-| 10 | wear amount (band) | value in a range | `ad.band` |  | uniform in the band's range | ad.py:115 |
-| 11 | spine style | weighted pick | `ad.spine` |  | poster family only (SPINE_ODDS) | ad.py:117 |
-| 12 | frame | one of a list, equal odds | `ad.frame` |  | 78 % black, 22 % cream (FRAME_DECK) or pool.frames | ad.py:118 |
-| 13 | label (each) | yes / no chance | `ad.label.*` | (per label, A3) | see A3 | ad.py:122 |
-| 14 | rental sticker | yes / no chance | `ad.rental` |  | rolled for every profile, used on rental only; added after the shuffle, so it never displaces another label | ad.py:123 |
-| 15 | label from pool (each) | yes / no chance | `ad.label.*` |  | a label the user allowed but the AD did not draw | ad.py:124 |
-| 16 | labels | fixed: no dice |  |  | shuffled, cut to labels_max | ad.py:125 |
-| 17 | crowding | fixed: no dice |  | profile, family | busy = .5 + gauss(.22) (glyphs); stickers = BUSY_BASE[profile] + the same gauss; counts x the family face budget (FACE_BASE) | ad.py:136 |
-| 18 | frame: dark art -> black | yes / no chance | `ad.frame_fix` | luma | mean brightness < .30 | ad.py:140 |
-| 19 | frame: light art -> cream | yes / no chance | `ad.frame_fix` | luma | mean brightness > .62 | ad.py:141 |
-| 20 | black ground | yes / no chance | `ad.ground` | luma | dark art (< .30) on ribbon / sleeve / rental | ad.py:142 |
-| 21 | cut-out | one roll against thresholds | `ad.cutout` |  | face 17 %, spine 7 %, none 76 %: ~24 % of covers (owner: 'be careful not to overdo their usage') | ad.py:144 |
-| 22 | lock | fixed: no dice |  |  | the user's fixed fields override the draws | ad.py:149 |
-| 23 | measured | fixed: no dice |  |  | what the AD measured about this artwork | ad.py:150 |
+| 1 | logo as title | yes / no chance | `ad.logo_title` | have_logo | the game's logo on ~80 % of covers, a period typeface on the rest (only when a logo is supplied) | ad.py:95 |
+| 2 | spine logo treatment | weighted pick | `ad.spine_logo_treatment` | have_logo, logo_title | AFTER is the normal treatment; occasionally print a muted spine-logo variant | ad.py:97 |
+| 3 | family suggestion | fixed: no dice |  | tags, plan, logo | store tags (score >= .55) or busy edges + a findable wordmark (budget), else poster | ad.py:100 |
+| 4 | keep budget | yes / no chance | `ad.family` |  | choose_family's budget rule fires on many busy capsules: keep it only now and then | ad.py:103 |
+| 5 | keep the tag family | yes / no chance | `ad.family` | tags | tag-driven family: theme-leaning, not a lock (Subnautica was 100 % horror) | ad.py:104 |
+| 6 | family suggestion | fixed: no dice |  | title_baked, title_erasable, logo_card, title_free_hero | hard rule: it would print its own title over a baked one that cannot be painted out; drawn from the library instead | ad.py:105 |
+| 7 | family | weighted pick + rules `FAMILY_RULES` | `ad.family` | title_baked, title_erasable, logo_card, title_free_hero, tags, have_logo, logo, grim, subject, short_art | library draw: FAMILY_WEIGHTS x rules (pool curve flat = equal odds) | ad.py:107 |
+| 8 | wear profile | weighted pick | `ad.profile` |  | fixed odds (PROFILE_ODDS), narrowed by pool.profiles | ad.py:110 |
+| 9 | wear amount | value in a range | `ad.wear` | profile | uniform in the profile's range (WEAR_RANGE) or pool.wear | ad.py:113 |
+| 10 | wear band | weighted pick | `ad.band` |  | preset band '<pool>' (WEAR_BANDS): profile + amount range | ad.py:116 |
+| 11 | wear amount (band) | value in a range | `ad.band` |  | uniform in the band's range | ad.py:118 |
+| 12 | spine style | weighted pick | `ad.spine` |  | poster family only (SPINE_ODDS) | ad.py:120 |
+| 13 | frame | one of a list, equal odds | `ad.frame` |  | 78 % black, 22 % cream (FRAME_DECK) or pool.frames | ad.py:121 |
+| 14 | label (each) | yes / no chance | `ad.label.*` | (per label, A3) | see A3 | ad.py:125 |
+| 15 | rental sticker | yes / no chance | `ad.rental` |  | rolled for every profile, used on rental only; added after the shuffle, so it never displaces another label | ad.py:126 |
+| 16 | label from pool (each) | yes / no chance | `ad.label.*` |  | a label the user allowed but the AD did not draw | ad.py:127 |
+| 17 | labels | fixed: no dice |  |  | shuffled, cut to labels_max | ad.py:128 |
+| 18 | crowding | fixed: no dice |  | profile, family | busy = .5 + gauss(.22) (glyphs); stickers = BUSY_BASE[profile] + the same gauss; counts x the family face budget (FACE_BASE) | ad.py:139 |
+| 19 | frame: dark art -> black | yes / no chance | `ad.frame_fix` | luma | mean brightness < .30 | ad.py:143 |
+| 20 | frame: light art -> cream | yes / no chance | `ad.frame_fix` | luma | mean brightness > .62 | ad.py:144 |
+| 21 | black ground | yes / no chance | `ad.ground` | luma | dark art (< .30) on ribbon / sleeve / rental | ad.py:145 |
+| 22 | cut-out | one roll against thresholds | `ad.cutout` |  | face 17 %, spine 7 %, none 76 %: ~24 % of covers (owner: 'be careful not to overdo their usage') | ad.py:147 |
+| 23 | lock | fixed: no dice |  |  | the user's fixed fields override the draws | ad.py:152 |
+| 24 | measured | fixed: no dice |  |  | what the AD measured about this artwork | ad.py:153 |
 
 `label` rows come from `LABEL_ODDS` (A3), one roll each. "fixed" rows record a value without rolling (a pin, a lock, a value read off the artwork).
 
@@ -99,7 +100,7 @@ Tag-driven family: kept with chance min(0.4, 0.15 + 0.2 x tag score); budget kep
 
 ### A6. Named dice (`engine/dice.py`; one name per choice, `tests/test_dice.py`)
 
-`ad.band`, `ad.busy`, `ad.cutout`, `ad.family`, `ad.frame`, `ad.frame_fix`, `ad.glyphs`, `ad.ground`, `ad.label.burst`, `ad.label.burst_grind`, `ad.label.emblem`, `ad.label.new`, `ad.label.rating`, `ad.label.score`, `ad.label.studio`, `ad.label.tape`, `ad.labels.order`, `ad.logo_title`, `ad.profile`, `ad.rental`, `ad.spine`, `ad.stickers`, `ad.wear`, `render.cutout`
+`ad.band`, `ad.busy`, `ad.cutout`, `ad.family`, `ad.frame`, `ad.frame_fix`, `ad.glyphs`, `ad.ground`, `ad.label.burst`, `ad.label.burst_grind`, `ad.label.emblem`, `ad.label.new`, `ad.label.rating`, `ad.label.score`, `ad.label.studio`, `ad.label.tape`, `ad.labels.order`, `ad.logo_title`, `ad.profile`, `ad.rental`, `ad.spine`, `ad.spine_logo_treatment`, `ad.stickers`, `ad.wear`, `render.cutout`
 
 Render-time builders still use legacy `Random(seed * K + n)` streams, each its own (K, n); see section B.
 
@@ -122,9 +123,9 @@ The art director's choices above are made before any drawing; these are made by 
 | art look | fixed: no dice |  |  | a hazy picture has no detail to quantise: the soft colour-map look | art_look.py:70 |
 | art look | fixed: no dice |  |  | a dark picture has no highlights to quantise: a hard look (stencil, poster, riso ...) turns the subject into a flat blob (LT61 / LT52); printed plain instead (the colour map leaves the un-mapped baked-title box as a grey band under the logo, LT67) | art_look.py:71 |
 | art look | fixed: no dice |  |  | a high-key picture (mostly snow / sky / paper white) has nothing to cut a stencil from: the three inks turn it into black blobs on paper (LT88) | art_look.py:72 |
-| spine colour | fixed: no dice |  |  | this family prints a stock spine | spine.py:108 |
-| spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:109 |
-| spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:110 |
+| spine colour | fixed: no dice |  |  | this family prints a stock spine | spine.py:140 |
+| spine colour | fixed: no dice |  |  | this family always matches its spine to the face | spine.py:141 |
+| spine colour | yes / no chance | `random.Random(seed * 71 + 5)` |  | match the face colours (else contrast) | spine.py:142 |
 | face marks | fixed: no dice |  | family | planned marks with no free spot (each would bury the title, a face, the printed text or another mark), a family that prints the item itself (studio line), or an inset picture that already carries two | labels.py:398 |
 | damage kinds | fixed: no dice |  |  | set by the style | wear_decals.py:475 |
 | damage kinds | fixed: no dice |  |  | bias by family and cover tone; the count and the pick are render dice | wear_decals.py:477 |

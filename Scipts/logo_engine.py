@@ -56,6 +56,33 @@ def logo_stats(logo):
     l2 = (rgb * [.2126, .7152, .0722]).sum(2, keepdims=True); sd = float(np.sqrt((((l2 - lum) ** 2) * w).sum() / tw))
     return dict(lum=lum, sat=sat, aspect=logo.width / logo.height, ink=float(w.mean()), tone_sd=sd)
 
+def rgb_luminance(rgb):
+    """Gamma-coded RGB luminance 0..1, matching `logo_stats`/`legible` (unlike the linear-light display helper `engine.draw.lum`)."""
+    c_ = np.asarray(rgb, np.float32)
+    if c_.max(initial=0) > 1.5: c_ = c_ / 255.
+    return float(c_ @ np.array([.2126, .7152, .0722], np.float32))
+
+def hue_lift(logo, bg_lum, need=.24, tail=None):
+    """Move a logo's VALUE (HSV) only as far as needed for contrast; keep each pixel's hue and saturation instead of tinting a chromatic mark toward white/black. `tail` optionally enforces the small-text luminance tail used by wordmarks; decorative family logos may omit it."""
+    if legible(logo, bg_lum, need) and (tail is None or _tail_ok(logo, bg_lum, tail)): return logo
+    a_ = np.asarray(logo.convert('RGBA'), np.float32); hsv_ = cv2.cvtColor(a_[..., :3] / 255., cv2.COLOR_RGB2HSV)
+    lighter_ = logo_stats(logo)['lum'] >= bg_lum
+    gammas_ = (.9, .8, .7, .6, .5, .4) if lighter_ else (1.1, 1.2, 1.35, 1.55, 1.8, 2.1)
+    best_ = logo
+    for g_ in gammas_:
+        h_ = hsv_.copy(); h_[..., 2] = np.power(np.clip(h_[..., 2], 0, 1), g_)
+        b_ = a_.copy(); b_[..., :3] = cv2.cvtColor(h_, cv2.COLOR_HSV2RGB) * 255.
+        best_ = Image.fromarray(np.clip(b_, 0, 255).astype(np.uint8), 'RGBA')
+        if legible(best_, bg_lum, need) and (tail is None or _tail_ok(best_, bg_lum, tail)): return best_
+    return best_
+
+def muted_spine_logo(logo, saturation=.35, value=.88):
+    """The owner-approved alternate print treatment: a seeded, spine-only softer ink pass. Reduce saturation and value but retain hue, alpha, and interior detail."""
+    a_ = np.asarray(logo.convert('RGBA'), np.float32); hsv_ = cv2.cvtColor(a_[..., :3] / 255., cv2.COLOR_RGB2HSV)
+    hsv_[..., 1] *= float(np.clip(saturation, 0, 1)); hsv_[..., 2] *= float(np.clip(value, 0, 1))
+    a_[..., :3] = cv2.cvtColor(hsv_, cv2.COLOR_HSV2RGB) * 255.
+    return Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8), 'RGBA')
+
 def mixed(logo):
     """a sticker-style multi-colour logo (a saturated coloured box / badge inside an otherwise neutral dense wordmark, e.g. the LEGO tile in LEGO STAR WARS): recolouring it to one tone floods the box into a solid block, so it must keep its own colours"""
     a = np.asarray(logo, np.float32); w = a[..., 3] / 255.; tw = float(w.sum()) + 1e-6; rgb = a[..., :3] / 255.; mx, mn = rgb.max(2), rgb.min(2); sat = (mx - mn) / (mx + 1e-6)
@@ -431,7 +458,7 @@ def bg_color(canvas, box):
     """mean RGB of the canvas region box=(x0,y0,x1,y1)"""
     c = np.asarray(canvas.crop(box).convert('RGB'), np.float32); return tuple(c.reshape(-1, 3).mean(0)) if c.size else (128., 128., 128.)
 
-def spine_ready(sl, bg_lum, col, mode=None, accent=(214, 176, 92), ground=None):
+def spine_ready(sl, bg_lum, col, mode=None, accent=(214, 176, 92), ground=None, tail=.3):
     """logo on a flat spine colour: single-tone logos become `col`; multi-tone / sticker-style logos (inner detail would turn into a blob) keep their own colours, lifted if needed"""
     if mode and mode not in ('auto',): return prepare(sl, bg_lum, mode, accent)
     if bimodal(sl): return sl                                                                          # round 12 (Undertale): white letters WITH a black outline carry their own contrast on any ground; darkening them for a light spine made grey letters inside a black outline (no contrast at all)
@@ -439,7 +466,7 @@ def spine_ready(sl, bg_lum, col, mode=None, accent=(214, 176, 92), ground=None):
     if st['sat'] > .33 and st['ink'] > .12:
         if legible(sl, bg_lum, .24) and _tail_ok(sl, bg_lum): return sl                          # 2026-12-15 (census, NFS Heat): mean contrast passed by .004 while the white capitals sat AT the cream ground tone; the light tail must clear as well
         if st['sat'] > .5 and ground is not None and near_ground(sl, ground): return plated(sl, bg_lum)                          # round 12 (Cyberpunk): a strongly coloured logo on a ground of its own colour keeps its brand colour on its own plate; darkening it to black turned its thin strokes and baked shadow into one smear
-        return lift(sl, bg_lum, .24) or sl                  # a coloured logo (Terraria's green, Dave's yellow ...) loses its inner detail if flooded with one colour
+        return hue_lift(sl, bg_lum, .24, tail=tail) or sl # preserve each pixel's hue/saturation while moving VALUE for contrast; blending toward white/black washed metallic logos into pastel / near-monochrome, then the halo pass could flip them to the opposite extreme
     if st['ink'] < .2 and st['sat'] <= .33 and not mixed(sl): return recolor(sl, col)                    # hair-thin strokes in a muted colour wash out on a flat spine: print them in the spine's type colour (tonal detail kept)
     if mixed(sl):
         if bg_lum >= .55 and light_bodied(sl): return plated(sl, bg_lum)                                          # round 12 (Undertale): a white outlined logo on a cream spine was a cream slab (its fill IS the ground); it keeps its look on a dark plate
