@@ -8,7 +8,10 @@ python -m PyInstaller --noconfirm --clean --onedir --name vhs_sidecar --distpath
   Scipts\vhs_sidecar.py
 Copy-Item -Recurse -Force Resources\fonts Build\vhs_sidecar\fonts
 New-Item -ItemType Directory -Force Build/vhs_sidecar/Models | Out-Null
-Copy-Item -Force Models/face_detection_yunet_2023mar.onnx, Models/text_det_ppocrv4.onnx, Models/migan_pipeline_v2.onnx, Models/u2netp.onnx, Models/depth_anything_v2_small_q.onnx Build/vhs_sidecar/Models/      # YuNet faces (0.23 MB) + PP-OCR text detector (4.7 MB, OpenCV dnn): crops / stickers avoid faces and baked titles. Depth models stay dev-time.
+# every model in the registry ships (owner, 2026-12-12: the models are part of the Stylizer, not optional downloads); the list comes from
+# model_registry.MODELS so a new model ships without touching this script, and a missing file stops the build instead of shipping without it
+$models = python -c "import sys; sys.path.insert(0, 'Scipts'); import model_registry as m; print('\n'.join(x.file for x in m.MODELS))"
+foreach ($f in $models) { if (-not (Test-Path "Models/$f")) { throw "Model missing: Models/$f" }; Copy-Item -Force "Models/$f" Build/vhs_sidecar/Models/ }
 New-Item -ItemType Directory -Force Build/vhs_sidecar/assets | Out-Null
 Copy-Item -Force Assets/steam_mark.png Build/vhs_sidecar/assets/
 Copy-Item -Recurse -Force Assets/glyphs Build/vhs_sidecar/assets/glyphs      # the pooled logos (Steam, VHS, Hi-Fi, Dolby, format marks): without them the frozen engine silently falls back and no longer matches the Python output
