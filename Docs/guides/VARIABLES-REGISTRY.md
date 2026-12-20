@@ -174,7 +174,7 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 
 | name | value | reads |
 |---|---|---|
-| `ASSET_DIR` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer\\Assets'` | 2 |
+| `ASSET_DIR` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer-work\\Assets'` | 2 |
 | `ATARI_SETS` | `(((112, 212, 204), (248, 226, 68), (242, 150, 40), (226, 62, 52)), ((1...` | 1 |
 | `AX0` | `126` | 36 |
 | `AX1` | `594` | 25 |
@@ -207,7 +207,7 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 | `FAMILY_RULES` | `(Rule(why='hard rule: the family prints its own title over a baked one...` | 1 |
 | `FLAT_SHARE_T` | `0.45` | 3 |
 | `FOCUS_ON` | `True` | 17 |
-| `FONT_DIR` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer\\Resources\\f...` | 2 |
+| `FONT_DIR` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer-work\\Resourc...` | 2 |
 | `FRONT0` | `123` | 16 |
 | `FROZEN` | `False` | 4 |
 | `FX_PLATE` | `140` | 3 |
@@ -215,10 +215,10 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 | `GREY` | `(150, 146, 136)` | 4 |
 | `GRID80_INKS` | `((246, 214, 20), (240, 86, 58), (96, 236, 206), (236, 70, 146), (72, 1...` | 2 |
 | `H` | `900` | 432 |
-| `HERE` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer\\Scipts'` | 3 |
+| `HERE` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer-work\\Scipts'` | 3 |
 | `INPAINT_ON` | `True` | 2 |
 | `LABEL_ODDS` | `(('rating', 'label.rating', 'the game has an age rating (always at 16+...` | 3 |
-| `LOGO_CHROMA_MIN` | `0.3` | 1 |
+| `LOGO_CHROMA_MIN` | `0.3` | 2 |
 | `LOGO_LIFT_CR` | `3.0` | 1 |
 | `LOGO_LIFT_MAX` | `0.62` | 1 |
 | `MARGIN` | `20` | 18 |
@@ -230,7 +230,7 @@ Owner rules: every flag a caller can set is ALSO a row in `FLAGS-AND-CONTROLS.md
 | `POLICY` | `'art_director'` | 2 |
 | `QUIET` | `14.0` | 2 |
 | `RENTAL_STICKER` | `True` | 1 |
-| `RES_DIR` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer\\Resources'` | 1 |
+| `RES_DIR` | `'D:\\Code Projects\\Steam Plugins\\Artworks VHS Stylizer-work\\Resourc...` | 1 |
 | `SEAM_MAX` | `0.22` | 1 |
 | `SEAM_MIN` | `0.015` | 2 |
 | `SEAM_TOL` | `0.14` | 2 |

@@ -39,8 +39,8 @@ def build_frostlabel(art, m, st, pal, plan, n, seed):
     marks_ = vhs_stack(seed, DK, .86); hs_ = sum(g_.height + 12 for g_ in marks_) - 12
     if (ly1 - 72 - hs_ - 10) - (ly0 + 108) < 260: marks_ = [glyph_mark('vhs_box', DK, w=52)] if glyph_mark('vhs_box', DK, w=52) is not None else marks_[-1:]; hs_ = sum(g_.height + 12 for g_ in marks_) - 12
     top_y, bot_y = ly0 + 108, ly1 - 72 - hs_ - 10
-    if ASSETS.get('logo') is not None and ASSETS.get('_lt'): vspine_text(ink, m.title.upper(), 'bebas', 62, 24, DK, 59, (top_y + bot_y) / 2, bot_y - top_y - 6, 1)
-    else: vspine_text(ink, m.title.upper(), fbig if fbig in ('bebas', 'osw', 'mont9') else 'bebas', 58, 22, DK, 59, (top_y + bot_y) / 2, bot_y - top_y - 6, 1)
+    if ASSETS.get('logo') is not None and ASSETS.get('_lt'): vspine_text(ink, m.title.upper(), 'bebas', 62, 24, DK, 59, (top_y + bot_y) / 2, bot_y - top_y - 6, 1, label_w=(lx1 - lx0) - 8)   # 2026-12-16 (census): the paper label is 77px wide; a 91px spine logo spilled off it -- keep the logo on the paper
+    else: vspine_text(ink, m.title.upper(), fbig if fbig in ('bebas', 'osw', 'mont9') else 'bebas', 58, 22, DK, 59, (top_y + bot_y) / 2, bot_y - top_y - 6, 1, label_w=(lx1 - lx0) - 8)
     stamp_stack(ink, marks_, (lx0 + lx1) / 2, ly1 - 72)
     d = ImageDraw.Draw(ink); spaced(d, ((lx0 + lx1) / 2, ly1 - 30), str(m.year), font('bebas', 24), DK, 2, 'm'); spaced(d, ((lx0 + lx1) / 2, ly1 - 56), catno(m)[:9], font('med', 12), tuple(int(c * .5) for c in DK), 1, 'm')
     # ---- face plate

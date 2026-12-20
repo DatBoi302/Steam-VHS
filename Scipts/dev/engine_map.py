@@ -52,7 +52,7 @@ def style_block():
         L.append('| ' + ' | '.join(_cell(x) for x in (f"`{r['field']}`", r['group'], r['kind'], vals(r), r.get('default', ''), r['families'], r['label'])) + ' |')
     import dataclasses
     from engine.style import Style
-    s = {r['field'] for r in STYLE_SCHEMA}; rest = [f for f in dataclasses.fields(Style) if f.name not in s]
+    s = {r['field'] for r in STYLE_SCHEMA}; rest = [f for f in dataclasses.fields(Style) if f.name not in s and not f.name.startswith('_')]
     L += ['', 'Style fields with no schema row (no option list; set by the job, a preset or the art director), with their defaults: ' + ', '.join(f'`{f.name}` = `{f.default!r}`' for f in rest) + '.']
     return '\n'.join(L)
 

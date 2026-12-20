@@ -64,14 +64,14 @@ def apply_meta_use(meta, use):
 
 def to_style(auto, over):
     if not isinstance(over, dict): return auto
-    names = {f.name for f in fields(v.Style)}; o = {k: val for k, val in over.items() if k in names}
+    names = {f.name for f in fields(v.Style) if not f.name.startswith('_')}; o = {k: val for k, val in over.items() if k in names}
     if o.get('family') not in (None, 'auto') and 'pin' not in o: o['pin'] = True                 # a family the caller named is the user's choice: printed as itself, never swapped
     if 'labels' in o: o['labels'] = tuple(o['labels'])
     if 'accent' in o and o['accent'] is not None: o['accent'] = tuple(o['accent'])
     return replace(auto, **o)
 
 def style_json(st):
-    d = asdict(st); d['labels'] = list(d['labels']); d['allowed'] = list(d.get('allowed') or ()); d['accent'] = list(d['accent']) if d.get('accent') else None; return d
+    d = asdict(st); d.pop('_spine_logo_treatment', None); d['labels'] = list(d['labels']); d['allowed'] = list(d.get('allowed') or ()); d['accent'] = list(d['accent']) if d.get('accent') else None; return d
 
 def run_job(job):
     t0 = time.time(); jid = job.get('id')

@@ -79,7 +79,7 @@ def test_reads_name_real_factors():
     a Steam field, or an earlier choice: a typo or a renamed factor fails here instead of drifting in the docs"""
     import ast, glob, os, engine.ad as AD
     from engine.ad_factors import ArtworkProfile
-    ok_other = {'profile', 'family', 'wear', 'have_logo', 'picture flatness'}
+    ok_other = {'profile', 'family', 'wear', 'have_logo', 'logo_title', 'picture flatness'}
     def known(n): return n in ok_other or n.startswith('steam ') or hasattr(ArtworkProfile, n)
     names = [x.strip() for r in AD.FAMILY_RULES for x in r.reads.split(',')]
     here = os.path.dirname(AD.__file__)

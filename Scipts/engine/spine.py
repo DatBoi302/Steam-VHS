@@ -4,10 +4,11 @@ import random, os
 import numpy as np, cv2
 from PIL import Image
 import constraints as CN
+import logo_engine as LG
 from engine.state import LAYOUT
 from engine.base import ImageDraw, W, H, ASSET_DIR
 from engine.family_tables import MATCH_ALWAYS, SPINE_STOCK, SPINE_BASE
-from engine.focus import _ov, PRINT, obstacle_pen, stamp, shift_tone
+from engine.focus import _ov, PRINT, obstacle_pen, stamp, shift_tone, self_grounded
 import engine.decide as DC
 from engine.art_look import ring_ground, dom_ground, MARK_KEEP
 
@@ -33,6 +34,12 @@ def spine_logo_fix(out):
     if LAYOUT.get('spine_logo_slab') is not None and not ttl:                                                 # round 9 (Disco Elysium): a logo that carries its own tile is judged by the TILE against the ground; shifting the whole tonal range washed slab and letters to grey
         sb_ = LAYOUT['spine_logo_slab']; cs_ = (max(bg, sb_) + .05) / (min(bg, sb_) + .05)
         if cs_ >= 1.8: return out
+    if not ttl and self_grounded(L, a): return out                                                         # live test 2026-12-15 (Space Wars spine): a logo carrying its own plate (teal tile + purple/white letters) reads on the plate; judged by its mean against the spine it was flooded pale at print time and again here, until plate and letters merged into one glowing band. The print-time halo (focus.legible_halo) already left such a logo alone; the same exemption on the finished picture keeps the later passes from undoing it
+    if not ttl and LAYOUT.get('spine_logo_treatment') == 'muted':
+        if abs(bg - fg) >= .24: return out
+        rgba_ = np.dstack((np.clip(reg, 0, 255).astype(np.uint8), np.clip(a * 255, 0, 255).astype(np.uint8)))
+        toned_ = np.asarray(LG.hue_lift(Image.fromarray(rgba_, 'RGBA'), bg, .24).convert('RGB'), np.float32)
+        out[y:y1, x:x1] = reg * (1 - a[..., None]) + toned_ * a[..., None]; return out
     if ttl: bl_, fl_ = bg ** 2.2, fg ** 2.2; cr = (max(bl_, fl_) + .05) / (min(bl_, fl_) + .05)                 # a typeset title is judged in LINEAR light (WCAG): the gamma-space ratio called a near-black title on a mid-dark blue slab fine (3.2) when it read as dark on dark (2.2)
     if cr >= ((3.6 if w < 48 else 2.4) if ttl else 2.1): return out                                           # round 12 (NoirPanel: red face title, WHITE spine title): a BIG spine title (letters 48 px and more across the spine) keeps its signature ink at the large-text bar (red on black is 2.8:1); small type still needs 3.6:1
     if ttl: cl_, cd_ = (.95 ** 2.2 + .05) / (bl_ + .05), (bl_ + .05) / (.03 ** 2.2 + .05); light_ = (cl_ >= 3.6 and fg >= bg - .02) or (cl_ > cd_ and not (cd_ >= 3.6 and fg < bg)); tgt = np.array((250, 246, 236) if light_ else (22, 18, 16), np.float32); k = .94; m_ = (cv2.GaussianBlur(a, (0, 0), .6) * k)[..., None]              # a typeset title: whichever extreme contrasts the ground most (its own side when that reaches 3.2:1), nearly full strength
@@ -46,12 +53,39 @@ def spine_logo_fix(out):
         if abs(pl_ - bg) < .3: pm = pm * 0.                                                                              # the ground already IS that extreme (a cream label under dark lettering): no plate, just the logo back as printed
         base = reg * (1 - pm[..., None]) + pc_ * pm[..., None]; out[y:y1, x:x1] = base * (1 - a[..., None]) + lr_ * a[..., None]; return out
     chroma_ = (float(((reg.max(-1) - reg.min(-1)) / (reg.max(-1) + 8.))[core_].mean()) if core_.sum() > 30 else 0.)
+    lr_chroma_ = 0.
+    if not ttl and lr_ is not None and lr_.shape[:2] == (h, w) and core_.sum() > 30:
+        lr_chroma_ = float(((lr_.max(-1) - lr_.min(-1)) / (lr_.max(-1) + 8.))[core_].mean())
+    if not ttl and max(chroma_, lr_chroma_) >= LOGO_CHROMA_MIN:
+        if abs(bg - fg) >= .24: return out           # a colored logo that already clears the engine's color-ink contrast bar must keep its family-matched value; the old 2.1 ratio threshold pushed Soundscape's muted ink to near-black on Noir
+        rgba_ = np.dstack((np.clip(reg, 0, 255).astype(np.uint8), np.clip(a * 255, 0, 255).astype(np.uint8)))
+        adjusted_ = np.asarray(LG.hue_lift(Image.fromarray(rgba_, 'RGBA'), bg, .24).convert('RGB'), np.float32)
+        out[y:y1, x:x1] = reg * (1 - a[..., None]) + adjusted_ * a[..., None]; return out   # color logos need a hue/value move, not the gray-offset shift_tone pass
     if chroma_ >= LOGO_CHROMA_MIN and ((sd_ >= .09 and light_) or (not ttl and cr < 1.4 and bg < .5)):      # (round 13: BG3's bronze logo sat at the SAME tone as the mid-lavender spine (1.02:1); the dark/light coin-toss went dark and flooded it to near-black. A coloured logo on a ground under mid-tone is lifted, keeping its hue)   # round 13 (owner 2026-11-21, Factorio): a COLOURED, shaded logo (orange 3D letters) on a dark spine was moved to a flat cream base (the same grey added on every channel = a washed pastel); it is now EXPOSED up (multiplied, so hue and the shaded sides stay) just to a contrast target
         tg_ = float(np.clip(LOGO_LIFT_CR * (bg + .05) - .05, .25, LOGO_LIFT_MAX)); mu_ = max(float((L * a).sum() / a.sum()), .03); rr_ = float(np.clip(tg_ / mu_, 1., 3.2)); lifted_ = reg * rr_; lifted_ = lifted_ * np.minimum(1., 255. / np.maximum(lifted_.max(-1, keepdims=True), 1.))
         out[y:y1, x:x1] = reg * (1 - m_ / max(k, 1e-3)) + lifted_ * (m_ / max(k, 1e-3)); return out
     if sd_ >= .09:                                                                           # inner tonal structure: shift the whole tonal range (keeps the lettering's shading) instead of flooding it
-        sh_ = shift_tone(reg, a, .8 if light_ else .24, .5); out[y:y1, x:x1] = reg * (1 - m_ / max(k, 1e-3)) + sh_ * (m_ / max(k, 1e-3)); return out
+        bs_ = (.8 if light_ else .24) if ttl else (float(np.clip(2.1 * (bg + .05) - .05, .02, .95)) if light_ else float(np.clip((bg + .05) / 2.1 - .05, .02, .95)))   # live-test 2026-12-15 (Space Wars spine): the same derived target as legible_halo at this pass's 2.1:1 bar, measured on the finished picture; a typeset title (ttl) is judged in linear light above, so it keeps the fixed bases
+        sh_ = shift_tone(reg, a, bs_, .5); out[y:y1, x:x1] = reg * (1 - m_ / max(k, 1e-3)) + sh_ * (m_ / max(k, 1e-3)); return out
     out[y:y1, x:x1] = reg * (1 - m_) + tgt * m_; return out
+
+def apply_spine_logo_treatment(out):
+    """Apply the Art Director's optional MUTED logo variation after contrast/family re-inking, so later passes cannot turn its softened colors into a blob."""
+    if LAYOUT.get('spine_logo_treatment') != 'muted': return out
+    sl_ = LAYOUT.get('spine_logo')
+    if not sl_: return out
+    x_, y_, a_ = sl_; h_, w_ = a_.shape; x1_, y1_ = min(x_ + w_, out.shape[1]), min(y_ + h_, out.shape[0])
+    if x_ < 0 or y_ < 0 or x1_ <= x_ or y1_ <= y_: return out
+    a_ = np.clip(a_[:y1_ - y_, :x1_ - x_], 0, 1); reg_ = out[y_:y1_, x_:x1_]
+    rgba_ = np.dstack((np.clip(reg_, 0, 255).astype(np.uint8), np.clip(a_ * 255, 0, 255).astype(np.uint8)))
+    muted_im_ = LG.muted_spine_logo(Image.fromarray(rgba_, 'RGBA'))
+    ring_ = (cv2.dilate((a_ > .3).astype(np.uint8), np.ones((9, 9), np.uint8)) - (a_ > .3).astype(np.uint8)) > 0
+    if ring_.sum() > 20:
+        bg_ = float((reg_[ring_] @ np.array([.2126, .7152, .0722], np.float32)).mean() / 255.)
+        if not LG.legible(muted_im_, bg_, .24): muted_im_ = LG.hue_lift(muted_im_, bg_, .24)
+    muted_ = np.asarray(muted_im_.convert('RGB'), np.float32)
+    out = out.copy(); out[y_:y1_, x_:x1_] = reg_ * (1 - a_[..., None]) + muted_ * a_[..., None]
+    return out
 
 LOGO_LUM_GAP = .22; LOGO_LOW_SHARE = .20      # keyline when this share of the logo is within this luminance gap of the ground under it
 def _logo_keyline(ink, lg, cx, cy, kw):

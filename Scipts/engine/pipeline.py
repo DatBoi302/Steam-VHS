@@ -15,7 +15,7 @@ from engine.cutout import apply_cutout
 from engine.fit import unletterbox, unletterbox_box, surround_crop, plan_fit
 from engine.focus import drop_baked_rating, title_boxes_art, note, focus_reset, _area, _ov, subject_cov, obstacle_pen, lint_findings
 from engine.art_look import FLAT_SHARE_T, ENGRAVE_FLAT_W, flat_share, set_art_fx
-from engine.spine import spine_logo_fix, spine_match
+from engine.spine import spine_logo_fix, apply_spine_logo_treatment, spine_match
 from engine.parts import eff_frame, title_only_art, hero_window, hero_ok, EXPOSED_TEX
 from engine.title_erase import INPAINT_ON, inpaint_baked, crop_clear_title, trim_logo
 from engine.subject import _logo_card, _subject_gate, DEPTH_ON, _find_subject
@@ -67,7 +67,7 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
     if style.art_source != 'hero': ASSETS.pop('hero', None)                  # v3: the cover is made from the capsule. The hero is an override the user chooses (art_source = 'hero'), never a hidden condition: a supplied-but-unchosen hero changes nothing, so the same seed + style gives the same cover whether or not one was downloaded
     elif ASSETS.get('hero') is None: note('artwork source', 'hero', 'capsule', 'no hero picture was supplied')
     if style.logo_title is False and ASSETS.get('logo') is not None: ASSETS.pop('logo')        # 'Plain text' title: no family prints the logo (v2: 8 families ignored the switch)
-    ASSETS['_lt'] = ASSETS.get('logo') is not None; ASSETS['_title'] = (meta.title or '').upper(); LG.TITLE_WORDS = len(re.findall(r"[A-Za-z0-9']+", re.split(r'[:–—\-]|\s™', meta.title or '')[0]))        # (round 12: how many words the game's own name has before any subtitle: LG.headline may only drop a subtitle when the name is ONE word)  v3: a supplied logo is the title wherever the family can print it (v2 tossed a hidden 80 % coin here; the art director now makes that draw openly, in style.logo_title)
+    ASSETS['_lt'] = ASSETS.get('logo') is not None; ASSETS['_title'] = (meta.title or '').upper(); ASSETS['_spine_logo_treatment'] = style._spine_logo_treatment; LG.TITLE_WORDS = len(re.findall(r"[A-Za-z0-9']+", re.split(r'[:–—\-]|\s™', meta.title or '')[0]))        # (round 12: how many words the game's own name has before any subtitle: LG.headline may only drop a subtitle when the name is ONE word)  v3: a supplied logo is the title wherever the family can print it (v2 tossed a hidden 80 % coin here; the art director now makes that draw openly, in style.logo_title)
     n = Noise(seed); rng = np.random.default_rng(seed); wr = style.wear
     art = unletterbox(capsule.convert('RGB')); tbx = title_boxes_art(capsule, art, assets)
     trace('ingest', given=sorted(k_ for k_ in ASSETS if not k_.startswith('_')), logo=ASSETS['_lt'], hero='hero' in ASSETS, title_boxes=len(tbx or []))
@@ -208,7 +208,7 @@ def render(capsule, meta=None, seed=1, style=None, assets=None):
     WD.LAST.clear()
     if pf['dmg'] > 0 or FORCE_DAMAGE: out = WD.apply(out, seed, pf, wr, np.array([158, 138, 108] if style.board else [238, 233, 218], np.float32), FORCE_DAMAGE or ([k_ for k_ in style.wear_kinds if k_ in WD.FUNCS] if style.wear_kinds else None), paper=paper * grime, shade=shade, avoid=lambda r_: (obstacle_pen(r_), subject_cov(r_)), hooks=dict(crease=lambda p0, p1, amp, k, tp, w_: crease(n, p0, p1, amp, k, tp, w_, False, True), fold_plan=lambda r_: fold_plan(r_, wr, pf), wr=wr, pf=pf, family=style.family, bias=style.wear_bias is not False, pinned=not FORCE_DAMAGE))      # shared damage decals (every family, one pool)
     trace('decals', dmg=pf['dmg'], forced=bool(FORCE_DAMAGE), last={k_: v_ for k_, v_ in WD.LAST.items() if k_ in ('kinds', 'dmg', 'where')})
-    out = spine_logo_fix(out)
+    out = spine_logo_fix(out); out = apply_spine_logo_treatment(out)
     trace('logo_fix', cutout=style.cutout if style.cutout in ('face', 'spine') and LAYOUT.get('cutout') is not None else None)
     if style.cutout in ('face', 'spine') and LAYOUT.get('cutout') is not None: out = apply_cutout(out, n, LAYOUT['cutout'], style.cutout, seed, .94)      # last of the paper layers: tears, torn corners and edge loss never print over the tape seen through the notch
     if pf.get('film', 0) > 0: out = apply_film(out, n, seed, pf['film'])
